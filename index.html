@@ -7,9 +7,9 @@
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gloock&family=Lexend+Peta:wght@400;500&family=Libre+Franklin:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="brand-fonts.css?v=202611301254">
-<link rel="stylesheet" href="painel.css?v=202611301254">
-<link rel="stylesheet" href="site.css?v=202611301254">
+<link rel="stylesheet" href="brand-fonts.css?v=202611301325">
+<link rel="stylesheet" href="painel.css?v=202611301325">
+<link rel="stylesheet" href="site.css?v=202611301325">
 </head>
 <body>
 <header class="topo"><img src="simbolo-branco.png" alt="" class="simbolo"><img src="logo-branco.svg" alt="Bëlvor" class="logo"></header>
@@ -146,6 +146,19 @@
       <span class="bv-eyebrow">Como o faturamento é formado</span>
       <div data-draw="pulso-composicao"></div>
       <p class="bv-note">Performance = receita atribuída pelo Meta (compras até 7 dias após o clique ou 1 dia após a visualização). MKT influência = venda do site − performance. Venda orgânica = venda direta. Bonificações não contam.</p>
+    </div>
+
+    <div class="bv-card" id="mapa-uf">
+      <span class="bv-eyebrow">Onde vendemos · faturamento por estado</span>
+      <div class="bv-uf-ctrl" data-draw="pulso-uf-ctrl"></div>
+      <div class="bv-uf">
+        <div class="bv-uf-mapa" data-draw="pulso-uf-mapa"></div>
+        <div class="bv-uf-lado">
+          <div class="bv-uf-info" data-draw="pulso-uf-info" aria-live="polite"></div>
+          <div class="bv-tw"><table class="bv-table" data-draw="pulso-uf"></table></div>
+        </div>
+      </div>
+      <p class="bv-note" data-draw="pulso-uf-nota"></p>
     </div>
 
     <div class="bv-card" id="campanhas">
@@ -724,11 +737,12 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="runtime.js?v=202611301254"></script>
-<script src="painel-1.js?v=202611301254"></script>
-<script src="painel-2.js?v=202611301254"></script>
-<script src="painel-3.js?v=202611301254"></script>
-<script src="painel-4.js?v=202611301254"></script>
-<script src="abas.js?v=202611301254"></script>
+<script src="runtime.js?v=202611301325"></script>
+<script src="painel-1.js?v=202611301325"></script>
+<script src="painel-2.js?v=202611301325"></script>
+<script src="painel-3.js?v=202611301325"></script>
+<script src="painel-4.js?v=202611301325"></script>
+<script src="painel-5.js?v=202611301325"></script>
+<script src="abas.js?v=202611301325"></script>
 </body>
 </html>
