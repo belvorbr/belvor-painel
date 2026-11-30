@@ -1,4 +1,3 @@
-
 /* ---------- leitura das respostas do Supabase ---------- */
 const bvLinhas = (answer) => {
   if (Array.isArray(answer)) return answer;
@@ -432,7 +431,7 @@ const lerSupabase = ({ answer }) => {
     return o;
   });
 };
-for (const id of ['cpv_sku', 'cpv_receita', 'cpv_conc', 'inbazz_mes', 'inbazz_creators', 'canais_dia', 'pedidos_canal', 'meta_plataforma', 'envios_creator', 'ranking_creators']) dash.loader(id, { description: 'Lê o JSON que o Supabase devolve e converte números que vêm como texto.', fn: lerSupabase });
+for (const id of ['cpv_sku', 'cpv_receita', 'cpv_conc', 'inbazz_mes', 'inbazz_creators', 'canais_dia', 'pedidos_canal', 'meta_plataforma', 'envios_creator', 'ranking_creators', 'infl_posts']) dash.loader(id, { description: 'Lê o JSON que o Supabase devolve e converte números que vêm como texto.', fn: lerSupabase });
 dash.loader('cpv_comp', { description: 'Lê o JSON que o Supabase devolve e converte números que vêm como texto.', fn: ({ answer }) => {
   const t = typeof answer === 'string' ? answer : (answer && answer.result);
   if (Array.isArray(answer)) return answer;

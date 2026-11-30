@@ -1333,7 +1333,16 @@ const anMetricas = (area, a, b) => {
   const nDias = Math.max(1, Math.round((new Date(fimEf + 'T00:00:00Z') - new Date(String(iniEf).slice(0, 10) + 'T00:00:00Z')) / 864e5) + 1);
   const comEnvio = new Set(envC.map((r) => r.creator_id)), vendendo = new Set(ped.map((r) => r.creator_id));
   const converteram = [...comEnvio].filter((id) => vendendo.has(id)).length;
-  return { receita: rec, cupom: cup, cupom_pedidos: n, sem_cupom: rec - cup, ticket_cupom: div(cup, n), media_dia: cup / nDias, dias: nDias,
+  const pst = (dash.data('infl_posts').data || []).filter((r) => dentro(r.data, a, b));
+  const feed = pst.filter((r) => r.formato !== 'story'), comM = feed.filter((r) => r.curtidas !== null || r.comentarios !== null);
+  const segC = new Map(); for (const r of pst) if (r.seguidores !== null && r.creator_id) segC.set(r.creator_id, Math.max(segC.get(r.creator_id) || 0, num(r.seguidores)));
+  const cur = d3.sum(comM, (r) => num(r.curtidas)), cmt = d3.sum(comM, (r) => num(r.comentarios)), segM = d3.sum(comM, (r) => num(r.seguidores));
+  const cPost = new Set(pst.map((r) => r.creator_id)).size, temIg = segC.size > 0 || comM.length > 0;
+  const alc = { posts: pst.length, stories: pst.length - feed.length, feed: feed.length, creators_postando: cPost, posts_por_creator: div(pst.length, cPost),
+    audiencia: segC.size ? d3.sum([...segC.values()]) : null, creators_ig: segC.size || null,
+    curtidas: comM.length ? cur : null, comentarios: comM.length ? cmt : null, engajamento: comM.length ? cur + cmt : null,
+    eng_post: comM.length ? (cur + cmt) / comM.length : null, taxa_eng: segM ? (cur + cmt) / segM : null, tem_ig: temIg };
+  return { ...alc, receita: rec, cupom: cup, cupom_pedidos: n, sem_cupom: rec - cup, ticket_cupom: div(cup, n), media_dia: cup / nDias, dias: nDias,
     comissao: com, custo_venda_com: div(com, n), roi_inbazz: com ? (cup - com) / com : null,
     envios: env.length, envios_creators: envC.length, custo_envios: cEnv, custo_envios_creators: cEnvC,
     custo_venda_real: div(custoReal, n), retorno_real: div(cup, custoReal), roi_real: custoReal ? (cup - custoReal) / custoReal : null,
@@ -1372,6 +1381,17 @@ const AN_EXPLICA = {
   creators_vendendo: ['Creators vendendo', 'Creators com pelo menos um pedido com o próprio cupom no período.'],
   conversao_envio: ['Conversão dos envios', 'Creators que receberam envio e venderam ÷ creators que receberam envio, no período.'],
   envios_por_venda: ['Envios por venda', 'Envios a creators da Inbazz ÷ pedidos com cupom: quantos envios foram precisos para cada venda.'],
+  posts: ['Posts e stories', 'Publicações dos creators da Inbazz sobre a Bëlvor no período (stories, posts e reels), registradas pela Inbazz.'],
+  stories: ['Stories', 'Stories dos creators sobre a Bëlvor no período, registrados pela Inbazz.'],
+  feed: ['Posts e reels', 'Posts de feed, carrosséis e reels dos creators sobre a Bëlvor no período.'],
+  creators_postando: ['Creators postando', 'Creators da Inbazz com pelo menos uma publicação sobre a Bëlvor no período.'],
+  posts_por_creator: ['Posts por creator', 'Posts e stories ÷ creators postando.'],
+  audiencia: ['Audiência dos creators', 'Soma dos seguidores no Instagram dos creators que publicaram no período, sem repetir o mesmo creator. Vem do Instagram (só contas profissionais).'],
+  curtidas: ['Curtidas', 'Curtidas nos posts e reels dos creators que marcaram a Bëlvor, pelo Instagram. Stories não têm curtidas públicas.'],
+  comentarios: ['Comentários', 'Comentários nos posts e reels dos creators que marcaram a Bëlvor, pelo Instagram.'],
+  engajamento: ['Engajamento', 'Curtidas + comentários nos posts e reels dos creators que marcaram a Bëlvor.'],
+  eng_post: ['Engajamento por post', 'Engajamento ÷ posts e reels com números do Instagram.'],
+  taxa_eng: ['Taxa de engajamento', 'Engajamento ÷ seguidores dos creators desses posts. Mostra quanto da audiência interagiu.'],
 };
 for (const [nome, txt] of Object.values(AN_EXPLICA)) GLOSSARIO['influencia|' + chaveRot(nome)] = txt;
 const AN_LISTA = {
@@ -1391,7 +1411,7 @@ desenha('an-titulo', (el) => {
   if (p.rotAnt) el.append(nd('span', 'bv-area-sub', 'Comparado com ' + p.rotAnt + '.'));
 });
 
-desenha('an-kpis', (el) => {
+const desKpis = (el) => {
   el.replaceChildren(); if (!anPronto(el)) return;
   const a = anArea(), p = anPeriodo(), m = anMetricas(a, p.ini, p.fim), o = p.pi ? anMetricas(a, p.pi, p.pf) : null;
   const card = (rot, campo, fmt, bom = 1) => {
@@ -1412,21 +1432,51 @@ desenha('an-kpis', (el) => {
     card('CTR', 'ctr', BV.pct); card('CPM', 'cpm', BV.brl, -1); card('Ticket médio (Meta)', 'ticket', BV.brl);
   } else {
     const grupo = (t) => el.append(nd('div', 'bv-kpi-grupo', t));
-    grupo('Vendas pelo cupom · mesmos números da Inbazz');
-    card('Vendas pelo cupom', 'cupom', BV.brl); card('Pedidos com cupom', 'cupom_pedidos', BV.int); card('Ticket médio', 'ticket_cupom', BV.brl);
-    card('Média diária de vendas', 'media_dia', BV.brl); card('Comissão', 'comissao', BV.brl, 0); card('Custo por venda (comissão)', 'custo_venda_com', BV.brl, -1);
-    card('ROI Inbazz', 'roi_inbazz', BV.pct);
-    grupo('Custo real e lucro · somando os envios de produto');
-    card('Envios a creators da Inbazz', 'envios_creators', BV.int, 0); card('Custo desses envios', 'custo_envios_creators', BV.brl, 0);
-    card('Custo por venda real', 'custo_venda_real', BV.brl, -1); card('Retorno real', 'retorno_real', xfmt); card('ROI real', 'roi_real', BV.pct);
-    card('CPV dos produtos vendidos', 'cpv_cupom', BV.brl, 0); card('Lucro pelo cupom', 'lucro_cupom', BV.brl); card('Margem pelo cupom', 'margem_cupom', BV.pct);
-    grupo('Influência total · com e sem cupom');
-    card('Receita de influência', 'receita', BV.brl); card('Vendas sem cupom', 'sem_cupom', BV.brl); card('Envios a influenciadores', 'envios', BV.int, 0);
-    card('Investimento total', 'investimento', BV.brl, 0); card('Retorno da influência', 'retorno', xfmt);
-    card('Creators com envio', 'creators_envio', BV.int, 0); card('Creators vendendo', 'creators_vendendo', BV.int); card('Conversão dos envios', 'conversao_envio', BV.pct);
-    card('Envios por venda', 'envios_por_venda', BV.dec, -1);
+    const nota = (t) => el.append(nd('p', 'bv-note bv-kpi-nota', t));
+    const abas = nd('div', 'bv-kpi-abas'); abas.setAttribute('role', 'group'); abas.setAttribute('aria-label', 'Grupo de indicadores da influência'); abas.style.setProperty('--area', AN[a].cor);
+    for (const [id, rot] of INFL_ABAS) {
+      const bt = nd('button', 'bv-an-chip', rot); bt.type = 'button'; bt.setAttribute('aria-pressed', String(id === inflAba));
+      bt.addEventListener('click', () => { inflAba = id; try { localStorage.setItem('bv-infl-aba', id); } catch (e) {} desKpis(el); explicar(el); });
+      abas.append(bt);
+    }
+    el.append(abas);
+    const semIg = m.tem_ig ? null : 'aguardando Instagram';
+    const cardIg = (rot, campo, fmt, bom) => { card(rot, campo, fmt, bom); if (semIg) el.lastChild.querySelector('.bv-kpi-sub').textContent = semIg; };
+    if (inflAba === 'geral') {
+      grupo('Envios, investimento e retorno');
+      card('Envios a influenciadores', 'envios', BV.int, 0); card('Creators com envio', 'creators_envio', BV.int, 0); card('Creators vendendo', 'creators_vendendo', BV.int);
+      card('Conversão dos envios', 'conversao_envio', BV.pct); card('Envios por venda', 'envios_por_venda', BV.dec, -1);
+      card('Investimento total', 'investimento', BV.brl, 0); card('Retorno da influência', 'retorno', xfmt);
+      grupo('Alcance dos creators');
+      card('Posts e stories', 'posts', BV.int); card('Creators postando', 'creators_postando', BV.int);
+      cardIg('Audiência dos creators', 'audiencia', BV.int); cardIg('Engajamento', 'engajamento', BV.int);
+    } else if (inflAba === 'vendas') {
+      grupo('Vendas pelo cupom · mesmos números da Inbazz');
+      card('Vendas pelo cupom', 'cupom', BV.brl); card('Pedidos com cupom', 'cupom_pedidos', BV.int); card('Ticket médio', 'ticket_cupom', BV.brl);
+      card('Média diária de vendas', 'media_dia', BV.brl); card('Comissão', 'comissao', BV.brl, 0); card('Custo por venda (comissão)', 'custo_venda_com', BV.brl, -1);
+      card('ROI Inbazz', 'roi_inbazz', BV.pct);
+      grupo('Influência total · com e sem cupom');
+      card('Receita de influência', 'receita', BV.brl); card('Vendas sem cupom', 'sem_cupom', BV.brl);
+    } else if (inflAba === 'custo') {
+      grupo('Custo real e lucro · somando os envios de produto');
+      card('Envios a creators da Inbazz', 'envios_creators', BV.int, 0); card('Custo desses envios', 'custo_envios_creators', BV.brl, 0);
+      card('Custo por venda real', 'custo_venda_real', BV.brl, -1); card('Retorno real', 'retorno_real', xfmt); card('ROI real', 'roi_real', BV.pct);
+      card('CPV dos produtos vendidos', 'cpv_cupom', BV.brl, 0); card('Lucro pelo cupom', 'lucro_cupom', BV.brl); card('Margem pelo cupom', 'margem_cupom', BV.pct);
+    } else {
+      grupo('Conteúdo publicado · Inbazz');
+      card('Posts e stories', 'posts', BV.int); card('Stories', 'stories', BV.int); card('Posts e reels', 'feed', BV.int);
+      card('Creators postando', 'creators_postando', BV.int); card('Posts por creator', 'posts_por_creator', BV.dec);
+      grupo('Audiência e engajamento · Instagram');
+      cardIg('Audiência dos creators', 'audiencia', BV.int); cardIg('Curtidas', 'curtidas', BV.int); cardIg('Comentários', 'comentarios', BV.int);
+      cardIg('Engajamento', 'engajamento', BV.int); cardIg('Engajamento por post', 'eng_post', BV.dec); cardIg('Taxa de engajamento', 'taxa_eng', BV.pct);
+      nota('Visualizações e cliques não entram: a Inbazz não envia esses números e o Instagram só mostra as visualizações e os cliques de um post ao próprio creator. Stories somem em 24 horas e não têm curtidas públicas.'
+        + (semIg ? ' Audiência e engajamento aparecem quando o token do Meta tiver as permissões do Instagram.' : ''));
+    }
   }
-});
+};
+const INFL_ABAS = [['geral', 'Visão geral'], ['vendas', 'Vendas'], ['custo', 'Custo e lucro'], ['alcance', 'Alcance']];
+let inflAba = (() => { try { const v = localStorage.getItem('bv-infl-aba'); return INFL_ABAS.some(([id]) => id === v) ? v : 'geral'; } catch (e) { return 'geral'; } })();
+desenha('an-kpis', (el) => desKpis(el));
 
 /* Série por balde (dia, semana ou mês) */
 const anSerie = () => {
