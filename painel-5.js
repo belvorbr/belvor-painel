@@ -126,7 +126,69 @@ desenha('dre-visao-txt', (el) => {
     ? 'Visão de caixa: entradas e saídas no mês em que o dinheiro entrou ou saiu. Compras de produção entram quando pagas; não há CMV nem estoque.'
     : 'Visão de competência: receita no mês da venda e despesas no mês a que se referem. Produto vendido entra pelo CMV; compras de produção vão para estoque.';
 });
-desenha('dre-table', (el) => {
+// Detalhe de uma célula da DRE (competência): os lançamentos que somam aquele valor
+let dreSel = null;
+const dreRedesenha = (rolar) => {
+  for (const nome of ['dre-table', 'dre-detalhe']) {
+    const el = document.querySelector(`[data-draw="${nome}"]`); if (el && DRE_DES[nome]) { DRE_DES[nome](el); explicar(el); }
+  }
+  const card = document.getElementById('dre-detalhe');
+  if (rolar && dreSel && card) card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+};
+const DRE_DES = {};
+DRE_DES['dre-detalhe'] = (el) => {
+  const card = el.closest('#dre-detalhe');
+  const caixa = (dash.params().dre_visao || 'competencia') === 'caixa';
+  el.replaceChildren();
+  if (!dreSel || caixa) { if (card) card.hidden = true; return; }
+  if (card) card.hidden = false;
+  const s = dash.data('dre_detalhe');
+  const topo = document.createElement('div'); topo.className = 'bv-dre-det-topo';
+  const h = document.createElement('h3'); h.className = 'bv-h3';
+  h.textContent = dreSel.nome + ' · ' + (dreSel.mes === 'total' ? 'todos os meses' : BV.mesCurto(dreSel.mes));
+  const fechar = document.createElement('button'); fechar.type = 'button'; fechar.className = 'bv-an-chip'; fechar.textContent = 'Fechar';
+  fechar.addEventListener('click', () => { dreSel = null; dreRedesenha(false); });
+  topo.append(h, fechar); el.append(topo);
+  if (s.status !== 'ok') {
+    const p = document.createElement('p'); p.className = s.status === 'error' ? 'bv-fail' : 'bv-note';
+    p.textContent = s.status === 'error' ? 'Não foi possível carregar o detalhe.' : 'Carregando os lançamentos…'; el.append(p); return;
+  }
+  const rows = s.data.filter((r) => r.linha === dreSel.linha && (dreSel.mes === 'total' || r.mes === dreSel.mes))
+    .sort((a, b) => Math.abs(b.valor) - Math.abs(a.valor));
+  const soma = d3.sum(rows, (r) => r.valor);
+  const res = document.createElement('p'); res.className = 'bv-note';
+  res.textContent = `${rows.length} ${rows.length === 1 ? 'lançamento' : 'lançamentos'} somando ${BV.brl(Math.round(soma * 100) / 100)}` +
+    (Math.abs(soma - dreSel.valor) < 0.01 ? ', igual ao valor da DRE.' : ` (a célula mostra ${BV.brl(dreSel.valor)}).`);
+  el.append(res);
+  const porOrigem = d3.rollups(rows, (rs) => ({ n: rs.length, v: d3.sum(rs, (r) => r.valor) }), (r) => r.origem).sort((a, b) => Math.abs(b[1].v) - Math.abs(a[1].v));
+  if (porOrigem.length > 1) {
+    const ul = document.createElement('ul'); ul.className = 'bv-dre-det-orig';
+    for (const [o, x] of porOrigem) { const li = document.createElement('li'); li.textContent = `${o}: ${x.n} · ${BV.brl(Math.round(x.v * 100) / 100)}`; ul.append(li); }
+    el.append(ul);
+  }
+  const tw = document.createElement('div'); tw.className = 'bv-tw';
+  const t = document.createElement('table'); t.className = 'bv-table bv-dre-det';
+  const cols = [['data', 'Data', 'bv-txt'], ['origem', 'Origem', 'bv-txt'], ['documento', 'Documento', 'bv-txt'], ['descricao', 'Descrição', 'bv-txt'], ['contraparte', 'Cliente / fornecedor', 'bv-txt'], ['valor', 'Valor', '']];
+  const thead = document.createElement('thead'); const hr = document.createElement('tr');
+  for (const [k, n, c] of cols) { const th = document.createElement('th'); th.dataset.field = k; th.textContent = n; if (c) th.className = c; hr.append(th); }
+  thead.append(hr); t.append(thead);
+  const tb = document.createElement('tbody');
+  for (const r of rows) {
+    const tr = document.createElement('tr');
+    for (const [k, , c] of cols) {
+      const td = document.createElement('td'); if (c) td.className = c;
+      if (k === 'valor') { td.textContent = BV.brl(Math.round(r.valor * 100) / 100); BV.sinal(td, r.valor); }
+      else if (k === 'data') td.textContent = BV.data(r.data);
+      else td.textContent = r[k] === null || r[k] === undefined || r[k] === '' ? '—' : String(r[k]);
+      tr.append(td);
+    }
+    tb.append(tr);
+  }
+  t.append(tb); tw.append(t); el.append(tw);
+};
+desenha('dre-detalhe', (el) => DRE_DES['dre-detalhe'](el));
+desenha('dre-table', (el) => DRE_DES['dre-table'](el));
+DRE_DES['dre-table'] = (el) => {
   const fonte = (dash.params().dre_visao || 'competencia') === 'caixa' ? 'dre_tabela_caixa' : 'dre_tabela';
   el.dataset.source = fonte;
   const s = dash.data(fonte);
@@ -157,9 +219,20 @@ desenha('dre-table', (el) => {
       b.append(pop); td0.append(document.createTextNode(' '), b);
     }
     tr.append(td0);
+    const linhaDet = fonte === 'dre_tabela' && (r.tipo === 'linha' ? r.codigo : (r.codigo === 'memo_compras' ? 'compras_producao' : null));
     for (const m of [...meses, 'total']) {
       const td = document.createElement('td'); const v = r[m];
-      td.textContent = r.tipo === 'pct' ? BV.pct(v) : (v === 0 ? '–' : BV.brl(v));
+      if (linhaDet && v !== 0 && v !== null && v !== undefined) {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'bv-dre-cel';
+        if (dreSel && dreSel.linha === linhaDet && dreSel.mes === m) b.setAttribute('aria-pressed', 'true');
+        b.textContent = BV.brl(v);
+        b.setAttribute('aria-label', 'Ver o que forma ' + r.nome + (m === 'total' ? ' no total' : ' em ' + BV.mesCurto(m)) + ': ' + BV.brl(v));
+        b.addEventListener('click', () => {
+          dreSel = dreSel && dreSel.linha === linhaDet && dreSel.mes === m ? null : { linha: linhaDet, mes: m, nome: r.nome.replace(/\s*\([^()]*\)\s*$/, '') || r.nome, valor: v };
+          dreRedesenha(true);
+        });
+        td.append(b);
+      } else td.textContent = r.tipo === 'pct' ? BV.pct(v) : (v === 0 ? '–' : BV.brl(v));
       if (r.tipo !== 'pct' && r.tipo !== 'linha') BV.sinal(td, v);
       if (r.tipo === 'pct' && v !== null) BV.sinal(td, v);
       if (m !== 'total' && m > atual) td.classList.add('bv-fut');
@@ -168,7 +241,7 @@ desenha('dre-table', (el) => {
     tb.append(tr);
   }
   el.append(tb);
-});
+};
 
 /* Fluxo de caixa: janelas */
 desenha('tab-janelas', (el) => {

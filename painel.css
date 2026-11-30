@@ -357,3 +357,11 @@ thead th .bv-info:hover, .bv-stat-rot .bv-info:hover, .bv-eyebrow .bv-info:hover
 .bv-uf-stats b { font-family: var(--bv-display); font-weight: 400; font-size: 20px; }
 .bv-uf-linha-sel td { background: color-mix(in srgb, var(--bv-infl) 14%, transparent); }
 #mapa-uf .bv-table td, #mapa-uf .bv-table th { padding-left: 8px; padding-right: 8px; }
+/* DRE: clique no valor abre o detalhe */
+.bv-dre-cel { appearance: none; background: none; border: 0; padding: 0; margin: 0; font: inherit; color: inherit; cursor: pointer; border-bottom: 1px dotted var(--color-fg-muted); font-variant-numeric: tabular-nums; }
+.bv-dre-cel:hover, .bv-dre-cel:focus-visible { color: var(--area, var(--color-fg)); border-bottom-style: solid; outline: none; }
+.bv-dre-cel[aria-pressed="true"] { font-weight: 600; border-bottom: 2px solid var(--area, var(--color-fg)); }
+.bv-dre-det-topo { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.bv-dre-det-orig { margin: 4px 0 12px; padding-left: 18px; color: var(--color-fg-muted); font-size: 13px; }
+.bv-dre-det td.bv-txt { white-space: normal; min-width: 90px; }
+.bv-dre-det td:nth-child(4) { min-width: 260px; max-width: 520px; }
