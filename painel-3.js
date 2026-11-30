@@ -172,6 +172,41 @@ const GLOSSARIO = {
   'pela receita (r$)': 'Quantidade pela receita × preço por kg.',
   'diferença': 'Consumido − pela receita: perda na produção, receita aplicada com mais recheio ou estoque maior do que o informado.',
   '% do consumido': 'Diferença ÷ consumido.',
+  // B2B / PDVs
+  'total de pdvs': 'Clientes que já fizeram pelo menos um pedido na loja PDV do Bling, até o fim do período.',
+  'novos pdvs': 'PDVs cujo primeiro pedido caiu dentro do período.',
+  'pdvs que compraram': 'PDVs com pelo menos um pedido dentro do período, novos ou antigos.',
+  'pdvs ativos': 'PDVs que fizeram pedido nos últimos 60 dias, contados até o fim do período.',
+  'taxa de recompra': 'PDVs com 2 pedidos ou mais ÷ total de PDVs. Mostra se o produto gira na loja.',
+  'dias até o 2º pedido': 'Mediana dos dias entre o primeiro e o segundo pedido dos PDVs que recompraram. Quanto menor, mais rápido o produto sai da prateleira.',
+  'receita média por pdv': 'Receita de todos os pedidos de PDV ÷ total de PDVs, desde o primeiro pedido.',
+  'pdv-carteira|pdv': 'Nome do cliente no Bling.',
+  'documento': 'CNPJ ou CPF do cadastro no Bling. PDV com CPF pode ser cadastro errado: vale conferir.',
+  '1º pedido': 'Data do primeiro pedido do PDV na loja PDV do Bling.',
+  'dias sem pedido': 'Dias desde o último pedido. Verde até 30 dias, amarelo de 31 a 45, vermelho acima de 45 (hora de ligar).',
+  'pdv-carteira|pedidos': 'Pedidos do PDV desde o primeiro, sem cancelados.',
+  'pdv-carteira|receita': 'Soma dos pedidos do PDV desde o primeiro, sem cancelados.',
+  'pdv-meses|pedidos': 'Pedidos da loja PDV no mês, sem cancelados.',
+  'pdv-meses|receita': 'Soma dos pedidos da loja PDV no mês, sem cancelados.',
+
+  // Instagram
+  'seguidores': 'Seguidores do perfil da Bëlvor no dia mais recente sincronizado.',
+  'seguidores no fim do mês': 'Seguidores no último dia sincronizado do mês.',
+  'ganho de seguidores': 'Novos seguidores − quem deixou de seguir, somado nos dias do mês. O Instagram só informa quem deixou de seguir para contas com 100 seguidores ou mais; abaixo disso, mostra só os novos.',
+  'alcance': 'Soma do alcance diário: contas que viram algum conteúdo do perfil em cada dia. A mesma conta vista em dois dias conta duas vezes.',
+  'visualizações': 'Quantas vezes os conteúdos do perfil (posts, reels, stories) foram exibidos.',
+  'interações': 'Curtidas + comentários + compartilhamentos + salvamentos + respostas, no período.',
+  'taxa de engajamento': 'Interações ÷ alcance: de cada 100 contas alcançadas, quantas interagiram.',
+  'visitas ao perfil': 'Quantas vezes alguém abriu o perfil da Bëlvor.',
+  'formato': 'Foto, vídeo, reels ou carrossel.',
+  'post': 'Início da legenda. Clique para abrir no Instagram.',
+  'curtidas': 'Curtidas no post.',
+  'comentários': 'Comentários no post.',
+  'compartilhamentos': 'Quantas vezes o post foi enviado ou compartilhado.',
+  'salvamentos': 'Quantas pessoas salvaram o post. É um dos sinais mais fortes de interesse.',
+  'engajamento do post': 'Interações do post ÷ alcance do post.',
+  'ig-posts|alcance': 'Contas diferentes que viram o post.',
+  'ig-posts|interações': 'Curtidas + comentários + compartilhamentos + salvamentos do post.',
   'cpv-lotes-tab|unidades': 'Unidades produzidas no lote, pela NF da Favo de Mel.',
 };
 const chaveRot = (t) => String(t || '').split(' · ')[0].replace(/[*ⓘ]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
@@ -1772,6 +1807,144 @@ desenha('an-nota', (el) => {
   const marca = () => document.querySelectorAll('[data-area-an]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.areaAn === anArea())));
   marca(); dash.onData(marca);
 })();
+/* ===== B2B: base de PDVs (análise do PDV; usa o período da página) ===== */
+const pdvPedidos = () => (dash.data('pedidos_canal').data || []).filter((r) => r.canal === 'pdv' && r.cliente);
+const diasEntre = (a, b) => Math.round((new Date(b + 'T00:00:00Z') - new Date(a + 'T00:00:00Z')) / 864e5);
+const pdvBase = (ate) => {
+  const m = new Map();
+  for (const r of pdvPedidos()) {
+    const d = String(r.data).slice(0, 10); if (d > ate) continue;
+    const o = m.get(r.cliente) || { cliente: r.cliente, datas: [], receita: 0 };
+    o.datas.push(d); o.receita += num(r.total); m.set(r.cliente, o);
+  }
+  for (const o of m.values()) o.datas.sort();
+  return [...m.values()];
+};
+const pdvMetricas = (ini, fim) => {
+  const ls = pdvBase(fim);
+  const rec = ls.filter((o) => o.datas.length > 1);
+  const ate2 = rec.map((o) => diasEntre(o.datas[0], o.datas[1])).sort((a, b) => a - b);
+  return {
+    total: ls.length,
+    novos: ls.filter((o) => o.datas[0] >= ini).length,
+    ativos: ls.filter((o) => diasEntre(o.datas[o.datas.length - 1], fim) <= 60).length,
+    compraram: ls.filter((o) => o.datas.some((d) => d >= ini)).length,
+    recompra: div(rec.length, ls.length),
+    dias2: ate2.length ? ate2[Math.floor((ate2.length - 1) / 2)] : null,
+    por_pdv: div(d3.sum(ls, (o) => o.receita), ls.length),
+  };
+};
+desenha('pdv-kpis', (el) => {
+  el.replaceChildren(); if (anArea() !== 'pdv' || !BV.status(el, 'pedidos_canal')) return;
+  const p = anPeriodo(), m = pdvMetricas(p.ini, p.fim), o = p.pi ? pdvMetricas(p.pi, p.pf) : null;
+  const card = (rot, k, fmt, bom = 1) => {
+    const d = nd('div', 'bv-kpi'); d.append(nd('span', 'bv-kpi-label', rot), nd('span', 'bv-kpi-val', fmt(m[k])));
+    if (o && m[k] !== null && o[k]) {
+      const v = m[k] / o[k] - 1; const sub = nd('span', 'bv-kpi-sub', `${v >= 0 ? '+' : ''}${BV.pct(v)} · antes ${fmt(o[k])}`);
+      sub.classList.add(bom === 0 ? 'bv-neutro' : v * bom >= 0 ? 'bv-pos' : 'bv-neg'); d.append(sub);
+    } else d.append(nd('span', 'bv-kpi-sub', o ? 'sem base de comparação' : ''));
+    el.append(d);
+  };
+  const dias = (v) => (v === null ? '—' : BV.int(v) + (v === 1 ? ' dia' : ' dias'));
+  card('Total de PDVs', 'total', BV.int); card('Novos PDVs', 'novos', BV.int); card('PDVs que compraram', 'compraram', BV.int);
+  card('PDVs ativos', 'ativos', BV.int); card('Taxa de recompra', 'recompra', BV.pct); card('Dias até o 2º pedido', 'dias2', dias, -1);
+  card('Receita média por PDV', 'por_pdv', BV.brl);
+});
+desenha('pdv-meses', (el) => {
+  el.replaceChildren(); if (anArea() !== 'pdv' || !BV.status(el, 'pedidos_canal')) return;
+  const ped = pdvPedidos(); if (!ped.length) return;
+  const hoje = BV.hoje(), ini = d3.min(ped, (r) => String(r.data).slice(0, 7));
+  const meses = []; for (let m = ini; m <= hoje.slice(0, 7) && meses.length < 60; m = desloca(ultimoDia(m), 1).slice(0, 7)) meses.push(m);
+  cabecalho(el, [['mes', 'Mês', 'bv-txt'], ['novos', 'Novos PDVs'], ['total', 'Total de PDVs'], ['ativos', 'PDVs ativos'], ['compraram', 'PDVs que compraram'], ['pedidos', 'Pedidos'], ['receita', 'Receita']]);
+  const tb = nd('tbody');
+  for (const m of meses.slice().reverse()) {
+    const a = m + '-01', b = m === hoje.slice(0, 7) ? hoje : ultimoDia(m), x = pdvMetricas(a, b);
+    const doMes = ped.filter((r) => dentro(r.data, a, b));
+    const tr = nd('tr'); tr.dataset.key = m;
+    tr.append(nd('td', 'bv-txt', BV.mesLongo(m)), nd('td', null, BV.int(x.novos)), nd('td', null, BV.int(x.total)), nd('td', null, BV.int(x.ativos)),
+      nd('td', null, BV.int(x.compraram)), nd('td', null, BV.int(doMes.length)), nd('td', null, BV.brl(d3.sum(doMes, (r) => num(r.total)))));
+    tb.append(tr);
+  }
+  el.append(tb);
+});
+desenha('pdv-carteira', (el) => {
+  el.replaceChildren(); if (anArea() !== 'pdv' || !BV.status(el, 'pdv_clientes')) return;
+  const ls = dash.data('pdv_clientes').data.slice().sort((a, b) => b.dias_sem_pedido - a.dias_sem_pedido || b.receita - a.receita);
+  if (!ls.length) return;
+  cabecalho(el, [['cliente', 'PDV', 'bv-txt'], ['documento', 'Documento', 'bv-txt'], ['primeiro_pedido', '1º pedido', 'bv-txt'], ['ultimo_pedido', 'Último pedido', 'bv-txt'], ['dias_sem_pedido', 'Dias sem pedido', 'bv-txt'], ['pedidos', 'Pedidos'], ['receita', 'Receita'], ['ticket', 'Ticket médio']]);
+  const tb = nd('tbody');
+  for (const r of ls) {
+    const tr = nd('tr'); tr.dataset.key = r.cliente;
+    const d = r.dias_sem_pedido, st = nd('td', 'bv-txt');
+    st.append(nd('span', 'bv-pill ' + (d > 45 ? 'bv-bad' : d > 30 ? 'bv-warn' : 'bv-in'), `${BV.int(d)} ${d === 1 ? 'dia' : 'dias'}${d > 45 ? ' · ligar' : ''}`));
+    const doc = nd('td', 'bv-txt', r.documento); if (r.documento !== 'CNPJ') doc.append(nd('span', 'bv-cpv-obs', 'conferir cadastro'));
+    tr.append(nd('td', 'bv-txt', r.cliente), doc, nd('td', 'bv-txt', BV.data(r.primeiro_pedido)), nd('td', 'bv-txt', BV.data(r.ultimo_pedido)), st,
+      nd('td', null, BV.int(r.pedidos)), nd('td', null, BV.brl(r.receita)), nd('td', null, BV.brl(div(r.receita, r.pedidos))));
+    tb.append(tr);
+  }
+  const tf = nd('tfoot'); const fr = nd('tr', 'bv-tot');
+  fr.append(nd('td', 'bv-txt', `Total · ${ls.length} PDVs`), nd('td', 'bv-txt', `${ls.filter((r) => r.documento === 'CNPJ').length} com CNPJ`), nd('td'), nd('td'),
+    nd('td', 'bv-txt', `${ls.filter((r) => r.dias_sem_pedido > 45).length} para ligar`), nd('td', null, BV.int(d3.sum(ls, (r) => r.pedidos))), nd('td', null, BV.brl(d3.sum(ls, (r) => r.receita))), nd('td'));
+  tf.append(fr); el.append(tb, tf);
+});
+
+/* ===== Instagram do perfil da Bëlvor (aba Marketing) ===== */
+const igDias = () => (dash.data('ig_perfil_dia').data || []).slice().sort((a, b) => String(a.data).localeCompare(String(b.data)));
+const igMes = (m) => {
+  const ds = igDias().filter((r) => String(r.data).slice(0, 7) === m);
+  const s = (k) => (ds.some((r) => r[k] !== null) ? d3.sum(ds, (r) => r[k] || 0) : null);
+  const fim = ds.filter((r) => r.seguidores !== null).pop();
+  const alc = s('alcance'), it = s('interacoes');
+  return { dias: ds.length, seguidores: fim ? fim.seguidores : null, ganho: s('seguidores_ganhos'), alcance: alc, visualizacoes: s('visualizacoes'), interacoes: it, engajamento: alc ? it / alc : null, visitas: s('visitas_perfil') };
+};
+desenha('ig-aviso', (el) => {
+  el.replaceChildren(); const st = dash.data('ig_perfil_dia').status;
+  if (st === 'ok' && !igDias().length) el.append(document.createTextNode('Aguardando a ligação com o Instagram: o token do Meta precisa das permissões instagram_basic, instagram_manage_insights e pages_read_engagement. Assim que estiverem liberadas, os números aparecem aqui no dia seguinte.'));
+  else if (st === 'ok') { const u = igDias().pop(); el.append(document.createTextNode(`Da API do Instagram, sincronizada junto com o Bling. Último dia: ${BV.data(u.data)}. O histórico de seguidores começa no dia em que a sincronização foi ligada.`)); }
+});
+desenha('ig-kpis', (el) => {
+  el.replaceChildren(); if (dash.data('ig_perfil_dia').status !== 'ok' || !igDias().length) return;
+  const mes = BV.mesAtual(), ant = BV.mesAnterior(mes), a = igMes(mes), b = igMes(ant), nome = BV.mesLongo(mes).split(' ')[0];
+  const comp = (k, fmt) => (b[k] !== null && b[k] !== undefined ? `${BV.mesLongo(ant).split(' ')[0]}: ${fmt(b[k])}` : '');
+  const ultimo = igDias().filter((r) => r.seguidores !== null).pop();
+  el.append(
+    kpi('Seguidores', ultimo ? BV.int(ultimo.seguidores) : '—', a.ganho !== null ? `${a.ganho >= 0 ? '+' : ''}${BV.int(a.ganho)} em ${nome}` : ''),
+    kpi('Ganho de seguidores · ' + nome, a.ganho === null ? '—' : BV.int(a.ganho), comp('ganho', BV.int)),
+    kpi('Alcance · ' + nome, a.alcance === null ? '—' : BV.int(a.alcance), comp('alcance', BV.int)),
+    kpi('Visualizações · ' + nome, a.visualizacoes === null ? '—' : BV.int(a.visualizacoes), comp('visualizacoes', BV.int)),
+    kpi('Interações · ' + nome, a.interacoes === null ? '—' : BV.int(a.interacoes), comp('interacoes', BV.int)),
+    kpi('Taxa de engajamento · ' + nome, a.engajamento === null ? '—' : BV.pct(a.engajamento), comp('engajamento', BV.pct)),
+    kpi('Visitas ao perfil · ' + nome, a.visitas === null ? '—' : BV.int(a.visitas), comp('visitas', BV.int)));
+});
+desenha('ig-meses', (el) => {
+  el.replaceChildren(); if (dash.data('ig_perfil_dia').status !== 'ok' || !igDias().length) return;
+  const meses = [...new Set(igDias().map((r) => String(r.data).slice(0, 7)))].sort().reverse();
+  cabecalho(el, [['mes', 'Mês', 'bv-txt'], ['seguidores', 'Seguidores no fim do mês'], ['ganho', 'Ganho de seguidores'], ['alcance', 'Alcance'], ['visualizacoes', 'Visualizações'], ['interacoes', 'Interações'], ['engajamento', 'Taxa de engajamento'], ['visitas', 'Visitas ao perfil']]);
+  const tb = nd('tbody'); const f = (v, fn) => (v === null ? '—' : fn(v));
+  for (const m of meses) {
+    const x = igMes(m); const tr = nd('tr'); tr.dataset.key = m;
+    tr.append(nd('td', 'bv-txt', BV.mesLongo(m) + (x.dias < 28 && m !== BV.mesAtual() ? ` · ${x.dias} dias` : '')), nd('td', null, f(x.seguidores, BV.int)), nd('td', null, f(x.ganho, BV.int)), nd('td', null, f(x.alcance, BV.int)),
+      nd('td', null, f(x.visualizacoes, BV.int)), nd('td', null, f(x.interacoes, BV.int)), nd('td', null, f(x.engajamento, BV.pct)), nd('td', null, f(x.visitas, BV.int)));
+    tb.append(tr);
+  }
+  el.append(tb);
+});
+const IG_TIPO = { IMAGE: 'Foto', VIDEO: 'Vídeo', REELS: 'Reels', CAROUSEL_ALBUM: 'Carrossel', STORY: 'Story' };
+desenha('ig-posts', (el) => {
+  el.replaceChildren(); const s = dash.data('ig_posts'); if (s.status !== 'ok' || !s.data.length) return;
+  cabecalho(el, [['data', 'Data', 'bv-txt'], ['tipo', 'Formato', 'bv-txt'], ['legenda', 'Post', 'bv-txt'], ['alcance', 'Alcance'], ['visualizacoes', 'Visualizações'], ['curtidas', 'Curtidas'], ['comentarios', 'Comentários'], ['compartilhamentos', 'Compartilhamentos'], ['salvamentos', 'Salvamentos'], ['interacoes', 'Interações'], ['eng', 'Engajamento do post']]);
+  const tb = nd('tbody'); const f = (v) => (v === null || v === undefined ? '—' : BV.int(v));
+  for (const r of s.data.slice(0, 30)) {
+    const tr = nd('tr'); tr.dataset.key = r.id;
+    const td = nd('td', 'bv-txt'); const txt = (r.legenda || '(sem legenda)').slice(0, 70) + ((r.legenda || '').length > 70 ? '…' : '');
+    if (r.link && /^https:\/\/(www\.)?instagram\.com\//.test(r.link)) { const a = nd('a', null, txt); a.href = r.link; a.target = '_blank'; a.rel = 'noopener noreferrer'; td.append(a); } else td.textContent = txt;
+    tr.append(nd('td', 'bv-txt', BV.data(String(r.data).slice(0, 10))), nd('td', 'bv-txt', IG_TIPO[r.tipo] || r.tipo || '—'), td, nd('td', null, f(r.alcance)), nd('td', null, f(r.visualizacoes)),
+      nd('td', null, f(r.curtidas)), nd('td', null, f(r.comentarios)), nd('td', null, f(r.compartilhamentos)), nd('td', null, f(r.salvamentos)), nd('td', null, f(r.interacoes)), nd('td', null, r.alcance ? BV.pct((r.interacoes || 0) / r.alcance) : '—'));
+    tb.append(tr);
+  }
+  el.append(tb);
+});
+
 /* ===== Liga dos embaixadores (análise de MKT influência; usa o período da página) ===== */
 const NIVEIS = [
   { nome: 'Bronze', min: 0, cor: '#B07A4A' },

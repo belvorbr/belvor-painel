@@ -1,5 +1,19 @@
 
 /* ---------- leitura das respostas do Supabase ---------- */
+const bvLinhas = (answer) => {
+  if (Array.isArray(answer)) return answer;
+  const t = typeof answer === 'string' ? answer : (answer && answer.result);
+  const m = typeof t === 'string' && t.match(/<untrusted-data-[\w-]*>\s*(\[[\s\S]*\])\s*<\/untrusted-data-/);
+  if (!m) throw new Error(typeof t === 'string' ? t.slice(0, 400) : 'Resposta inesperada do Supabase');
+  return JSON.parse(m[1]);
+};
+const bvNum = (v) => (v === null || v === undefined || v === '' ? null : Number(v));
+dash.loader('pdv_clientes', { description: 'Lê o JSON que o Supabase devolve e converte números que vêm como texto.', fn: ({ answer }) =>
+  bvLinhas(answer).map((r) => ({ ...r, pedidos: bvNum(r.pedidos), receita: bvNum(r.receita), dias_sem_pedido: bvNum(r.dias_sem_pedido) })) });
+dash.loader('ig_perfil_dia', { description: 'Lê o JSON que o Supabase devolve e converte números que vêm como texto.', fn: ({ answer }) =>
+  bvLinhas(answer).map((r) => { const o = { ...r }; for (const k of Object.keys(o)) if (k !== 'data' && k !== 'atualizado_em') o[k] = bvNum(o[k]); return o; }) });
+dash.loader('ig_posts', { description: 'Lê o JSON que o Supabase devolve e converte números que vêm como texto.', fn: ({ answer }) =>
+  bvLinhas(answer).map((r) => ({ ...r, curtidas: bvNum(r.curtidas), comentarios: bvNum(r.comentarios), compartilhamentos: bvNum(r.compartilhamentos), salvamentos: bvNum(r.salvamentos), alcance: bvNum(r.alcance), visualizacoes: bvNum(r.visualizacoes), interacoes: bvNum(r.interacoes) })) });
 dash.loader('dre', { description: 'Lê o JSON que o Supabase devolve e converte os valores para número.', fn: ({ answer }) => {
   const t = typeof answer === 'string' ? answer : (answer && answer.result);
   if (Array.isArray(answer)) return answer;

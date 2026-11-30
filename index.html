@@ -7,9 +7,9 @@
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gloock&family=Lexend+Peta:wght@400;500&family=Libre+Franklin:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="brand-fonts.css?v=202611241021">
-<link rel="stylesheet" href="painel.css?v=202611241021">
-<link rel="stylesheet" href="site.css?v=202611241021">
+<link rel="stylesheet" href="brand-fonts.css?v=202611301026">
+<link rel="stylesheet" href="painel.css?v=202611301026">
+<link rel="stylesheet" href="site.css?v=202611301026">
 </head>
 <body>
 <header class="topo"><img src="simbolo-branco.png" alt="" class="simbolo"><img src="logo-branco.svg" alt="Bëlvor" class="logo"></header>
@@ -396,7 +396,21 @@
       <h3 class="bv-h3" data-draw="an-tab2-tit"></h3>
       <div class="bv-tw"><table class="bv-table" data-draw="an-tab2"></table></div>
     </div>
-    <div class="bv-card">
+    <div class="bv-card bv-an-opc" id="pdv-base">
+      <span class="bv-eyebrow">B2B · base de PDVs</span>
+      <h3 class="bv-h3">Pontos de venda que compram da Bëlvor</h3>
+      <div class="bv-kpis bv-an-alvo" data-draw="pdv-kpis"></div>
+      <p class="bv-note">PDV = cliente com pedido na loja PDV do Bling. Novo PDV = primeiro pedido dentro do período. Ativo = comprou nos últimos 60 dias até o fim do período. A comparação é com o período anterior equivalente.</p>
+    </div>
+    <div class="bv-card bv-an-opc">
+      <h3 class="bv-h3">PDVs mês a mês</h3>
+      <div class="bv-tw"><table class="bv-table bv-an-alvo" data-draw="pdv-meses"></table></div>
+    </div>
+    <div class="bv-card bv-an-opc">
+      <h3 class="bv-h3">Carteira de PDVs · quem está há mais tempo sem comprar</h3>
+      <div class="bv-tw"><table class="bv-table bv-an-alvo" data-draw="pdv-carteira"></table></div>
+      <p class="bv-note">Ordenada pelos dias sem pedido: os primeiros são os que o comercial deve procurar. Desde o primeiro pedido, sem filtro de período.</p>
+    </div>    <div class="bv-card">
       <h3 class="bv-h3" data-draw="an-prod-tit"></h3>
       <div class="bv-tw"><table class="bv-table" data-draw="an-tab-prod"></table></div>
     </div>
@@ -655,6 +669,14 @@
       <p class="bv-note">Retorno Meta Ads = resultado gerado informado ÷ investimento no Meta. O resultado é lançado à mão na tabela <code>resultado_mensal</code> do Supabase (<code>mes</code> como 2026-11, <code>alocacao_gerencial</code> = Performance, <code>resultado_gerado</code> em reais).</p>
     </div>
 
+    <div class="bv-card" id="instagram">
+      <h3 class="bv-h3">Instagram · perfil da Bëlvor</h3>
+      <div class="bv-kpis" data-draw="ig-kpis"></div>
+      <div class="bv-tw"><table class="bv-table" data-draw="ig-meses"></table></div>
+      <h4 class="bv-h4">Posts recentes</h4>
+      <div class="bv-tw"><table class="bv-table" data-draw="ig-posts"></table></div>
+      <p class="bv-note" data-draw="ig-aviso"></p>
+    </div>
     <div class="bv-card" id="inbazz-mes">
       <h3 class="bv-h3">Influência · creators da Inbazz</h3>
       <div class="bv-kpis" data-draw="inbazz-kpis"></div>
@@ -702,10 +724,10 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="runtime.js?v=202611241021"></script>
-<script src="painel-1.js?v=202611241021"></script>
-<script src="painel-2.js?v=202611241021"></script>
-<script src="painel-3.js?v=202611241021"></script>
-<script src="abas.js?v=202611241021"></script>
+<script src="runtime.js?v=202611301026"></script>
+<script src="painel-1.js?v=202611301026"></script>
+<script src="painel-2.js?v=202611301026"></script>
+<script src="painel-3.js?v=202611301026"></script>
+<script src="abas.js?v=202611301026"></script>
 </body>
 </html>
