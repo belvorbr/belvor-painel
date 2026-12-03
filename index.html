@@ -7,9 +7,9 @@
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gloock&family=Lexend+Peta:wght@400;500&family=Libre+Franklin:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="brand-fonts.css?v=202611301800">
-<link rel="stylesheet" href="painel.css?v=202611301800">
-<link rel="stylesheet" href="site.css?v=202611301800">
+<link rel="stylesheet" href="brand-fonts.css?v=202612030053">
+<link rel="stylesheet" href="painel.css?v=202612030053">
+<link rel="stylesheet" href="site.css?v=202612030053">
 </head>
 <body>
 <header class="topo"><img src="simbolo-branco.png" alt="" class="simbolo"><img src="logo-branco.svg" alt="Bëlvor" class="logo"></header>
@@ -312,13 +312,14 @@
       <p class="bv-note">Passe o cursor (ou toque) no ⓘ ao lado de cada linha da tabela para ver este texto ali mesmo. As categorias listadas vêm do Bling e da tabela <code>dre_mapa</code> do Supabase: para mover uma categoria de linha, edite a coluna <code>linha</code> lá.</p>
       <dl class="bv-defs">
         <div class="bv-def"><dt>Receita bruta (pedidos)</dt><dd data-linha-def="receita_bruta">Soma dos pedidos de venda do Bling no mês da venda: Shopify, PDV, Vendas orgânicas e pedidos sem loja. Ficam fora os cancelados e as bonificações da loja Marketing. Inclui o frete cobrado no pedido.</dd></div>
-        <div class="bv-def"><dt>(−) Simples Nacional (DAS)</dt><dd data-linha-def="das">Imposto único do Simples Nacional (inclui IRPJ, CSLL, PIS, COFINS, ICMS, IPI e INSS patronal), sobre a receita bruta do mês. Usa o DAS real lançado no Bling na categoria "Impostos sobre vendas"; nos meses sem lançamento, estima receita × alíquota da tabela parametros (hoje 4,5%, Anexo II, 1ª faixa). Na visão de caixa, o DAS estimado cai no mês seguinte, quando vence (dia 20). <span class="bv-def-cats" data-draw="dre-cats" data-linha="das"></span></dd></div>
+        <div class="bv-def"><dt>(−) Simples Nacional (DAS)</dt><dd data-linha-def="das">Imposto único do Simples Nacional (inclui IRPJ, CSLL, PIS, COFINS, ICMS, IPI e INSS patronal), sobre a receita bruta do mês. Usa o DAS real lançado no Bling na categoria "Impostos sobre vendas"; nos meses sem lançamento, estima receita do mês × alíquota efetiva do Simples (Anexo II): pega a receita bruta dos últimos 12 meses (RBT12; no primeiro ano, média dos meses desde o início da atividade em abril/2026 × 12), acha a faixa e calcula (RBT12 × alíquota nominal − parcela a deduzir) ÷ RBT12. Até R$ 180 mil de RBT12 a alíquota é 4,5%; na 2ª faixa (até R$ 360 mil) fica entre 4,5% e 6,15%. Entra no mês da venda, mesmo antes de pagar. Na visão de caixa, o DAS estimado cai no mês seguinte, quando vence (dia 20). <span class="bv-def-cats" data-draw="dre-cats" data-linha="das"></span></dd></div>
         <div class="bv-def"><dt>(−) Devoluções e descontos</dt><dd data-linha-def="deducoes">Devoluções de vendas e descontos incondicionais lançados no contas a pagar. <span class="bv-def-cats" data-draw="dre-cats" data-linha="deducoes"></span></dd></div>
         <div class="bv-def"><dt>Receita líquida</dt><dd data-linha-def="receita_liquida">Receita bruta menos DAS, devoluções e descontos.</dd></div>
         <div class="bv-def"><dt>(−) CMV</dt><dd data-linha-def="cmv">Custo do produto vendido: unidades vendidas no mês (contadas nos itens de cada pedido; caixa ou display de 12 conta 12) × CPV do formato vendido: display sai pelo CPV de PDV (fábrica + display + caixa master), caixa pelo CPV de e-commerce (fábrica + caixa de envio) e unidade avulsa pelo CPV de fábrica (insumos consumidos, industrialização, embalagem primária, frete de insumos e formas amortizadas, ÷ unidades produzidas). Detalhes na aba CPV. Não usa as compras do mês, que vão para estoque.</dd></div>
         <div class="bv-def"><dt>Lucro bruto</dt><dd data-linha-def="lucro_bruto">Receita líquida menos CMV.</dd></div>
         <div class="bv-def"><dt>(−) Despesas variáveis de venda</dt><dd data-linha-def="variaveis">Custos que crescem com cada pedido: frete de envio ao cliente, fee variável de logística, gateway, comissões e taxas de marketplace. A parte de frete e logística rateada para as bonificações sai daqui e vai para a linha de bonificações. <span class="bv-def-cats" data-draw="dre-cats" data-linha="variaveis"></span></dd></div>
-        <div class="bv-def"><dt>Margem de contribuição</dt><dd data-linha-def="margem_contribuicao">Lucro bruto menos despesas variáveis: quanto cada venda deixa para pagar marketing e estrutura.</dd></div>
+        <div class="bv-def"><dt>(−) Taxas da Vindi</dt><dd data-linha-def="taxas_pagamento">Simulação do que a Vindi retém de cada pedido pago pelo checkout (Shopify e vendas orgânicas) antes de repassar em D+7; o Bling não mostra esse desconto. Por pedido: cartão 3,67% à vista (parcelado vai de 5,29% em 2x a 13,86% em 12x), Pix 0,95% (mínimo R$ 1,60), boleto R$ 1,99, mais R$ 0,39 por transação. O método vem do pedido no Bling; o número de parcelas não vem, então o cartão usa a premissa de 1x (parâmetro vindi_parcelas_cartao). A mensalidade da Vindi (R$ 298) continua em despesas variáveis.</dd></div>
+        <div class="bv-def"><dt>Margem de contribuição</dt><dd data-linha-def="margem_contribuicao">Lucro bruto menos despesas variáveis e taxas da Vindi: quanto cada venda deixa para pagar marketing e estrutura.</dd></div>
         <div class="bv-def"><dt>(−) Marketing</dt><dd data-linha-def="marketing">Contas a pagar de marketing, incluindo as faturas do Facebook (Meta Ads) lançadas no Bling, conteúdo, branding, influenciadores, eventos e brindes. Atenção: o gasto real no Meta (API) tem sido maior que as faturas lançadas. <span class="bv-def-cats" data-draw="dre-cats" data-linha="marketing"></span></dd></div>
         <div class="bv-def"><dt>(−) Marketing: bonificações enviadas</dt><dd data-linha-def="bonificacoes">Pedidos da loja Marketing (envio de mídia, sem nota faturada): unidades enviadas × custo por unidade, mais frete e logística do mês rateados por pedido enviado e embalagem por envio, se configurada. Menos o produto que voltou por nota fiscal de devolução de bonificação (CFOP 1910/2910, por exemplo estoque devolvido para depois virar venda): unidades devolvidas × custo por unidade do display, no mês da nota.</dd></div>
         <div class="bv-def"><dt>(−) Comerciais e logística fixa</dt><dd data-linha-def="comerciais">Fee fixo de armazenagem e logística, plataforma de e-commerce, viagens, combustível e despesas comerciais gerais. A parte do fee fixo rateada para as bonificações sai daqui. <span class="bv-def-cats" data-draw="dre-cats" data-linha="comerciais"></span></dd></div>
@@ -740,12 +741,12 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="runtime.js?v=202611301800"></script>
-<script src="painel-1.js?v=202611301800"></script>
-<script src="painel-2.js?v=202611301800"></script>
-<script src="painel-3.js?v=202611301800"></script>
-<script src="painel-4.js?v=202611301800"></script>
-<script src="painel-5.js?v=202611301800"></script>
-<script src="abas.js?v=202611301800"></script>
+<script src="runtime.js?v=202612030053"></script>
+<script src="painel-1.js?v=202612030053"></script>
+<script src="painel-2.js?v=202612030053"></script>
+<script src="painel-3.js?v=202612030053"></script>
+<script src="painel-4.js?v=202612030053"></script>
+<script src="painel-5.js?v=202612030053"></script>
+<script src="abas.js?v=202612030053"></script>
 </body>
 </html>
