@@ -1490,6 +1490,34 @@ desenha('an-titulo', (el) => {
   if (p.rotAnt) el.append(nd('span', 'bv-area-sub', 'Comparado com ' + p.rotAnt + '.'));
 });
 
+/* Faixa com a meta do mês atual da área (vem do placar: metas_canais e metas_influencia) */
+const metaDaArea = (el, a) => {
+  const st = dash.data('placar'); if (st.status !== 'ok') return;
+  const mes = BV.hoje().slice(0, 7);
+  const r = st.data.find((x) => x.mes === mes && x.area === a);
+  if (!r || r.meta === null || r.meta === undefined) return;
+  const box = nd('div', 'bv-meta-area'); box.style.setProperty('--area', AN[a].cor);
+  const topo = nd('div', 'bv-meta-area-topo');
+  topo.append(nd('span', 'bv-meta-area-rot', 'Meta de ' + BV.mesLongo(mes)), nd('b', 'bv-meta-area-val', BV.brl0(r.meta)));
+  const pct = r.pct === null ? null : Math.max(0, r.pct);
+  topo.append(nd('span', 'bv-meta-area-pct', pct === null ? '' : BV.pct(r.pct) + ' atingido'));
+  box.append(topo);
+  const trk = nd('div', 'bv-meta-area-trk'); const fill = nd('div', 'bv-meta-area-fill'); fill.style.width = Math.min(100, (pct || 0) * 100) + '%'; trk.append(fill);
+  if (r.esperado_hoje !== null && r.meta > 0) { const m = nd('div', 'bv-meta-area-hoje'); m.style.left = Math.min(100, (r.esperado_hoje / r.meta) * 100) + '%'; m.title = 'Onde deveria estar hoje'; trk.append(m); }
+  box.append(trk);
+  const partes = ['Realizado ' + BV.brl0(r.realizado || 0)];
+  if (r.falta > 0) partes.push('faltam ' + BV.brl0(r.falta) + (r.por_dia ? ` (${BV.brl0(r.por_dia)} por dia)` : ''));
+  else partes.push('meta batida');
+  if (a === 'performance') {
+    const cm = (dash.data('canais_mes').data || []).find((x) => x.mes === mes) || {};
+    if (cm.meta_investimento_meta) partes.push('limite de investimento ' + BV.brl0(cm.meta_investimento_meta) + (r.investido !== null ? ', investido ' + BV.brl0(r.investido) : ''));
+    if (r.roas_meta) partes.push('ROAS mínimo ' + BV.dec(r.roas_meta) + '×' + (r.roas !== null ? ', atual ' + BV.dec(r.roas) + '×' : ''));
+  }
+  if (a === 'influencia') partes.push('conta só cupons de creators da Inbazz');
+  box.append(nd('p', 'bv-meta-area-txt', partes.join(' · ')));
+  el.append(box);
+};
+
 const desKpis = (el) => {
   el.replaceChildren(); if (!anPronto(el)) return;
   const a = anArea(), p = anPeriodo(), m = anMetricas(a, p.ini, p.fim), o = p.pi ? anMetricas(a, p.pi, p.pf) : null;
@@ -1502,6 +1530,7 @@ const desKpis = (el) => {
     } else d.append(nd('span', 'bv-kpi-sub', o ? 'sem base de comparação' : ''));
     el.append(d);
   };
+  metaDaArea(el, a);
   if (a === 'pdv' || a === 'organica') {
     card('Receita', 'receita', BV.brl); card('Pedidos', 'pedidos', BV.int); card('Ticket médio', 'ticket', BV.brl);
     card('Clientes que compraram', 'clientes', BV.int); card('Receita por cliente', 'por_cliente', BV.brl);
