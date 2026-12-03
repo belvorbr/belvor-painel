@@ -728,8 +728,10 @@ desenha('ecom-composicao', (el) => {
   const plano = [
     ['organica', 'Venda orgânica', org ? org.realizado : 0, 'var(--bv-org)'],
     ['performance', 'Performance', perf && perf.meta ? perf.meta : 0, 'var(--bv-perf)'],
-    ['influencia', 'MKT influência', Math.max(0, metaEco - (org ? org.realizado : 0) - (perf && perf.meta ? perf.meta : 0)), 'var(--bv-infl)'],
+    ['influencia', 'MKT influência (Inbazz)', inf && inf.meta ? inf.meta : 0, 'var(--bv-infl)'],
   ];
+  const restoPlano = Math.max(0, metaEco - d3.sum(plano, (p) => p[2]));
+  if (restoPlano > 0) plano.push(['resto', 'Outros cupons e site sem atribuição', restoPlano, 'var(--color-fg-muted)']);
   const real = combinado
     ? [['organica', 'Venda orgânica', org ? org.realizado : 0, 'var(--bv-org)'], ['influencia', 'Influência + performance', inf ? inf.realizado : 0, 'linear-gradient(90deg, var(--bv-infl), var(--bv-perf))']]
     : [['organica', 'Venda orgânica', org ? org.realizado : 0, 'var(--bv-org)'], ['performance', 'Performance', perf ? perf.realizado || 0 : 0, 'var(--bv-perf)'], ['influencia', 'MKT influência (Inbazz)', inf ? inf.realizado : 0, 'var(--bv-infl)'],

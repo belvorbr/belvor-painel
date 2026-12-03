@@ -294,7 +294,8 @@ dash.calc('placar', {
       push('organica', 'Venda orgânica', org, null, { pedidos: r.organicas_pedidos, ticket: tOrg });
       push('performance', 'Performance', perf, metaPerf, { ticket: tSite, investido: gastoMeta, roas_meta: roasMeta, roas: perf !== null && gastoMeta > 0 ? r2(perf / gastoMeta) : null });
       if (perf !== null) {
-        push('influencia', 'MKT influência', Number(r.cupom_receita) || 0, r.site_meta !== null ? Math.max(0, r.site_meta - (metaPerf || 0) - org) : null, { ticket: tSite });
+        const metaInfl = r.influencia_meta != null ? r.influencia_meta : (r.site_meta !== null ? Math.max(0, r.site_meta - (metaPerf || 0) - org) : null);
+        push('influencia', 'MKT influência', Number(r.cupom_receita) || 0, metaInfl, { pedidos: r.cupom_pedidos, ticket: tSite });
       } else {
         push('influencia', 'MKT influência + performance', site, r.site_meta !== null ? Math.max(0, r.site_meta - org) : null, { pedidos: r.site_pedidos, ticket: tSite, combinado: true });
       }
