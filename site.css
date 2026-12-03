@@ -65,3 +65,15 @@ body.logado .topo { display: none; }
 .links { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 8px; }
 .msg { min-height: 1.4em; font-size: 13px; } .msg.erro { color: var(--color-bad); } .msg.ok { color: var(--color-ok); }
 .nota { color: var(--color-fg-muted); font-size: 13px; line-height: 1.5; }
+
+/* usuários: o que cada perfil libera */
+.bv-acesso { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px 28px; margin: 8px 0 12px; padding: 14px 16px; border: 1px solid #2a2a2a; border-radius: 10px; background: #181818; font-size: 13px; }
+.bv-acesso ul { list-style: none; margin: 6px 0 12px; padding: 0; display: grid; gap: 4px; }
+.bv-acesso details { margin: 6px 0; }
+.bv-acesso summary { cursor: pointer; font-weight: 600; }
+.bv-acesso li.bv-sim::before { content: '✓ '; color: var(--color-ok); }
+.bv-acesso li.bv-nao { color: var(--color-fg-muted); }
+.bv-acesso li.bv-nao::before { content: '— '; }
+.bv-matriz td.bv-sim { color: var(--color-ok); text-align: center; }
+.bv-matriz td.bv-nao { color: var(--color-fg-muted); text-align: center; }
+.bv-matriz th:not(.bv-txt) { text-align: center; white-space: nowrap; }

@@ -28,10 +28,102 @@
   /* ---------- Usuários (só admin) ---------- */
   const sb = window.bvSupabase;
   const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined && txt !== null) e.textContent = txt; return e; };
+  /* O que cada conjunto de dados mostra, em português. As permissões vêm do banco (painel_acessos_listar),
+     então a lista sempre bate com o que a pessoa consegue ler de verdade. */
+  const DADOS = {
+    vendas_dia: ['Vendas', 'Vendas por dia (site e PDV)'],
+    canais_dia: ['Vendas', 'Vendas por canal (performance, influência, cupons, orgânico)'],
+    canais_mes: ['Vendas', 'Metas do mês por canal e realizado'],
+    pedidos_mes: ['Vendas', 'Pedidos e ticket médio por mês'],
+    itens_dia: ['Vendas', 'Unidades vendidas por produto'],
+    vendas_uf: ['Vendas', 'Mapa de vendas por estado'],
+    pedidos_canal: ['Vendas', 'Pedidos um a um, com nome do cliente, cupom e comissão'],
+    pdv_clientes: ['PDV', 'Clientes de PDV com CNPJ/CPF, receita e dias sem comprar'],
+    meta_campanhas_dia: ['Performance', 'Campanhas do Meta: gasto, compras e ROAS por dia'],
+    meta_plataforma: ['Performance', 'Meta por plataforma e posição (Facebook, Instagram)'],
+    inbazz_creators: ['Influência', 'Creators cadastrados na Inbazz'],
+    inbazz_mes: ['Influência', 'Vendas com cupom da Inbazz por mês'],
+    ranking_creators: ['Influência', 'Ranking de creators por vendas'],
+    envios_creator: ['Influência', 'Envios para cada creator e quanto custaram'],
+    infl_posts: ['Influência', 'Posts e alcance dos creators no Instagram'],
+    marketing_mes: ['Marketing', 'Investimento em marketing por mês'],
+    metas_marketing: ['Marketing', 'Metas e limites de marketing do mês'],
+    bonificacoes: ['Marketing', 'Bonificações: notas, destinatários e custo'],
+    ig_perfil_dia: ['Marketing', 'Instagram da Bëlvor: seguidores e alcance'],
+    ig_posts: ['Marketing', 'Instagram da Bëlvor: posts'],
+    dre: ['Financeiro', 'DRE por competência (lucro e prejuízo)'],
+    dre_detalhe: ['Financeiro', 'Detalhe de cada linha da DRE (pedidos, contas, notas)'],
+    dre_caixa: ['Financeiro', 'DRE pela visão de caixa'],
+    dre_categorias: ['Financeiro', 'Categorias do Bling em cada linha da DRE'],
+    caixa: ['Financeiro', 'Contas a pagar e a receber (fornecedores, valores, vencimentos)'],
+    frete_entrega: ['Financeiro', 'Custo de frete por mês'],
+    parametros: ['Financeiro', 'Parâmetros de cálculo (impostos, taxas, custos)'],
+    cpv_canal: ['Custos de produto', 'CPV por canal'],
+    cpv_comp: ['Custos de produto', 'Composição do custo por produto'],
+    cpv_conc: ['Custos de produto', 'Conciliação de insumos comprados e usados'],
+    cpv_formato: ['Custos de produto', 'Custo unitário por formato'],
+    cpv_lotes: ['Custos de produto', 'Custo por lote de produção'],
+    cpv_receita: ['Custos de produto', 'Receitas (ficha técnica) dos produtos'],
+    cpv_sku: ['Custos de produto', 'Custo por SKU'],
+    lotes_prod: ['Custos de produto', 'Lotes de produção e valor de industrialização'],
+    sync: ['Sistema', 'Horário da última atualização dos dados'],
+  };
+  const GRUPOS = ['Vendas', 'PDV', 'Performance', 'Influência', 'Marketing', 'Financeiro', 'Custos de produto', 'Sistema'];
+  const abasDoPerfil = () => [...document.querySelectorAll('.bv-tab[data-papeis]')].map((b) => ({
+    nome: b.dataset.tab === 'financeiro' ? 'Financeiro (DRE, CPV e Fluxo de caixa)' : b.dataset.tab === 'usuarios' ? 'Usuários (criar e mudar acessos)' : b.textContent.trim(),
+    papeis: b.dataset.papeis.split(',').map((p) => p.trim()),
+  }));
+  const liberado = (papeis, permitidos) => papeis.some((p) => permitidos.includes(p));
+  // monta a lista "o que será liberado" para um conjunto de perfis
+  const resumoAcesso = (papeis, acessos) => {
+    const box = el('div', 'bv-acesso');
+    if (!papeis.length) { box.append(el('p', 'bv-note', 'Nenhum perfil marcado: a pessoa entra e vê "sem acesso".')); return box; }
+    const abas = abasDoPerfil().filter((a) => liberado(papeis, a.papeis));
+    const fechadas = abasDoPerfil().filter((a) => !liberado(papeis, a.papeis));
+    const ca = el('div', 'bv-acesso-col'); ca.append(el('span', 'bv-eyebrow', 'Abas que aparecem'));
+    const ula = el('ul'); for (const a of abas) ula.append(el('li', 'bv-sim', a.nome)); ca.append(ula);
+    if (fechadas.length) { const ulf = el('ul'); for (const a of fechadas) ulf.append(el('li', 'bv-nao', a.nome)); ca.append(el('span', 'bv-eyebrow', 'Abas escondidas'), ulf); }
+    const cd = el('div', 'bv-acesso-col'); cd.append(el('span', 'bv-eyebrow', 'Dados que consegue ver'));
+    const porGrupo = {}; const negados = [];
+    for (const d of acessos) {
+      const [g, nome] = DADOS[d.nome] || ['Outros', d.nome];
+      if (liberado(papeis, d.papeis || [])) (porGrupo[g] = porGrupo[g] || []).push(nome); else negados.push(g);
+    }
+    for (const g of [...GRUPOS, 'Outros']) {
+      if (!porGrupo[g]) continue;
+      const det = el('details'); det.open = true; det.append(el('summary', null, `${g} · ${porGrupo[g].length}`));
+      const ul = el('ul'); for (const n of porGrupo[g]) ul.append(el('li', 'bv-sim', n)); det.append(ul); cd.append(det);
+    }
+    const semNada = GRUPOS.filter((g) => !porGrupo[g] && negados.includes(g));
+    if (semNada.length) cd.append(el('p', 'bv-note', 'Não vê nada de: ' + semNada.join(', ') + '.'));
+    box.append(ca, cd);
+    return box;
+  };
+  // quadro perfil × o que libera
+  const matriz = (PAPEIS, acessos) => {
+    const card = el('div', 'bv-card'); card.append(el('h3', 'bv-h3', 'O que cada perfil libera'));
+    card.append(el('p', 'bv-note', 'Quem tem mais de um perfil vê a soma deles. Uma aba aparece, mas fica vazia nos blocos cujos dados o perfil não libera.'));
+    const tw = el('div', 'bv-tw'); const t = el('table', 'bv-table bv-matriz'); const th = el('thead'); const hr = el('tr');
+    hr.append(el('th', 'bv-txt', 'Aba ou dado'));
+    for (const v of Object.values(PAPEIS)) hr.append(el('th', null, v));
+    th.append(hr); t.append(th); const tb = el('tbody');
+    const linha = (rot, permitidos) => { const tr = el('tr'); tr.append(el('td', 'bv-txt', rot)); for (const k of Object.keys(PAPEIS)) tr.append(el('td', permitidos.includes(k) ? 'bv-sim' : 'bv-nao', permitidos.includes(k) ? '✓' : '—')); tb.append(tr); };
+    const grupo = (rot) => { const tr = el('tr', 'bv-tr-grupo'); const td = el('td', 'bv-txt', rot); td.colSpan = Object.keys(PAPEIS).length + 1; tr.append(td); tb.append(tr); };
+    grupo('Abas');
+    for (const a of abasDoPerfil()) linha(a.nome, a.papeis);
+    for (const g of [...GRUPOS, 'Outros']) {
+      const ds = acessos.filter((d) => (DADOS[d.nome] || ['Outros'])[0] === g); if (!ds.length) continue;
+      grupo('Dados · ' + g);
+      for (const d of ds) linha((DADOS[d.nome] || [g, d.nome])[1], d.papeis || []);
+    }
+    t.append(tb); tw.append(t); card.append(tw); return card;
+  };
+
   window.bvUsuarios = async () => {
     const c = document.getElementById('usuarios-conteudo'); if (!c) return;
     const PAPEIS = window.bvPapeisNomes;
-    const { data: lista, error } = await sb.rpc('painel_usuarios_listar');
+    const [{ data: lista, error }, { data: acessosRaw }] = await Promise.all([sb.rpc('painel_usuarios_listar'), sb.rpc('painel_acessos_listar')]);
+    const acessos = acessosRaw || [];
     c.replaceChildren();
     if (error) { c.append(el('p', 'bv-note', window.bvTraduz(error))); return; }
     const form = el('form', 'bv-card');
@@ -43,7 +135,17 @@
     for (const [k, v] of Object.entries(PAPEIS)) { const l = el('label'); const i = el('input'); i.type = 'checkbox'; cb[k] = i; l.append(i, document.createTextNode(' ' + v)); checks.append(l); }
     const ativo = el('input'); ativo.type = 'checkbox'; ativo.checked = true; const la = el('label'); la.append(ativo, document.createTextNode(' Acesso ativo'));
     const bt = el('button', 'bv-botao', 'Salvar'); bt.type = 'submit'; const m = el('p', 'bv-note');
-    form.append(l1, l2, el('span', 'bv-eyebrow', 'Perfis'), checks, la, bt, m,
+    const previa = el('div');
+    const atualizaPrevia = () => {
+      const papeis = Object.keys(cb).filter((k) => cb[k].checked);
+      const tit = el('span', 'bv-eyebrow', ativo.checked ? 'O que será liberado ao salvar' : 'Acesso desativado: a pessoa não entra no painel');
+      previa.replaceChildren(tit);
+      if (ativo.checked) previa.append(resumoAcesso(papeis, acessos));
+    };
+    for (const k in cb) cb[k].addEventListener('change', atualizaPrevia);
+    ativo.addEventListener('change', atualizaPrevia);
+    atualizaPrevia();
+    form.append(l1, l2, el('span', 'bv-eyebrow', 'Perfis'), checks, la, previa, bt, m,
       el('p', 'bv-note', 'Depois de salvar, a pessoa abre o painel, clica em "Primeiro acesso: criar minha senha" com este e-mail e confirma pelo e-mail que recebe.'));
     form.addEventListener('submit', async (ev) => {
       ev.preventDefault();
@@ -53,17 +155,19 @@
     });
     const card = el('div', 'bv-card'); card.append(el('h3', 'bv-h3', 'Quem tem acesso'));
     const tw = el('div', 'bv-tw'); const t = el('table', 'bv-table'); const th = el('thead'); const hr = el('tr');
-    for (const [h, cls] of [['E-mail', 'bv-txt'], ['Nome', 'bv-txt'], ['Perfis', 'bv-txt'], ['Ativo', 'bv-txt'], ['', 'bv-txt']]) hr.append(el('th', cls, h));
+    for (const [h, cls] of [['E-mail', 'bv-txt'], ['Nome', 'bv-txt'], ['Perfis', 'bv-txt'], ['Abas que vê', 'bv-txt'], ['Ativo', 'bv-txt'], ['', 'bv-txt']]) hr.append(el('th', cls, h));
     th.append(hr); t.append(th); const tb = el('tbody');
     for (const r of lista || []) {
       const tr = el('tr'); const ed = el('button', 'bv-link', 'editar'); ed.type = 'button';
-      ed.addEventListener('click', () => { email.value = r.email; nome.value = r.nome || ''; ativo.checked = r.ativo; for (const k in cb) cb[k].checked = (r.papeis || []).includes(k); email.focus(); });
+      ed.addEventListener('click', () => { email.value = r.email; nome.value = r.nome || ''; ativo.checked = r.ativo; for (const k in cb) cb[k].checked = (r.papeis || []).includes(k); atualizaPrevia(); email.focus(); });
       const td = el('td', 'bv-txt'); td.append(ed);
-      tr.append(el('td', 'bv-txt', r.email), el('td', 'bv-txt', r.nome || '—'), el('td', 'bv-txt', (r.papeis || []).map((p) => PAPEIS[p] || p).join(', ')), el('td', 'bv-txt', r.ativo ? 'sim' : 'não'), td);
+      tr.append(el('td', 'bv-txt', r.email), el('td', 'bv-txt', r.nome || '—'), el('td', 'bv-txt', (r.papeis || []).map((p) => PAPEIS[p] || p).join(', ')),
+        el('td', 'bv-txt', r.ativo ? abasDoPerfil().filter((a) => liberado(r.papeis || [], a.papeis)).map((a) => a.nome.split(' (')[0]).join(', ') || '—' : 'nenhuma'),
+        el('td', 'bv-txt', r.ativo ? 'sim' : 'não'), td);
       tb.append(tr);
     }
     t.append(tb); tw.append(t); card.append(tw);
-    c.append(form, card);
+    c.append(form, card, matriz(PAPEIS, acessos));
   };
 
   window.bvIniciar();
