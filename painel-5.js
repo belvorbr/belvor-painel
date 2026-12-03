@@ -1325,6 +1325,22 @@ const metasMktMes = () => {
   const hoje = BV.hoje().slice(0, 7), meses = [...new Set(s.data.map((r) => r.mes))].sort();
   return meses.includes(hoje) ? hoje : meses[meses.length - 1];
 };
+/* Total investido em marketing no mês: soma dos itens do tipo limite (todos são gastos) */
+const metasMktTotal = (mes) => {
+  const rows = (dash.data('metas_marketing').data || []).filter((r) => r.mes === mes && r.tipo === 'limite');
+  const plan = d3.sum(rows, (r) => num(r.valor_meta)), real = d3.sum(rows, (r) => num(r.valor_real));
+  const abertos = rows.filter((r) => r.valor_real === null).map((r) => r.nome);
+  return { plan, real, livre: plan - real, pct: plan ? real / plan : null, abertos };
+};
+desenha('metas-mkt-total', (el) => {
+  el.replaceChildren(); const mes = metasMktMes(); if (!mes) return;
+  const t = metasMktTotal(mes), mesNomeTxt = BV.mesLongo(mes).split(' de ')[0];
+  const kpi = (rot, val, sub, cls) => { const d = nd('div', 'bv-kpi'); d.append(nd('span', 'bv-kpi-label', rot), nd('span', 'bv-kpi-val', val)); const s = nd('span', 'bv-kpi-sub', sub || ''); if (cls) s.classList.add(cls); d.append(s); el.append(d); };
+  kpi('Investimento planejado em ' + mesNomeTxt, BV.brl0(t.plan), 'soma dos limites da tabela abaixo');
+  kpi('Investido até agora', BV.brl0(t.real), t.pct === null ? '' : BV.pct(t.pct) + ' do planejado', t.pct > 1 ? 'bv-neg' : null);
+  kpi('Ainda disponível', BV.brl0(Math.max(0, t.livre)), t.livre < 0 ? 'passou ' + BV.brl0(-t.livre) + ' do planejado' : 'até o fim do mês', t.livre < 0 ? 'bv-neg' : 'bv-pos');
+  if (t.abertos.length) kpi('Fecha no fim do mês', BV.brl0(d3.sum((dash.data('metas_marketing').data || []).filter((r) => r.mes === mes && r.tipo === 'limite' && r.valor_real === null), (r) => num(r.valor_meta))), t.abertos.join(', ').toLowerCase());
+});
 desenha('metas-mkt-titulo', (el) => { const m = metasMktMes(); el.textContent = m ? 'Metas e limites de ' + BV.mesLongo(m) : 'Metas e limites do mês'; });
 desenha('tab-metas-mkt', (el) => {
   el.replaceChildren(); const s = dash.data('metas_marketing'); const mes = metasMktMes(); if (!mes) return;
@@ -1349,6 +1365,11 @@ desenha('tab-metas-mkt', (el) => {
     tb.append(tr);
   }
   el.append(tb);
+  const t = metasMktTotal(mes);
+  const tf = nd('tfoot'); const tr = nd('tr', 'bv-tr-total');
+  const sit = nd('td', 'bv-txt'); sit.append(nd('span', 'bv-pill ' + (t.pct > 1 ? 'bv-bad' : t.pct >= 0.85 ? 'bv-warn' : 'bv-in'), t.pct > 1 ? 'Passou do planejado' : t.pct >= 0.85 ? 'Perto do planejado' : 'Dentro do planejado'));
+  tr.append(nd('td', 'bv-txt', 'Total investido em marketing'), nd('td', 'bv-txt', ''), nd('td', null, ''), nd('td', null, BV.brl0(t.plan)), nd('td', null, ''), nd('td', null, BV.brl0(t.real)), nd('td', null, t.pct === null ? '—' : BV.pct(t.pct)), sit);
+  tf.append(tr); el.append(tf);
 });
 
 desenha('tab-inbazz-mes', (el) => {
