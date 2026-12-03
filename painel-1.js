@@ -103,10 +103,10 @@ dash.loader('itens_dia', { description: 'Lê o JSON que o Supabase devolve e con
 } });
 
 dash.calc('pulso', {
-  inputs: ['vendas_dia', 'meta_campanhas_dia', 'canais_mes'],
+  inputs: ['vendas_dia', 'meta_campanhas_dia', 'canais_mes', 'canais_dia'],
   title: 'Pulso do negócio por período',
   description: 'Para mês atual, últimos 7, 30 e 90 dias (até hoje) e o período anterior de mesmo tamanho: faturamento por canal, pedidos, ticket médio, investimento e receita atribuída do Meta, ROAS, custo por compra e a meta do período (meta mensal dividida pelos dias do mês, somada dia a dia).',
-  fn: (vendas, meta, canais) => {
+  fn: (vendas, meta, canais, cdia) => {
     const hoje = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
     const dia = (iso, n) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
     const diasMes = (m) => new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7), 0)).getUTCDate();
@@ -134,6 +134,9 @@ dash.calc('pulso', {
         invest: d3.sum(mm, (r) => r.gasto), receita_meta: d3.sum(mm, (r) => r.valor_compras), compras: d3.sum(mm, (r) => r.compras),
         impressoes: d3.sum(mm, (r) => r.impressoes), cliques: d3.sum(mm, (r) => r.cliques),
       };
+      const cd = (cdia || []).filter((r) => r.data >= a && r.data <= b);
+      o.infl = d3.sum(cd, (r) => Number(r.influencia) || 0);
+      o.outros_cupons = d3.sum(cd, (r) => Number(r.cupom_outro) || 0);
       o.ticket = o.pedidos ? o.fat / o.pedidos : null;
       o.roas = o.invest ? o.receita_meta / o.invest : null;
       o.cpa = o.compras ? o.invest / o.compras : null;
@@ -149,7 +152,10 @@ dash.calc('pulso', {
       for (const k of ['fat', 'pedidos', 'pdv', 'site', 'org', 'invest', 'receita_meta', 'compras', 'impressoes', 'cliques', 'ticket', 'roas', 'cpa']) {
         out[k] = r2(c[k]); out[k + '_ant'] = r2(p[k]); out[k + '_var'] = var_(c[k], p[k]);
       }
-      out.influencia = r2(Math.max(0, c.site - c.receita_meta));
+      // Influência = só vendas com cupom de creator cadastrado na Inbazz. Outros cupons e o resto do site ficam separados.
+      out.influencia = r2(c.infl);
+      out.outros_cupons = r2(c.outros_cupons);
+      out.sem_atribuicao = r2(Math.max(0, c.site - Math.min(c.receita_meta || 0, c.site) - c.infl - c.outros_cupons));
       out.meta_fat = temMeta ? r2(metaFat) : null;
       out.pct_meta_fat = temMeta && metaFat ? c.fat / metaFat : null;
       out.meta_invest = temInv ? r2(metaInv) : null;
@@ -239,7 +245,7 @@ dash.calc('skus_periodo', {
 dash.calc('placar', {
   inputs: ['canais_mes'],
   title: 'Placar de metas por área',
-  description: 'Para cada mês e área (PDV, venda orgânica, performance, MKT influência, ecommerce e geral): realizado, meta, % atingido, quanto deveria ter vendido até hoje no ritmo da meta, projeção no ritmo atual, quanto falta, cota por dia, ticket médio e pedidos que faltam. Performance: meta = 2 × o maior entre o pago ao Facebook e o investimento planejado. MKT influência = site − receita do Meta; sem a receita do Meta, aparece somada à performance.',
+  description: 'Para cada mês e área (PDV, venda orgânica, performance, MKT influência, ecommerce e geral): realizado, meta, % atingido, quanto deveria ter vendido até hoje no ritmo da meta, projeção no ritmo atual, quanto falta, cota por dia, ticket médio e pedidos que faltam. Performance: meta = 2 × o maior entre o pago ao Facebook e o investimento planejado. MKT influência = vendas com cupom de creator cadastrado na Inbazz; sem a receita do Meta, aparece somada à performance.',
   fn: (canais) => {
     const hoje = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
     const mesAtual = hoje.slice(0, 7);
@@ -288,7 +294,7 @@ dash.calc('placar', {
       push('organica', 'Venda orgânica', org, null, { pedidos: r.organicas_pedidos, ticket: tOrg });
       push('performance', 'Performance', perf, metaPerf, { ticket: tSite, investido: gastoMeta, roas_meta: roasMeta, roas: perf !== null && gastoMeta > 0 ? r2(perf / gastoMeta) : null });
       if (perf !== null) {
-        push('influencia', 'MKT influência', Math.max(0, site - perf), r.site_meta !== null ? Math.max(0, r.site_meta - (metaPerf || 0) - org) : null, { ticket: tSite });
+        push('influencia', 'MKT influência', Number(r.cupom_receita) || 0, r.site_meta !== null ? Math.max(0, r.site_meta - (metaPerf || 0) - org) : null, { ticket: tSite });
       } else {
         push('influencia', 'MKT influência + performance', site, r.site_meta !== null ? Math.max(0, r.site_meta - org) : null, { pedidos: r.site_pedidos, ticket: tSite, combinado: true });
       }

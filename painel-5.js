@@ -732,7 +732,8 @@ desenha('ecom-composicao', (el) => {
   ];
   const real = combinado
     ? [['organica', 'Venda orgânica', org ? org.realizado : 0, 'var(--bv-org)'], ['influencia', 'Influência + performance', inf ? inf.realizado : 0, 'linear-gradient(90deg, var(--bv-infl), var(--bv-perf))']]
-    : [['organica', 'Venda orgânica', org ? org.realizado : 0, 'var(--bv-org)'], ['performance', 'Performance', perf ? perf.realizado || 0 : 0, 'var(--bv-perf)'], ['influencia', 'MKT influência', inf ? inf.realizado : 0, 'var(--bv-infl)']];
+    : [['organica', 'Venda orgânica', org ? org.realizado : 0, 'var(--bv-org)'], ['performance', 'Performance', perf ? perf.realizado || 0 : 0, 'var(--bv-perf)'], ['influencia', 'MKT influência (Inbazz)', inf ? inf.realizado : 0, 'var(--bv-infl)'],
+       ['resto', 'Outros cupons e site sem atribuição', Math.max(0, (eco.realizado || 0) - (org ? org.realizado : 0) - (perf ? perf.realizado || 0 : 0) - (inf ? inf.realizado : 0)), 'var(--color-fg-muted)']];
   const escala = Math.max(metaEco, eco.realizado || 0) * 1.05 || 1;
   const barra = (titulo, partes, total, campoTotal) => {
     const box = nd('div', 'bv-compo-linha');
@@ -1036,7 +1037,8 @@ desenha('pulso-composicao', (el) => {
   const perf = Math.min(r.receita_meta || 0, r.site || 0);
   const partes = [
     ['PDV', r.pdv, 'var(--bv-pdv)', 'pdv'], ['Performance', perf, 'var(--bv-perf)', 'receita_meta'],
-    ['MKT influência', r.influencia, 'var(--bv-infl)', 'influencia'], ['Venda orgânica', r.org, 'var(--bv-org)', 'org'],
+    ['MKT influência (Inbazz)', r.influencia, 'var(--bv-infl)', 'influencia'], ['Outros cupons', r.outros_cupons, 'var(--bv-ecom)', 'outros_cupons'],
+    ['Site sem atribuição', r.sem_atribuicao, 'var(--color-fg-muted)', 'sem_atribuicao'], ['Venda orgânica', r.org, 'var(--bv-org)', 'org'],
   ];
   const total = d3.sum(partes, (p) => p[1] || 0) || 1;
   const trk = nd('div', 'bv-compo-trk bv-compo-grande');
@@ -1415,7 +1417,8 @@ const anMetricas = (area, a, b) => {
     audiencia: segC.size ? d3.sum([...segC.values()]) : null, creators_ig: segC.size || null,
     curtidas: comM.length ? cur : null, comentarios: comM.length ? cmt : null, engajamento: comM.length ? cur + cmt : null,
     eng_post: comM.length ? (cur + cmt) / comM.length : null, taxa_eng: segM ? (cur + cmt) / segM : null, tem_ig: temIg };
-  return { ...alc, receita: rec, cupom: cup, cupom_pedidos: n, sem_cupom: rec - cup, ticket_cupom: div(cup, n), media_dia: cup / nDias, dias: nDias,
+  const pedO = (dash.data('pedidos_canal').data || []).filter((r) => r.cupom_outro && dentro(r.data, a, b));
+  return { ...alc, receita: rec, cupom: cup, cupom_pedidos: n, outros_cupons: s('cupom_outro'), outros_cupons_pedidos: pedO.length, ticket_cupom: div(cup, n), media_dia: cup / nDias, dias: nDias,
     comissao: com, custo_venda_com: div(com, n), roi_inbazz: com ? (cup - com) / com : null,
     envios: env.length, envios_creators: envC.length, custo_envios: cEnv, custo_envios_creators: cEnvC,
     custo_venda_real: div(custoReal, n), retorno_real: div(cup, custoReal), roi_real: custoReal ? (cup - custoReal) / custoReal : null,
@@ -1445,8 +1448,9 @@ const AN_EXPLICA = {
   cpv_cupom: ['CPV dos produtos vendidos', 'Custo de produção do que foi vendido pelo cupom: unidades de cada item × CPV do formato (caixa, display ou unidade).'],
   lucro_cupom: ['Lucro pelo cupom', 'Vendas pelo cupom − CPV dos produtos vendidos − comissão − envios a creators. Não inclui frete de entrega nem impostos.'],
   margem_cupom: ['Margem pelo cupom', 'Lucro pelo cupom ÷ vendas pelo cupom.'],
-  receita: ['Receita de influência', 'Vendas do site − receita atribuída pelo Meta. Inclui as vendas pelo cupom e as que a influência gera sem cupom.'],
-  sem_cupom: ['Vendas sem cupom', 'Receita de influência − vendas pelo cupom.'],
+  receita: ['Receita de influência', 'Vendas com cupom de creator cadastrado na Inbazz, pelo valor dos produtos, sem cancelados. Só é influência quem está na Inbazz.'],
+  outros_cupons: ['Outros cupons', 'Pedidos do site com cupom que não é de creator da Inbazz (por exemplo LARABC, DIRETORIA40, FOUNDERS), pelo total do pedido. Não entram na receita de influência.'],
+  outros_cupons_pedidos: ['Pedidos com outros cupons', 'Pedidos do site com cupom que não é de creator da Inbazz, sem cancelados.'],
   envios: ['Envios a influenciadores', 'Todas as bonificações de até 24 unidades no período, de creators da Inbazz ou não.'],
   investimento: ['Investimento total', 'Custo de todos os envios a influenciadores + comissões.'],
   retorno: ['Retorno da influência', 'Receita de influência ÷ investimento total.'],
@@ -1528,8 +1532,8 @@ const desKpis = (el) => {
       card('Vendas pelo cupom', 'cupom', BV.brl); card('Pedidos com cupom', 'cupom_pedidos', BV.int); card('Ticket médio', 'ticket_cupom', BV.brl);
       card('Média diária de vendas', 'media_dia', BV.brl); card('Comissão', 'comissao', BV.brl, 0); card('Custo por venda (comissão)', 'custo_venda_com', BV.brl, -1);
       card('ROI Inbazz', 'roi_inbazz', BV.pct);
-      grupo('Influência total · com e sem cupom');
-      card('Receita de influência', 'receita', BV.brl); card('Vendas sem cupom', 'sem_cupom', BV.brl);
+      grupo('Cupons · Inbazz e outros');
+      card('Receita de influência', 'receita', BV.brl); card('Outros cupons', 'outros_cupons', BV.brl); card('Pedidos com outros cupons', 'outros_cupons_pedidos', BV.int);
     } else if (inflAba === 'custo') {
       grupo('Custo real e lucro · somando os envios de produto');
       card('Envios a creators da Inbazz', 'envios_creators', BV.int, 0); card('Custo desses envios', 'custo_envios_creators', BV.brl, 0);
@@ -1606,7 +1610,7 @@ desenha('an-tab-per', (el) => {
   const cols = a === 'performance'
     ? [['k', 'Período', 'bv-txt', rotBalde], ['gasto', 'Investido', null, BV.brl], ['receita', 'Receita atribuída', null, BV.brl], ['roas', 'ROAS', null, xfmt], ['compras', 'Compras', null, BV.int], ['cpa', 'Custo por compra', null, BV.brl], ['ctr', 'CTR', null, BV.pct]]
     : a === 'influencia'
-      ? [['k', 'Período', 'bv-txt', rotBalde], ['receita', 'Influência', null, BV.brl], ['cupom', 'Por cupom', null, BV.brl], ['cupom_pedidos', 'Pedidos com cupom', null, BV.int], ['sem_cupom', 'Sem cupom', null, BV.brl], ['envios', 'Envios', null, BV.int], ['investimento', 'Investimento', null, BV.brl], ['retorno', 'Retorno', null, xfmt]]
+      ? [['k', 'Período', 'bv-txt', rotBalde], ['receita', 'Influência', null, BV.brl], ['cupom', 'Por cupom', null, BV.brl], ['cupom_pedidos', 'Pedidos com cupom', null, BV.int], ['outros_cupons', 'Outros cupons', null, BV.brl], ['envios', 'Envios', null, BV.int], ['investimento', 'Investimento', null, BV.brl], ['retorno', 'Retorno', null, xfmt]]
       : [['k', 'Período', 'bv-txt', rotBalde], ['pedidos', 'Pedidos', null, BV.int], ['receita', 'Receita', null, BV.brl], ['ticket', 'Ticket médio', null, BV.brl], ['clientes', 'Clientes', null, BV.int]];
   cabecalho(el, cols.map(([f, t, c]) => [f, t, c]));
   const tb = nd('tbody');
@@ -1705,7 +1709,7 @@ desenha('an-nota', (el) => {
     pdv: 'PDV = loja "PDV" do Bling. Clientes = contato do pedido.',
     organica: 'Venda orgânica = loja "Vendas orgânicas" do Bling e pedidos sem loja.',
     performance: 'Receita atribuída = todo o valor de compras que o Meta informa (compras até 7 dias após o clique ou 1 dia após a visualização), inclusive pedidos que também usaram cupom de creator. ROAS = essa receita ÷ investido no Meta.',
-    influencia: 'MKT influência = vendas do site − receita atribuída pelo Meta. Pedidos com cupom de creator aparecem aqui e nos rankings mesmo quando o Meta também os atribui. Investimento = envios a influenciadores (produto pelo CPV de cada formato + frete médio do mês) + comissões. Creators ligados aos envios do Bling pelo nome ou pelo @; vínculos manuais ficam na tabela inbazz_vinculo_envio.',
+    influencia: 'MKT influência = vendas com cupom de creator cadastrado na Inbazz; outros cupons aparecem à parte. Pedidos com cupom de creator aparecem aqui e nos rankings mesmo quando o Meta também os atribui. Investimento = envios a influenciadores (produto pelo CPV de cada formato + frete médio do mês) + comissões. Creators ligados aos envios do Bling pelo nome ou pelo @; vínculos manuais ficam na tabela inbazz_vinculo_envio.',
   }[anArea()];
 });
 
