@@ -1319,6 +1319,38 @@ desenha('inbazz-kpis', (el) => {
     kpi('Retorno sobre influência · ' + mesNome(r.mes), r.investimento ? (r.vendas_creators / r.investimento).toLocaleString('pt-BR', { maximumFractionDigits: 2 }) + '×' : '—', `investimento ${BV.brl(r.investimento)}`));
 });
 
+/* Metas e limites do marketing no mês atual (ou no último mês com metas) */
+const metasMktMes = () => {
+  const s = dash.data('metas_marketing'); if (s.status !== 'ok' || !s.data.length) return null;
+  const hoje = BV.hoje().slice(0, 7), meses = [...new Set(s.data.map((r) => r.mes))].sort();
+  return meses.includes(hoje) ? hoje : meses[meses.length - 1];
+};
+desenha('metas-mkt-titulo', (el) => { const m = metasMktMes(); el.textContent = m ? 'Metas e limites de ' + BV.mesLongo(m) : 'Metas e limites do mês'; });
+desenha('tab-metas-mkt', (el) => {
+  el.replaceChildren(); const s = dash.data('metas_marketing'); const mes = metasMktMes(); if (!mes) return;
+  cabecalho(el, [['nome', 'Item', 'bv-txt'], ['tipo', 'Tipo', 'bv-txt'], ['unidades_meta', 'Unidades'], ['valor_meta', 'Valor'], ['unidades_real', 'Realizado (un.)'], ['valor_real', 'Realizado (R$)'], ['pct', '% usado ou atingido'], ['situacao', 'Situação', 'bv-txt']]);
+  const tb = nd('tbody'); let grupo = null;
+  for (const r of s.data.filter((x) => x.mes === mes)) {
+    if (r.grupo !== grupo) { grupo = r.grupo; const g = nd('tr', 'bv-tr-grupo'); const td = nd('td', 'bv-txt', grupo); td.colSpan = 8; g.append(td); tb.append(g); }
+    const tr = nd('tr'); tr.dataset.key = r.item;
+    const nome = nd('td', 'bv-txt', r.nome); if (r.observacao) nome.append(nd('span', 'bv-cpv-obs', r.observacao));
+    const tipo = nd('td', 'bv-txt'); tipo.append(nd('span', 'bv-pill ' + (r.tipo === 'limite' ? 'bv-warn' : 'bv-in'), r.tipo === 'limite' ? 'Limite' : 'Meta'));
+    const base = r.valor_meta && r.valor_real !== null ? [r.valor_real, r.valor_meta] : (r.unidades_meta && r.unidades_real !== null ? [r.unidades_real, r.unidades_meta] : null);
+    const pct = base ? base[0] / base[1] : null;
+    let sit = 'Fecha no fim do mês', cls = 'bv-out';
+    if (pct !== null) {
+      if (r.tipo === 'limite') { if (pct > 1) { sit = 'Passou do limite'; cls = 'bv-bad'; } else if (pct >= 0.85) { sit = 'Perto do limite'; cls = 'bv-warn'; } else { sit = 'Dentro do limite'; cls = 'bv-in'; } }
+      else { if (pct >= 1) { sit = 'Meta batida'; cls = 'bv-in'; } else { sit = 'Faltam ' + (base === null ? '' : (r.valor_meta && r.valor_real !== null ? BV.brl0(r.valor_meta - r.valor_real) : BV.int(r.unidades_meta - r.unidades_real) + ' un.')); cls = 'bv-warn'; } }
+    }
+    const st = nd('td', 'bv-txt'); st.append(nd('span', 'bv-pill ' + cls, sit));
+    tr.append(nome, tipo, nd('td', null, r.unidades_meta === null ? '—' : BV.int(r.unidades_meta)), nd('td', null, r.valor_meta === null ? '—' : BV.brl0(r.valor_meta)),
+      nd('td', null, r.unidades_real === null ? '—' : BV.int(r.unidades_real)), nd('td', null, r.valor_real === null ? '—' : BV.brl0(r.valor_real)),
+      nd('td', null, pct === null ? '—' : BV.pct(pct)), st);
+    tb.append(tr);
+  }
+  el.append(tb);
+});
+
 desenha('tab-inbazz-mes', (el) => {
   el.replaceChildren(); const s = dash.data('inbazz_mes'); if (s.status !== 'ok') return;
   cabecalho(el, [['mes', 'Mês', 'bv-txt'], ['vendas_loja', 'Vendas da loja'], ['vendas_creators', 'Vendas por cupom'], ['pedidos_creators', 'Pedidos por cupom'], ['posts', 'Posts'], ['creators_postando', 'Creators postando'], ['custo_influ', 'Bonificações a influenciadores'], ['custos', 'Comissões'], ['investimento', 'Investimento'], ['retorno', 'Retorno']]);

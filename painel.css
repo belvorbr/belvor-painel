@@ -376,3 +376,4 @@ thead th .bv-info:hover, .bv-stat-rot .bv-info:hover, .bv-eyebrow .bv-info:hover
 .bv-meta-area-fill { height: 100%; border-radius: 99px; background: var(--area); }
 .bv-meta-area-hoje { position: absolute; top: -4px; bottom: -4px; width: 2px; background: currentColor; opacity: .6; transform: translateX(-1px); }
 .bv-meta-area-txt { margin: 0; font-size: .88rem; opacity: .85; font-variant-numeric: tabular-nums; }
+.bv-tr-grupo td { font-weight: 600; font-size: .78rem; letter-spacing: .06em; text-transform: uppercase; color: var(--color-fg-muted); background: color-mix(in srgb, var(--color-fg) 4%, transparent); }
