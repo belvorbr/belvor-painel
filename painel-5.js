@@ -394,7 +394,8 @@ desenha('tab-cat', (el) => {
 
 /* Setores */
 /* barras empilhadas por mês */
-const empilhado = (el, dados, chaves, nomes, label) => {
+const empilhado = (el, dados, chaves, nomes, label, fmt = {}) => {
+  const fEixo = fmt.eixo || BV.curto, fVal = fmt.valor || BV.brl;
   el.replaceChildren();
   if (!dados.length) return;
   for (const d of dados) d.total = d3.sum(chaves, (k) => d[k] || 0);
@@ -403,7 +404,7 @@ const empilhado = (el, dados, chaves, nomes, label) => {
   const svg = d3.select(el).append('svg').attr('width', width).attr('height', height).attr('role', 'img').attr('aria-label', label);
   const tip = d3.select(el).append('div').attr('class', 'bv-tip').style('display', 'none');
   const y = d3.scaleLinear().domain([0, d3.max(dados, (d) => d.total) || 1]).nice().range([height - m.b, m.t]);
-  const gy = svg.append('g').call(d3.axisLeft(y).ticks(5).tickFormat(BV.curto).tickSize(0)).call((g) => g.select('.domain').remove());
+  const gy = svg.append('g').call(d3.axisLeft(y).ticks(5).tickFormat(fEixo).tickSize(0)).call((g) => g.select('.domain').remove());
   let wl = 0; gy.selectAll('text').each(function () { wl = Math.max(wl, this.getComputedTextLength()); }); m.l = Math.ceil(wl) + 10; gy.attr('transform', `translate(${m.l},0)`);
   svg.insert('g', ':first-child').selectAll('line').data(y.ticks(5)).join('line').attr('x1', m.l).attr('x2', width - m.r).attr('y1', (v) => y(v)).attr('y2', (v) => y(v)).style('stroke', 'var(--cds-chart-grid)');
   const x = d3.scaleBand().domain(meses).range([m.l, width - m.r]).padding(0.3);
@@ -413,13 +414,13 @@ const empilhado = (el, dados, chaves, nomes, label) => {
   svg.append('g').selectAll('g').data(series).join('g').style('fill', (d, i) => BV.cores[i % BV.cores.length])
     .selectAll('rect').data((d) => d).join('rect').attr('x', (d) => x(d.data.mes)).attr('width', x.bandwidth()).attr('y', (d) => y(d[1])).attr('height', (d) => Math.max(0, y(d[0]) - y(d[1])));
   if (x.bandwidth() >= 24) svg.append('g').selectAll('text').data(dados).join('text').attr('x', (d) => x(d.mes) + x.bandwidth() / 2).attr('y', (d) => y(d.total) - 5).attr('text-anchor', 'middle')
-    .style('fill', 'var(--color-fg)').style('font-size', 'var(--cds-font-size-caption)').style('font-variant-numeric', 'tabular-nums').text((d) => (d.total ? BV.curto(d.total) : ''));
+    .style('fill', 'var(--color-fg)').style('font-size', 'var(--cds-font-size-caption)').style('font-variant-numeric', 'tabular-nums').text((d) => (d.total ? fEixo(d.total) : ''));
   svg.append('g').selectAll('rect').data(dados).join('rect').attr('x', (d) => x(d.mes) - (x.step() * x.paddingInner()) / 2).attr('width', x.step()).attr('y', m.t).attr('height', height - m.t - m.b).style('fill', 'transparent')
     .on('pointerenter pointermove', (ev, d) => {
       const t = tip.node(); tip.style('display', null); t.replaceChildren();
       const h = document.createElement('b'); h.textContent = BV.mesLongo(d.mes); t.append(h);
-      chaves.forEach((k, i) => { if (!d[k]) return; const row = document.createElement('div'); row.className = 'bv-tip-row'; const a = document.createElement('span'); a.textContent = nomes[i]; const b = document.createElement('span'); b.textContent = BV.brl(d[k]); row.append(a, b); t.append(row); });
-      const row = document.createElement('div'); row.className = 'bv-tip-row'; const a = document.createElement('span'); a.textContent = 'Total'; const b = document.createElement('span'); b.textContent = BV.brl(d.total); row.append(a, b); t.append(row);
+      chaves.forEach((k, i) => { if (!d[k]) return; const row = document.createElement('div'); row.className = 'bv-tip-row'; const a = document.createElement('span'); a.textContent = nomes[i]; const b = document.createElement('span'); b.textContent = fVal(d[k]); row.append(a, b); t.append(row); });
+      const row = document.createElement('div'); row.className = 'bv-tip-row'; const a = document.createElement('span'); a.textContent = 'Total'; const b = document.createElement('span'); b.textContent = fVal(d.total); row.append(a, b); t.append(row);
       const [px, py] = d3.pointer(ev, el); t.style.left = Math.max(0, Math.min(el.clientWidth - t.offsetWidth, px + 12)) + 'px'; t.style.top = Math.max(0, Math.min(height - t.offsetHeight, py - t.offsetHeight - 8)) + 'px';
     })
     .on('pointerleave', () => tip.style('display', 'none'));
@@ -509,6 +510,14 @@ desenha('chart-bonif-destino', (el) => {
   const porMes = d3.rollups(s.data, (rs) => Object.fromEntries(rs.map((r) => [r.destino, r.custo_total])), (r) => r.mes).sort((a, b) => d3.ascending(a[0], b[0]));
   const dados = porMes.map(([mes, v]) => ({ mes, influencia: v.influencia || 0, curitiba: v.curitiba || 0, outros: v.outros || 0 }));
   empilhado(el, dados, BONIF_DEST.map((d) => d[0]), BONIF_DEST.map((d) => d[1]), 'Custo das bonificações por mês e destino');
+});
+desenha('chart-bonif-destino-un', (el) => {
+  const s = dash.data('bonif_destino_mes');
+  if (s.status !== 'ok') { if (s.status === 'error') BV.fail(el); return; }
+  const porMes = d3.rollups(s.data, (rs) => Object.fromEntries(rs.map((r) => [r.destino, num(r.un_usadas)])), (r) => r.mes).sort((a, b) => d3.ascending(a[0], b[0]));
+  const dados = porMes.map(([mes, v]) => ({ mes, influencia: v.influencia || 0, curitiba: v.curitiba || 0, outros: v.outros || 0 }));
+  const un = (v) => BV.int(v) + ' un.';
+  empilhado(el, dados, BONIF_DEST.map((d) => d[0]), BONIF_DEST.map((d) => d[1]), 'Unidades usadas em bonificações por mês e destino', { eixo: (v) => BV.int(v), valor: un });
 });
 desenha('tab-bonif-destino', (el) => {
   el.replaceChildren(); const s = dash.data('bonif_destino_mes'); if (s.status !== 'ok') return;
