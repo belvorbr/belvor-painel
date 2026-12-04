@@ -136,13 +136,15 @@ const dreRedesenha = (rolar) => {
   if (rolar && dreSel && card) card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 };
 const DRE_DES = {};
+const DRE_DET_FONTE = { receita_bruta: 'dre_det_receita', cmv: 'dre_det_cmv', taxas_pagamento: 'dre_det_taxas' };
 DRE_DES['dre-detalhe'] = (el) => {
   const card = el.closest('#dre-detalhe');
   const caixa = (dash.params().dre_visao || 'competencia') === 'caixa';
   el.replaceChildren();
   if (!dreSel || caixa) { if (card) card.hidden = true; return; }
   if (card) card.hidden = false;
-  const s = dash.data('dre_detalhe');
+  // o detalhe vem em partes (linhas grandes em datasets próprios) para cada consulta ficar leve
+  const s = dash.data(DRE_DET_FONTE[dreSel.linha] || 'dre_detalhe');
   const topo = document.createElement('div'); topo.className = 'bv-dre-det-topo';
   const h = document.createElement('h3'); h.className = 'bv-h3';
   h.textContent = dreSel.nome + ' · ' + (dreSel.mes === 'total' ? 'todos os meses' : BV.mesCurto(dreSel.mes));
@@ -150,8 +152,11 @@ DRE_DES['dre-detalhe'] = (el) => {
   fechar.addEventListener('click', () => { dreSel = null; dreRedesenha(false); });
   topo.append(h, fechar); el.append(topo);
   if (s.status !== 'ok') {
-    const p = document.createElement('p'); p.className = s.status === 'error' ? 'bv-fail' : 'bv-note';
-    p.textContent = s.status === 'error' ? 'Não foi possível carregar o detalhe.' : 'Carregando os lançamentos…'; el.append(p); return;
+    const p = document.createElement('p'); p.className = s.status === 'loading' ? 'bv-note' : 'bv-fail';
+    p.textContent = s.status === 'loading' ? 'Carregando os lançamentos…'
+      : s.status === 'declined' ? 'A consulta do detalhe não foi liberada. Recarregue a página e permita a consulta ao Supabase quando ela for pedida.'
+      : 'Não foi possível carregar o detalhe. Recarregue a página; se continuar, avise.';
+    el.append(p); return;
   }
   const rows = s.data.filter((r) => r.linha === dreSel.linha && (dreSel.mes === 'total' || r.mes === dreSel.mes))
     .sort((a, b) => Math.abs(b.valor) - Math.abs(a.valor));

@@ -7,9 +7,9 @@
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gloock&family=Lexend+Peta:wght@400;500&family=Libre+Franklin:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="brand-fonts.css?v=202612032337">
-<link rel="stylesheet" href="painel.css?v=202612032337">
-<link rel="stylesheet" href="site.css?v=202612032337">
+<link rel="stylesheet" href="brand-fonts.css?v=202612032351">
+<link rel="stylesheet" href="painel.css?v=202612032351">
+<link rel="stylesheet" href="site.css?v=202612032351">
 </head>
 <body>
 <header class="topo"><img src="simbolo-branco.png" alt="" class="simbolo"><img src="logo-branco.svg" alt="Bëlvor" class="logo"></header>
@@ -306,6 +306,7 @@
     </div>
     <div class="bv-card" id="dre-detalhe" hidden>
       <div data-draw="dre-detalhe" data-source="dre_detalhe"></div>
+      <div hidden data-source="dre_det_receita"></div><div hidden data-source="dre_det_cmv"></div><div hidden data-source="dre_det_taxas"></div>
     </div>
     <div class="bv-card" id="dre-legenda">
       <span class="bv-eyebrow">O que entra em cada linha</span>
@@ -321,7 +322,7 @@
         <div class="bv-def"><dt>(−) Taxas da Vindi</dt><dd data-linha-def="taxas_pagamento">O que a Vindi retém de cada pedido pago pelo checkout (Shopify e vendas orgânicas) antes de repassar; o Bling não mostra esse desconto. Sempre que o pedido aparece no extrato da Vindi (PaymentExtract, exportado do painel), usa a taxa retida real daquela transação, já com as parcelas. Quando não aparece (por exemplo, cartão de fim de mês cujo crédito ainda não caiu), estima: cartão pela taxa média real do cartão no extrato, Pix 0,95% (mínimo R$ 1,60) + R$ 0,39, boleto R$ 1,99 + R$ 0,39. Clique no valor para ver pedido a pedido qual é real e qual é estimado. A mensalidade da Vindi (R$ 298) continua em despesas variáveis.</dd></div>
         <div class="bv-def"><dt>Margem de contribuição</dt><dd data-linha-def="margem_contribuicao">Lucro bruto menos despesas variáveis e taxas da Vindi: quanto cada venda deixa para pagar marketing e estrutura.</dd></div>
         <div class="bv-def"><dt>(−) Marketing</dt><dd data-linha-def="marketing">Meta Ads pelo gasto real do próprio Meta (API) em cada mês, campanha a campanha, mais as contas a pagar de marketing do Bling: conteúdo, branding, influenciadores, eventos e brindes. As faturas de tráfego pago do Facebook e da InfinitPay lançadas no Bling ficam de fora da competência (o cartão cobra no mês seguinte ao gasto) e continuam valendo na visão de caixa. Antes de 23/09/2026, quando não há dados da API, valem as faturas do Bling.<span class="bv-def-cats" data-draw="dre-cats" data-linha="marketing"></span></dd></div>
-        <div class="bv-def"><dt>(−) Marketing: bonificações enviadas</dt><dd data-linha-def="bonificacoes">Pedidos da loja Marketing (envio de mídia, sem nota faturada): unidades enviadas × custo por unidade, mais frete e logística do mês rateados por pedido enviado e embalagem por envio, se configurada. Notas de bonificação (CFOP x910) emitidas sem pedido no Bling, como a NF 246, entram do mesmo jeito, pelos itens da nota. Menos o produto que voltou para a Cadência por nota de retorno de bonificação (CFOP 1910/2910, remetente Victor Soni), que depois é vendido: as unidades devolvidas são descontadas no mês da própria nota de retorno, a custo por unidade do display. Envios a Curitiba menos retornos = o que foi usado como amostra. Envios que não são produto bonificado (caixas de e-commerce) ou notas substituídas ficam de fora (tabela bonificacoes_ignoradas).</dd></div>
+        <div class="bv-def"><dt>(−) Marketing: bonificações enviadas</dt><dd data-linha-def="bonificacoes">Pedidos da loja Marketing (envio de mídia, sem nota faturada): unidades enviadas × custo por unidade, mais frete e logística do mês rateados por pedido enviado e embalagem por envio, se configurada. Notas de bonificação (CFOP x910) emitidas sem pedido no Bling, como a NF 246, entram do mesmo jeito, pelos itens da nota. Menos o produto que voltou para a Cadência por nota de retorno de bonificação (CFOP 1910/2910, remetente Victor Soni), que depois é vendido: as unidades devolvidas são descontadas de forma proporcional de cada envio a Curitiba (total devolvido ÷ total enviado), no mês do envio, a custo por unidade. Envios a Curitiba menos retornos = o que foi usado como amostra. Envios que não são produto bonificado (caixas de e-commerce) ou notas substituídas ficam de fora (tabela bonificacoes_ignoradas).</dd></div>
         <div class="bv-def"><dt>(−) Comerciais e logística fixa</dt><dd data-linha-def="comerciais">Fee fixo de armazenagem e logística, plataforma de e-commerce, viagens, combustível e despesas comerciais gerais. A parte do fee fixo rateada para as bonificações sai daqui. <span class="bv-def-cats" data-draw="dre-cats" data-linha="comerciais"></span></dd></div>
         <div class="bv-def"><dt>(−) Administrativas</dt><dd data-linha-def="administrativas">Contabilidade, jurídico e INPI, softwares e assinaturas, taxas, consultoria, utensílios e equipamentos, aluguel e contas da estrutura. <span class="bv-def-cats" data-draw="dre-cats" data-linha="administrativas"></span></dd></div>
         <div class="bv-def"><dt>(−) Pessoal e pró-labore</dt><dd data-linha-def="pessoal">Salários, encargos, benefícios e pró-labore. <span class="bv-def-cats" data-draw="dre-cats" data-linha="pessoal"></span></dd></div>
@@ -755,12 +756,12 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="runtime.js?v=202612032337"></script>
-<script src="painel-1.js?v=202612032337"></script>
-<script src="painel-2.js?v=202612032337"></script>
-<script src="painel-3.js?v=202612032337"></script>
-<script src="painel-4.js?v=202612032337"></script>
-<script src="painel-5.js?v=202612032337"></script>
-<script src="abas.js?v=202612032337"></script>
+<script src="runtime.js?v=202612032351"></script>
+<script src="painel-1.js?v=202612032351"></script>
+<script src="painel-2.js?v=202612032351"></script>
+<script src="painel-3.js?v=202612032351"></script>
+<script src="painel-4.js?v=202612032351"></script>
+<script src="painel-5.js?v=202612032351"></script>
+<script src="abas.js?v=202612032351"></script>
 </body>
 </html>
