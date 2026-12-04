@@ -216,4 +216,13 @@ window.BV_GLOSSARIO = {
   'pulso-uf-info|% do total': 'Faturamento do estado ÷ faturamento total do período (incluindo os pedidos sem estado identificado).',
   'pulso-uf-info|pedidos': 'Pedidos de venda do estado no período, sem bonificações e sem cancelados.',
   'pulso-uf-info|ticket médio': 'Faturamento do estado ÷ pedidos do estado.',
+  'tab-lote-sabor|veio no lote': 'Unidades de cada sabor que chegaram a Curitiba na nota do lote (NF 417: 180 de cada sabor).',
+  'tab-lote-sabor|degustação em eventos': 'Unidades do sabor reservadas para degustação em eventos. Os eventos usam caixas fechadas de 48 (12 de cada sabor por caixa).',
+  'tab-lote-sabor|amostras pdv': 'Unidades do sabor para amostras a pontos de venda (1 de cada sabor por ponto).',
+  'tab-lote-sabor|outras bonificações': 'Unidades do sabor para parcerias e brindes.',
+  'tab-lote-sabor|total bonificação': 'Degustação em eventos + amostras PDV + outras bonificações. Plano: 39 de cada sabor, 156 no total.',
+  'tab-lote-sabor|degustação dos sócios': 'Unidades separadas para os sócios provarem: 2 Brownie Milk Gianduia e 2 Brownie Salted Caramel.',
+  'tab-lote-sabor|para venda': 'Veio no lote − total bonificação − degustação dos sócios. É a meta de venda do sabor.',
+  'tab-lote-sabor|vendido': 'Unidades do sabor nos pedidos de venda para Victor Soni (vendas de eventos) com data no mês do lote.',
+  'tab-lote-sabor|falta vender': 'Para venda − vendido (nunca abaixo de zero).',
 };

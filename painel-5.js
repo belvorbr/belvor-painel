@@ -1372,6 +1372,24 @@ desenha('tab-metas-mkt', (el) => {
   tf.append(tr); el.append(tf);
 });
 
+/* Lote de Curitiba por sabor: bonificação, sócios e venda */
+const loteSaborRows = () => { const s = dash.data('lote_sabor'); if (s.status !== 'ok' || !s.data.length) return [];
+  const meses = [...new Set(s.data.map((r) => r.mes))].sort(), hoje = BV.hoje().slice(0, 7), mes = meses.includes(hoje) ? hoje : meses[meses.length - 1];
+  return s.data.filter((r) => r.mes === mes); };
+desenha('lote-sabor-titulo', (el) => { const r = loteSaborRows(); el.textContent = r.length ? `Lote ${r[0].lote} por sabor · ${BV.mesLongo(r[0].mes)}` : 'Lote por sabor'; });
+desenha('tab-lote-sabor', (el) => {
+  el.replaceChildren(); const rows = loteSaborRows(); if (!rows.length) return;
+  cabecalho(el, [['sabor', 'Sabor', 'bv-txt'], ['recebido', 'Veio no lote'], ['eventos', 'Degustação em eventos'], ['amostras_pdv', 'Amostras PDV'], ['outros', 'Outras bonificações'], ['bonificacao', 'Total bonificação'], ['socios', 'Degustação dos sócios'], ['venda_meta', 'Para venda'], ['vendido', 'Vendido'], ['falta', 'Falta vender']]);
+  const tb = nd('tbody');
+  const linha = (r, cls) => { const tr = nd('tr', cls); if (!cls) tr.dataset.key = r.sabor;
+    tr.append(nd('td', 'bv-txt', r.sabor), ...['recebido', 'eventos', 'amostras_pdv', 'outros', 'bonificacao', 'socios', 'venda_meta', 'vendido'].map((k) => nd('td', null, BV.int(r[k]))), nd('td', null, BV.int(Math.max(0, r.venda_meta - r.vendido))));
+    return tr; };
+  for (const r of rows) tb.append(linha(r));
+  el.append(tb);
+  const tot = { sabor: 'Total' }; for (const k of ['recebido', 'eventos', 'amostras_pdv', 'outros', 'bonificacao', 'socios', 'venda_meta', 'vendido']) tot[k] = d3.sum(rows, (r) => num(r[k]));
+  const tf = nd('tfoot'); tf.append(linha(tot, 'bv-tr-total')); el.append(tf);
+});
+
 desenha('tab-inbazz-mes', (el) => {
   el.replaceChildren(); const s = dash.data('inbazz_mes'); if (s.status !== 'ok') return;
   cabecalho(el, [['mes', 'Mês', 'bv-txt'], ['vendas_loja', 'Vendas da loja'], ['vendas_creators', 'Vendas por cupom'], ['pedidos_creators', 'Pedidos por cupom'], ['posts', 'Posts'], ['creators_postando', 'Creators postando'], ['custo_influ', 'Bonificações a influenciadores'], ['custos', 'Comissões'], ['investimento', 'Investimento'], ['retorno', 'Retorno']]);
