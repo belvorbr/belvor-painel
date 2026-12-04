@@ -225,4 +225,13 @@ window.BV_GLOSSARIO = {
   'tab-lote-sabor|para venda': 'Veio no lote − total bonificação − degustação dos sócios. É a meta de venda do sabor.',
   'tab-lote-sabor|vendido': 'Unidades do sabor nos pedidos de venda para Victor Soni (vendas de eventos) com data no mês do lote.',
   'tab-lote-sabor|falta vender': 'Para venda − vendido (nunca abaixo de zero).',
+  'tab-bonif-destino|destino': 'Para onde foi a bonificação: influenciadores (caixas de até 24 unidades), Curitiba (envios a Victor Soni para eventos, amostras a PDV e degustação) ou parcerias e outros (envios maiores).',
+  'tab-bonif-destino|envios': 'Quantos pedidos ou notas de bonificação saíram no mês para esse destino. Em influenciadores, entre parênteses, quantos foram para creators cadastrados na Inbazz.',
+  'tab-bonif-destino|unidades enviadas': 'Soma das unidades de produto nos envios do mês (cada display ou caixa de 12 conta 12).',
+  'tab-bonif-destino|voltaram': 'Unidades que voltaram para a Cadência por nota de retorno de bonificação (CFOP x910). Em Curitiba, o total devolvido é abatido de forma proporcional de cada envio, no mês do envio.',
+  'tab-bonif-destino|unidades usadas': 'Unidades enviadas − unidades que voltaram: o que de fato foi dado como amostra, degustação ou envio.',
+  'tab-bonif-destino|produto (cpv)': 'Unidades usadas × custo de produto por unidade (CPV do formato: unidade de fábrica, display de PDV ou caixa de e-commerce).',
+  'tab-bonif-destino|envio': 'Frete e logística do mês rateados por pedido enviado, mais embalagem por envio, para cada bonificação.',
+  'tab-bonif-destino|total': 'Produto (CPV) + envio. A soma do mês é igual à linha de bonificações da DRE.',
+  'tab-bonif-destino|% do mês': 'Total do destino ÷ total de bonificações do mês.',
 };

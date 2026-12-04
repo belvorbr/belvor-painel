@@ -440,7 +440,7 @@ const lerSupabase = ({ answer }) => {
     return o;
   });
 };
-for (const id of ['cpv_sku', 'cpv_receita', 'cpv_conc', 'inbazz_mes', 'inbazz_creators', 'canais_dia', 'pedidos_canal', 'meta_plataforma', 'envios_creator', 'ranking_creators', 'infl_posts', 'vendas_uf', 'dre_detalhe', 'dre_det_receita', 'dre_det_cmv', 'dre_det_taxas', 'metas_marketing', 'lote_sabor']) dash.loader(id, { description: 'Lê o JSON que o Supabase devolve e converte números que vêm como texto.', fn: lerSupabase });
+for (const id of ['cpv_sku', 'cpv_receita', 'cpv_conc', 'inbazz_mes', 'inbazz_creators', 'canais_dia', 'pedidos_canal', 'meta_plataforma', 'envios_creator', 'ranking_creators', 'infl_posts', 'vendas_uf', 'dre_detalhe', 'dre_det_receita', 'dre_det_cmv', 'dre_det_taxas', 'metas_marketing', 'lote_sabor', 'bonif_destino_mes']) dash.loader(id, { description: 'Lê o JSON que o Supabase devolve e converte números que vêm como texto.', fn: lerSupabase });
 dash.loader('cpv_comp', { description: 'Lê o JSON que o Supabase devolve e converte números que vêm como texto.', fn: ({ answer }) => {
   const t = typeof answer === 'string' ? answer : (answer && answer.result);
   if (Array.isArray(answer)) return answer;

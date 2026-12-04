@@ -501,6 +501,39 @@ desenha('chart-marketing', (el) => {
   const dados = s.data.map((r) => ({ mes: r.mes, bonificacoes: r.bonificacoes, meta_ads: r.meta_ads, outros_marketing: r.outros_marketing }));
   empilhado(el, dados, ['bonificacoes', 'meta_ads', 'outros_marketing'], ['Bonificações', 'Meta Ads', 'Outros'], 'Investimento em marketing por mês: bonificações, Meta Ads e outros');
 });
+/* Bonificações por mês e destino (influenciadores, Curitiba, parcerias) */
+const BONIF_DEST = [['influencia', 'Influenciadores'], ['curitiba', 'Curitiba: eventos, amostras e degustação'], ['outros', 'Parcerias e outros']];
+desenha('chart-bonif-destino', (el) => {
+  const s = dash.data('bonif_destino_mes');
+  if (s.status !== 'ok') { if (s.status === 'error') BV.fail(el); return; }
+  const porMes = d3.rollups(s.data, (rs) => Object.fromEntries(rs.map((r) => [r.destino, r.custo_total])), (r) => r.mes).sort((a, b) => d3.ascending(a[0], b[0]));
+  const dados = porMes.map(([mes, v]) => ({ mes, influencia: v.influencia || 0, curitiba: v.curitiba || 0, outros: v.outros || 0 }));
+  empilhado(el, dados, BONIF_DEST.map((d) => d[0]), BONIF_DEST.map((d) => d[1]), 'Custo das bonificações por mês e destino');
+});
+desenha('tab-bonif-destino', (el) => {
+  el.replaceChildren(); const s = dash.data('bonif_destino_mes'); if (s.status !== 'ok') return;
+  cabecalho(el, [['destino_nome', 'Destino', 'bv-txt'], ['envios', 'Envios'], ['un_enviadas', 'Unidades enviadas'], ['un_devolvidas', 'Voltaram'], ['un_usadas', 'Unidades usadas'], ['custo_produto', 'Produto (CPV)'], ['custo_envio', 'Envio'], ['custo_total', 'Total'], ['pct', '% do mês']]);
+  const tb = nd('tbody');
+  const meses = [...new Set(s.data.map((r) => r.mes))].sort().reverse();
+  const totalMes = (m) => d3.sum(s.data.filter((r) => r.mes === m), (r) => num(r.custo_total));
+  for (const [i, mes] of meses.entries()) {
+    const rows = s.data.filter((r) => r.mes === mes).sort((a, b) => a.ordem - b.ordem);
+    const tot = totalMes(mes), ant = meses[i + 1] ? totalMes(meses[i + 1]) : null;
+    const g = nd('tr', 'bv-tr-grupo'); const gt = nd('td', 'bv-txt', BV.mesLongo(mes) + (mes === BV.mesAtual() ? ' (até hoje)' : '') + ' · ' + BV.brl0(tot) + (ant ? ' · ' + (tot >= ant ? '+' : '') + BV.pct(tot / ant - 1) + ' vs ' + BV.mesLongo(meses[i + 1]).split(' de ')[0] : '')); gt.colSpan = 9; g.append(gt); tb.append(g);
+    for (const r of rows) {
+      const tr = nd('tr'); tr.dataset.key = mes + '|' + r.destino;
+      tr.append(nd('td', 'bv-txt', r.destino_nome), nd('td', null, BV.int(r.envios) + (r.destino === 'influencia' && r.envios ? ` (${BV.int(r.envios_inbazz)} na Inbazz)` : '')),
+        nd('td', null, BV.int(r.un_enviadas)), nd('td', null, r.un_devolvidas ? BV.int(r.un_devolvidas) : '–'), nd('td', null, BV.int(r.un_usadas)),
+        nd('td', null, BV.brl(r.custo_produto)), nd('td', null, BV.brl(r.custo_envio)), nd('td', null, BV.brl(r.custo_total)), nd('td', null, tot ? BV.pct(r.custo_total / tot) : '—'));
+      tb.append(tr);
+    }
+    const tt = nd('tr', 'bv-tr-total'); const soma = (k) => d3.sum(rows, (r) => num(r[k]));
+    tt.append(nd('td', 'bv-txt', 'Total do mês'), nd('td', null, BV.int(soma('envios'))), nd('td', null, BV.int(soma('un_enviadas'))), nd('td', null, BV.int(soma('un_devolvidas'))), nd('td', null, BV.int(soma('un_usadas'))),
+      nd('td', null, BV.brl(soma('custo_produto'))), nd('td', null, BV.brl(soma('custo_envio'))), nd('td', null, BV.brl(tot)), nd('td', null, '100%'));
+    tb.append(tt);
+  }
+  el.append(tb);
+});
 desenha('tab-marketing', (el) => {
   const s = dash.data('marketing_resumo');
   if (s.status !== 'ok') return;
