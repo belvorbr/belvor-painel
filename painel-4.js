@@ -83,11 +83,11 @@ window.BV_GLOSSARIO = {
   'saldo do período': 'Entradas − saídas no período.',
 
   // marketing
-  'investimento total': 'Meta Ads (faturas lançadas no Bling) + bonificações (produto + envio) + outros gastos de marketing, no mês de competência.',
+  'investimento total': 'Meta Ads (gasto real pela API do Meta, o mesmo da aba Performance e da DRE) + bonificações (produto + envio) + outros gastos de marketing, no mês de competência.',
   'bonificações': 'Produtos enviados sem venda (loja Marketing do Bling): unidades × CPV + frete e logística rateados por envio.',
   'custo por envio a influenciador': 'Custo das bonificações de até 24 unidades ÷ quantidade desses envios no mês.',
   'custo por envio (influenc.)': 'Custo das bonificações de até 24 unidades ÷ quantidade desses envios no mês.',
-  'meta ads': 'Faturas do Facebook (Meta Ads) lançadas no contas a pagar do Bling no mês. Pode ser diferente do gasto real da API do Meta.',
+  'meta ads': 'Gasto real no Meta Ads no mês, pela API do Meta: o mesmo valor da aba Performance e da DRE. Nos meses sem dados da API, valem as faturas de tráfego pago do Bling.',
   'tab-marketing|envios': 'Quantidade de bonificações enviadas no mês (pedidos da loja Marketing do Bling).',
   'tab-marketing|unidades': 'Cookies e brownies enviados em bonificações no mês (caixa de 12 conta 12).',
   'ações de volume': 'Bonificações com mais de 24 unidades (eventos, parcerias, ações em lote). Não contam como envio a influenciador.',

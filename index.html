@@ -7,9 +7,9 @@
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gloock&family=Lexend+Peta:wght@400;500&family=Libre+Franklin:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="brand-fonts.css?v=202612040940">
-<link rel="stylesheet" href="painel.css?v=202612040940">
-<link rel="stylesheet" href="site.css?v=202612040940">
+<link rel="stylesheet" href="brand-fonts.css?v=202612041022">
+<link rel="stylesheet" href="painel.css?v=202612041022">
+<link rel="stylesheet" href="site.css?v=202612041022">
 </head>
 <body>
 <header class="topo"><img src="simbolo-branco.png" alt="" class="simbolo"><img src="logo-branco.svg" alt="Bëlvor" class="logo"></header>
@@ -646,7 +646,7 @@
     <h2 class="bv-h2">Investimento em marketing</h2>
     <div class="bv-kpis">
       <div class="bv-kpi" id="kpi-mkt-total">
-        <span class="bv-kpi-label">Investimento total · mês atual <button type="button" class="bv-info" aria-label="O que é Investimento">ⓘ<span class="bv-info-pop" role="tooltip">Meta Ads (faturas lançadas no Bling) + bonificações (produto + envio) + outros gastos de marketing, no mês atual.</span></button></span>
+        <span class="bv-kpi-label">Investimento total · mês atual <button type="button" class="bv-info" aria-label="O que é Investimento">ⓘ<span class="bv-info-pop" role="tooltip">Meta Ads (gasto real pela API do Meta, o mesmo da aba Performance e da DRE) + bonificações (produto + envio) + outros gastos de marketing, no mês atual.</span></button></span>
         <span class="bv-kpi-val dash-skeleton" data-draw="mkt-total">—</span>
         <span class="bv-kpi-sub" data-draw="mkt-total-sub"></span>
       </div>
@@ -661,7 +661,7 @@
         <span class="bv-kpi-sub" data-draw="mkt-envio-sub"></span>
       </div>
       <div class="bv-kpi" id="kpi-mkt-meta">
-        <span class="bv-kpi-label">Meta Ads · mês atual <button type="button" class="bv-info" aria-label="O que é Meta">ⓘ<span class="bv-info-pop" role="tooltip">Faturas do Facebook (Meta Ads) lançadas no contas a pagar do Bling no mês. Pode ser diferente do gasto real da API do Meta, usado na análise de Performance.</span></button></span>
+        <span class="bv-kpi-label">Meta Ads · mês atual <button type="button" class="bv-info" aria-label="O que é Meta">ⓘ<span class="bv-info-pop" role="tooltip">Gasto real no Meta Ads no mês, pela API do Meta: o mesmo valor da aba Performance e da DRE. Nos meses sem dados da API, valem as faturas de tráfego pago do Bling.</span></button></span>
         <span class="bv-kpi-val dash-skeleton" data-draw="mkt-meta">—</span>
         <span class="bv-kpi-sub" data-draw="mkt-meta-sub"></span>
       </div>
@@ -691,7 +691,7 @@
         </ul>
       </div>
       <div class="bv-chart" data-draw="chart-marketing" data-source="marketing_resumo"></div>
-      <p class="bv-note">Por mês de competência. Bonificações = unidades enviadas × custo unitário + frete e logística rateados por envio. Os outros tipos vêm das contas a pagar classificadas como marketing.</p>
+      <p class="bv-note">Por mês de competência. Bonificações = unidades enviadas × custo unitário + frete e logística rateados por envio. Meta Ads = gasto real pela API do Meta (o mesmo da aba Performance e da DRE). Outros = demais contas a pagar de marketing, sem as faturas de tráfego pago do Facebook e da InfinitPay.</p>
     </div>
 
     <div class="bv-card" id="bonif-destino">
@@ -775,12 +775,12 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="runtime.js?v=202612040940"></script>
-<script src="painel-1.js?v=202612040940"></script>
-<script src="painel-2.js?v=202612040940"></script>
-<script src="painel-3.js?v=202612040940"></script>
-<script src="painel-4.js?v=202612040940"></script>
-<script src="painel-5.js?v=202612040940"></script>
-<script src="abas.js?v=202612040940"></script>
+<script src="runtime.js?v=202612041022"></script>
+<script src="painel-1.js?v=202612041022"></script>
+<script src="painel-2.js?v=202612041022"></script>
+<script src="painel-3.js?v=202612041022"></script>
+<script src="painel-4.js?v=202612041022"></script>
+<script src="painel-5.js?v=202612041022"></script>
+<script src="abas.js?v=202612041022"></script>
 </body>
 </html>
