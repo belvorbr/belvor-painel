@@ -63,10 +63,22 @@
     const { data: nomes, error } = await sb.rpc('painel_datasets_meus');
     if (error) throw error;
     permitidos = new Set(nomes || []);
+    // fila: o Supabase recusa (400/429) quando ~45 consultas saem juntas; vai de 4 em 4,
+    // primeiro o que a aba aberta usa, e tenta de novo o que falhar
+    const aba = (location.hash || '').replace('#', '');
+    const prio = (id) => (aba && id.startsWith(aba) ? 0 : id.startsWith('dre') ? 1 : 2);
+    const fila = [...permitidos].sort((a, b) => prio(a) - prio(b));
+    for (const id of fila) dados[id] = { status: 'loading', data: [] };
     versao++; agenda();
-    await Promise.all([...permitidos].map(async (id) => {
-      dados[id] = { status: 'loading', data: [] };
-      const { data, error: e } = await sb.rpc('painel_dataset', { p_nome: id });
+    const espera = (ms) => new Promise((r) => setTimeout(r, ms));
+    const um = async (id) => {
+      let resp;
+      for (let t = 0; t < 4; t++) {
+        resp = await sb.rpc('painel_dataset', { p_nome: id });
+        if (!resp.error) break;
+        await espera(600 * (t + 1));
+      }
+      const { data, error: e } = resp;
       if (e) { console.error(id, e); dados[id] = { status: 'error', data: [] }; }
       else {
         let rows = data || [];
@@ -77,7 +89,9 @@
         dados[id] = { status: 'ok', data: rows };
       }
       versao++; agenda();
-    }));
+    };
+    let prox = 0;
+    await Promise.all(Array.from({ length: 4 }, async () => { while (prox < fila.length) await um(fila[prox++]); }));
   }
 
   /* ---------- telas de login ---------- */
