@@ -192,7 +192,17 @@ DRE_DES['dre-table'] = (el) => {
   const fonte = (dash.params().dre_visao || 'competencia') === 'caixa' ? 'dre_tabela_caixa' : 'dre_tabela';
   el.dataset.source = fonte;
   const s = dash.data(fonte);
-  if (s.status !== 'ok') { if (s.status === 'error') { el.replaceChildren(); const c = document.createElement('caption'); c.className = 'bv-fail'; c.textContent = 'Não foi possível carregar.'; el.append(c); } return; }
+  if (s.status !== 'ok' || !s.data.length) {
+    // nunca deixa a DRE em branco: diz o que está acontecendo
+    const base = dash.data(fonte === 'dre_tabela' ? 'dre' : 'dre_caixa');
+    const st = base.status !== 'ok' ? base.status : s.status;
+    const msg = st === 'loading' ? 'Carregando a DRE…'
+      : st === 'declined' ? 'A consulta da DRE não foi liberada. Recarregue a página e permita a consulta ao Supabase quando ela for pedida.'
+      : st === 'error' ? 'Não foi possível carregar a DRE. Recarregue a página; se continuar, avise para conferirmos a consulta.'
+      : 'Ainda não há lançamentos para montar a DRE.';
+    el.replaceChildren(); const c = document.createElement('caption'); c.className = st === 'loading' ? 'bv-note' : 'bv-fail'; c.style.captionSide = 'top'; c.style.textAlign = 'left'; c.style.padding = '12px 0'; c.textContent = msg; el.append(c);
+    return;
+  }
   const atual = BV.mesAtual();
   const todos = Object.keys(s.data[0] || {}).filter((k) => /^\d{4}-\d{2}$/.test(k)).sort();
   const p = dash.params().dre_meses || '6';
