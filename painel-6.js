@@ -765,10 +765,10 @@ desenha('area', (el) => {
     el.append(linha('Investido no Meta ', w('investido', BV.brl0(r.investido || 0)), ' · ROAS meta ', w('roas_meta', BV.dec(r.roas_meta) + '×', 'span')));
     if (r.roas !== null) {
       const s = w('roas', BV.dec(r.roas) + '×'); s.classList.add(r.roas >= r.roas_meta ? 'bv-pos' : 'bv-neg');
-      el.append(linha('ROAS real ', s, r.roas >= r.roas_meta ? ' · dentro da meta' : ' · abaixo da meta'));
-    } else {
-      el.append(nd('p', 'bv-area-aviso', 'A receita gerada pelo Meta entra quando a API do Meta for ligada. O card já está pronto para recebê-la.'));
+      el.append(linha('ROAS (Shopify ÷ Meta) ', s, r.roas >= r.roas_meta ? ' · dentro da meta' : ' · abaixo da meta'));
     }
+    const inf = pl('influencia');
+    if (inf && !inf.combinado && inf.realizado) el.append(linha('Inclui ', nd('b', null, BV.brl0(inf.realizado)), ' vendidos com cupom de creator da Inbazz.'));
   }
   if (area === 'influencia' && r.combinado) {
     el.append(nd('p', 'bv-area-aviso', 'Inclui a performance até a API do Meta ser ligada: hoje mostra todo o site Shopify contra a meta de influência + performance.'));
@@ -780,19 +780,19 @@ desenha('ecom-composicao', (el) => {
   if (dash.data('placar').status !== 'ok') return;
   const eco = pl('ecommerce'), org = pl('organica'), perf = pl('performance'), inf = pl('influencia');
   if (!eco) return;
-  const combinado = inf && inf.combinado;
   const metaEco = eco.meta || 0;
+  // performance = loja Shopify inteira (cupons de influência inclusos); ecommerce = orgânica + performance
   const plano = [
     ['organica', 'Venda orgânica', org ? org.realizado : 0, 'var(--bv-org)'],
-    ['performance', 'Performance', perf && perf.meta ? perf.meta : 0, 'var(--bv-perf)'],
-    ['influencia', 'MKT influência (Inbazz)', inf && inf.meta ? inf.meta : 0, 'var(--bv-infl)'],
+    ['performance', 'Performance (meta)', perf && perf.meta ? perf.meta : 0, 'var(--bv-perf)'],
   ];
   const restoPlano = Math.max(0, metaEco - d3.sum(plano, (p) => p[2]));
-  if (restoPlano > 0) plano.push(['resto', 'Outros cupons e site sem atribuição', restoPlano, 'var(--color-fg-muted)']);
-  const real = combinado
-    ? [['organica', 'Venda orgânica', org ? org.realizado : 0, 'var(--bv-org)'], ['influencia', 'Influência + performance', inf ? inf.realizado : 0, 'linear-gradient(90deg, var(--bv-infl), var(--bv-perf))']]
-    : [['organica', 'Venda orgânica', org ? org.realizado : 0, 'var(--bv-org)'], ['performance', 'Performance', perf ? perf.realizado || 0 : 0, 'var(--bv-perf)'], ['influencia', 'MKT influência (Inbazz)', inf ? inf.realizado : 0, 'var(--bv-infl)'],
-       ['resto', 'Outros cupons e site sem atribuição', Math.max(0, (eco.realizado || 0) - (org ? org.realizado : 0) - (perf ? perf.realizado || 0 : 0) - (inf ? inf.realizado : 0)), 'var(--color-fg-muted)']];
+  if (restoPlano > 0) plano.push(['resto', 'Restante da meta do site', restoPlano, 'var(--color-fg-muted)']);
+  const infReal = inf && !inf.combinado ? inf.realizado || 0 : 0;
+  const perfReal = perf ? perf.realizado || 0 : 0;
+  const real = [['organica', 'Venda orgânica', org ? org.realizado : 0, 'var(--bv-org)'],
+    ['performance', 'Performance (Shopify sem cupom Inbazz)', Math.max(0, perfReal - infReal), 'var(--bv-perf)'],
+    ['influencia', 'Performance com cupom Inbazz (MKT influência)', infReal, 'var(--bv-infl)']];
   const escala = Math.max(metaEco, eco.realizado || 0) * 1.05 || 1;
   const barra = (titulo, partes, total, campoTotal) => {
     const box = nd('div', 'bv-compo-linha');

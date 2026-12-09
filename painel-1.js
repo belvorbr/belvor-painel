@@ -245,7 +245,7 @@ dash.calc('skus_periodo', {
 dash.calc('placar', {
   inputs: ['canais_mes'],
   title: 'Placar de metas por área',
-  description: 'Para cada mês e área (PDV, venda orgânica, performance, MKT influência, ecommerce e geral): realizado, meta, % atingido, quanto deveria ter vendido até hoje no ritmo da meta, projeção no ritmo atual, quanto falta, cota por dia, ticket médio e pedidos que faltam. Performance: meta = 2 × o maior entre o pago ao Facebook e o investimento planejado. MKT influência = vendas com cupom de creator cadastrado na Inbazz; sem a receita do Meta, aparece somada à performance.',
+  description: 'Para cada mês e área (PDV, venda orgânica, performance, MKT influência, ecommerce e geral): realizado, meta, % atingido, quanto deveria ter vendido até hoje no ritmo da meta, projeção no ritmo atual, quanto falta, cota por dia, ticket médio e pedidos que faltam. Performance: realizado = todas as vendas da loja Shopify (com ou sem cupom; vendas orgânicas fora); meta = 2 × o maior entre o pago ao Facebook e o investimento planejado; ROAS = vendas Shopify ÷ investido no Meta. MKT influência = vendas com cupom de creator cadastrado na Inbazz, que também estão dentro da performance.',
   fn: (canais) => {
     const hoje = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
     const mesAtual = hoje.slice(0, 7);
@@ -289,11 +289,12 @@ dash.calc('placar', {
       const gastoMeta = r.meta_gasto_api ?? r.meta_investido;
       const base = Math.max(r.meta_investimento_meta || 0, r.meta_investido || 0, r.meta_gasto_api || 0);
       const metaPerf = base > 0 ? roasMeta * base : null;
-      const perf = r.perf_receita;
+      // regra do Victor (09/12/2026): performance = 100% das vendas da loja Shopify, com ou sem cupom; vendas orgânicas ficam fora
+      const perf = site;
       push('pdv', 'PDV', pdv, r.pdv_meta, { pedidos: r.pdv_pedidos, ticket: tPdv });
       push('organica', 'Venda orgânica', org, null, { pedidos: r.organicas_pedidos, ticket: tOrg });
-      push('performance', 'Performance', perf, metaPerf, { ticket: tSite, investido: gastoMeta, roas_meta: roasMeta, roas: perf !== null && gastoMeta > 0 ? r2(perf / gastoMeta) : null });
-      if (perf !== null) {
+      push('performance', 'Performance', perf, metaPerf, { pedidos: r.site_pedidos, ticket: tSite, investido: gastoMeta, roas_meta: roasMeta, roas: gastoMeta > 0 ? r2(perf / gastoMeta) : null });
+      if (r.perf_receita !== null) {
         const metaInfl = r.influencia_meta != null ? r.influencia_meta : (r.site_meta !== null ? Math.max(0, r.site_meta - (metaPerf || 0) - org) : null);
         push('influencia', 'MKT influência', Number(r.cupom_receita) || 0, metaInfl, { pedidos: r.cupom_pedidos, ticket: tSite });
       } else {

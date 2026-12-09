@@ -7,9 +7,9 @@
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gloock&family=Lexend+Peta:wght@400;500&family=Libre+Franklin:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="brand-fonts.css?v=202612091055">
-<link rel="stylesheet" href="painel.css?v=202612091055">
-<link rel="stylesheet" href="site.css?v=202612091055">
+<link rel="stylesheet" href="brand-fonts.css?v=202612091101">
+<link rel="stylesheet" href="painel.css?v=202612091101">
+<link rel="stylesheet" href="site.css?v=202612091101">
 </head>
 <body>
 <header class="topo"><img src="simbolo-branco.png" alt="" class="simbolo"><img src="logo-branco.svg" alt="Bëlvor" class="logo"></header>
@@ -215,7 +215,7 @@
         <span class="bv-area-ver">Ver análise →</span>
       </article>
       <article class="bv-area bv-moldura bv-area-link" id="area-performance" style="--area: var(--bv-perf)" tabindex="0" role="button" aria-label="Abrir análise de Performance">
-        <header class="bv-area-topo"><span class="bv-eyebrow">Performance <span class="bv-info" tabindex="0">ⓘ<span class="bv-info-pop" role="tooltip">Realizado = receita atribuída pelo Meta no mês (compras até 7 dias após o clique ou 1 dia após ver o anúncio). Meta = 2 × o investimento no Meta. ROAS real = receita atribuída ÷ investido.</span></span></span><span class="bv-area-sub">Meta Ads · meta = FACE × 2</span></header>
+        <header class="bv-area-topo"><span class="bv-eyebrow">Performance <span class="bv-info" tabindex="0">ⓘ<span class="bv-info-pop" role="tooltip">Realizado = todas as vendas da loja Shopify no mês, com ou sem cupom (vendas orgânicas ficam fora). Meta = 2 × o investimento no Meta. ROAS = vendas Shopify ÷ investido no Meta. A receita que o próprio Meta atribui aos anúncios fica na análise de Performance.</span></span></span><span class="bv-area-sub">loja Shopify · meta = FACE × 2</span></header>
         <div class="bv-area-corpo" data-draw="area" data-area="performance"></div>
         <span class="bv-area-ver">Ver análise →</span>
       </article>
@@ -230,7 +230,7 @@
       <div class="bv-card" id="composicao-ecommerce">
         <span class="bv-eyebrow">Como o ecommerce chega na meta</span>
         <div class="bv-compo" data-draw="ecom-composicao"></div>
-        <p class="bv-note">Ecommerce = venda orgânica + performance + MKT influência. A meta de performance é 2 × o maior valor entre o que já foi pago ao Facebook e o investimento planejado. O que a venda orgânica traz reduz o que fica para a influência. Até a API do Meta estar ligada, performance e influência aparecem juntas.</p>
+        <p class="bv-note">Ecommerce = venda orgânica + performance. Performance é tudo o que foi vendido na loja Shopify, inclusive com cupom de influenciador; por isso a MKT influência (cupons de creators da Inbazz) já está dentro da performance e não soma de novo. A meta de performance é 2 × o maior valor entre o que já foi pago ao Facebook e o investimento planejado.</p>
       </div>
       <div class="bv-card" id="ranking-areas">
         <span class="bv-eyebrow">Ranking do mês</span>
@@ -274,7 +274,7 @@
       <div class="bv-tw">
         <table class="bv-table" data-draw="tab-metas" data-source="placar" data-row-key="mes,area"></table>
       </div>
-      <p class="bv-note">Metas ficam na tabela <code>metas_canais</code> do Supabase: <code>pdv</code> e <code>site</code> (meta total do ecommerce) com <code>meta_receita</code>; <code>site_performance</code> com <code>meta_roas</code> (padrão 2) e <code>meta_investimento</code>. Venda orgânica = loja "Vendas orgânicas" do Bling + pedidos sem loja. MKT influência = site Shopify − receita do Meta. Bonificações não contam.</p>
+      <p class="bv-note">Metas ficam na tabela <code>metas_canais</code> do Supabase: <code>pdv</code> e <code>site</code> (meta total do ecommerce) com <code>meta_receita</code>; <code>site_performance</code> com <code>meta_roas</code> (padrão 2) e <code>meta_investimento</code>. Venda orgânica = loja "Vendas orgânicas" do Bling + pedidos sem loja. Performance = todas as vendas da loja Shopify. MKT influência = vendas com cupom de creator da Inbazz (parte da performance). Bonificações não contam.</p>
     </div>
   </section>
 
@@ -782,13 +782,13 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="runtime.js?v=202612091055"></script>
-<script src="painel-1.js?v=202612091055"></script>
-<script src="painel-2.js?v=202612091055"></script>
-<script src="painel-3.js?v=202612091055"></script>
-<script src="painel-4.js?v=202612091055"></script>
-<script src="painel-5.js?v=202612091055"></script>
-<script src="painel-6.js?v=202612091055"></script>
-<script src="abas.js?v=202612091055"></script>
+<script src="runtime.js?v=202612091101"></script>
+<script src="painel-1.js?v=202612091101"></script>
+<script src="painel-2.js?v=202612091101"></script>
+<script src="painel-3.js?v=202612091101"></script>
+<script src="painel-4.js?v=202612091101"></script>
+<script src="painel-5.js?v=202612091101"></script>
+<script src="painel-6.js?v=202612091101"></script>
+<script src="abas.js?v=202612091101"></script>
 </body>
 </html>
