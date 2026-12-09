@@ -15,6 +15,25 @@
     return linhas.map((r) => ({ ...r, dados: typeof r.dados === 'string' ? JSON.parse(r.dados) : r.dados }));
   };
   dash.loader('projecao', { description: 'Lê a projeção salva no Supabase (JSON com meses, premissas e saídas).', fn: lerProj });
+  dash.loader('projecao_real', { description: 'Lê o realizado por mês (unidades, receita e gasto no Meta) e converte para número.', fn: ({ answer }) => {
+    let linhas = answer;
+    if (!Array.isArray(answer)) {
+      const t = typeof answer === 'string' ? answer : (answer && answer.result);
+      const m = typeof t === 'string' && t.match(/<untrusted-data-[\w-]*>\s*(\[[\s\S]*\])\s*<\/untrusted-data-/);
+      if (!m) throw new Error(typeof t === 'string' ? t.slice(0, 400) : 'Resposta inesperada do Supabase');
+      linhas = JSON.parse(m[1]);
+    }
+    return linhas.map((r) => { const o = { mes: r.mes }; for (const k of Object.keys(r)) if (k !== 'mes') o[k] = Number(r[k] || 0); return o; });
+  } });
+  /* linha projetada → coluna do realizado, sinal e explicação */
+  const REAL = {
+    un_total: ['un_total', 1, 'Unidades vendidas nos pedidos do Bling no mês (site, vendas orgânicas e PDV), sem bonificações.'],
+    un_ecom: ['un_ecom', 1, 'Unidades vendidas fora do PDV: Shopify e vendas orgânicas.'],
+    un_pdv: ['un_pdv', 1, 'Unidades vendidas nos pedidos da loja PDV.'],
+    rec_ecom: ['rec_ecom', 1, 'Pedidos do Shopify e de vendas orgânicas no mês, valor cheio (com frete cobrado e antes de cupom, comissão e gateway).'],
+    rec_pdv: ['rec_pdv', 1, 'Pedidos da loja PDV pela data do pedido (a linha projetada é pelo mês em que o dinheiro entra).'],
+    's:anuncios': ['anuncios', -1, 'Gasto real no Meta Ads no mês, pela API do Meta.'],
+  };
 
   const MES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
   const rotMes = (m) => MES[+m.slice(5, 7) - 1] + '/' + m.slice(2, 4);
@@ -135,7 +154,7 @@
     { k: 'saldo_fim', nome: 'Saldo final de caixa', f: 'brl', forte: 2, tot: 'fim', info: 'Saldo inicial + resultado líquido + reserva de emergência.' },
   ];
 
-  let base = null, d = null, sujo = false, editando = false, msg = '', salvando = false;
+  let base = null, d = null, sujo = false, editando = false, msg = '', salvando = false, real = null, realVisto = null;
   const podeEditar = () => !!(window.bvSupabase && window.bvEu && (window.bvEu.papeis || []).some((p) => p === 'admin' || p === 'financeiro'));
   const clone = (o) => JSON.parse(JSON.stringify(o));
   const esc = (t) => String(t == null ? '' : t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -186,6 +205,22 @@
       }
       if (ed) h += L.s && !L.s.calc && L.s.id !== 'anuncios' ? `<td><button type="button" class="bv-proj-x" data-del="${esc(L.s.id)}" aria-label="Apagar a linha ${esc(nome)}">×</button></td>` : '<td></td>';
       h += '</tr>';
+      const R = REAL[L.k];
+      if (R && real) {
+        const rv = (m) => (real[m] ? real[m][R[0]] * R[1] : null);
+        h += `<tr class="bv-proj-real"><th scope="row" class="bv-proj-item">realizado ${info(R[2], 'realizado de ' + nome)}</th>`;
+        for (const m of M) {
+          const x = rv(m);
+          if (x === null) { h += '<td>·</td>'; continue; }
+          const p = Number(vals[m] || 0), dif = Math.abs(p) > 0.5 ? x / p - 1 : null;
+          h += `<td title="${dif === null ? '' : 'vs. projetado: ' + (dif >= 0 ? '+' : '') + nf0.format(dif * 100) + '%'}">${fmt[f](x)}${dif === null ? '' : `<span class="bv-proj-dif ${(dif >= 0) === (R[1] > 0) ? 'bv-pos' : 'bv-neg'}">${dif >= 0 ? '+' : ''}${nf0.format(dif * 100)}%</span>`}</td>`;
+        }
+        for (const a of A) {
+          const ms = M.filter((m) => m.startsWith(a) && real[m]);
+          h += ms.length ? `<td class="bv-proj-tot">${fmt[f](ms.reduce((s, m) => s + rv(m), 0))}</td>` : '<td class="bv-proj-tot">·</td>';
+        }
+        h += (ed ? '<td></td>' : '') + '</tr>';
+      }
     }
     return h + '</tbody>';
   }
@@ -220,7 +255,7 @@
       ${msg ? `<p class="bv-proj-msg" role="status">${esc(msg)}</p>` : ''}
       <div class="bv-kpis bv-proj-kpis">${resumo()}</div>
       <div class="bv-card"><div class="bv-tw bv-proj-tw"><table class="bv-table bv-proj-tab">${tabela()}</table></div>
-        <p class="bv-note">Valores em reais, como na aba fProjecao da planilha. ${editando ? 'Digite nas células claras; saídas viram negativas sozinhas. O resto é calculado.' : 'Linhas com fundo claro são premissas digitadas; as demais são calculadas a partir delas.'} Os totais de unidades e valores somam os meses do ano; o saldo final mostra o último mês do ano.</p></div>
+        <p class="bv-note">Valores em reais, como na aba fProjecao da planilha. ${editando ? 'Digite nas células claras; saídas viram negativas sozinhas. O resto é calculado.' : 'Linhas com fundo claro são premissas digitadas; as demais são calculadas a partir delas.'} As linhas "realizado" mostram o que aconteceu nos meses que já têm dados no Bling e no Meta, com a diferença em relação ao projetado. Os totais de unidades e valores somam os meses do ano; o saldo final mostra o último mês do ano.</p></div>
       <div class="bv-card"><span class="bv-eyebrow">Premissas fixas (aba Parâmetros)</span><dl class="bv-proj-ps">${premissas()}</dl></div>`;
   }
 
@@ -307,8 +342,15 @@
     const linha = s.data.find((r) => r.id === 'base') || s.data[0];
     if (!linha) { el.innerHTML = '<h2 class="bv-h2">Projeção</h2><p class="bv-note">Nenhuma projeção salva.</p>'; return; }
     ligar(el);
+    const sr = dash.data('projecao_real');
+    const novoReal = sr.status === 'ok' ? sr.data : null;
+    const mudouReal = novoReal !== realVisto;
+    if (mudouReal) { realVisto = novoReal; real = novoReal ? Object.fromEntries(novoReal.map((r) => [r.mes, r])) : null; }
     // não refaz a tela enquanto a pessoa edita, nem quando os mesmos dados chegam de novo
-    if (base && (editando || sujo || base.atualizado_em === linha.atualizado_em) && el.querySelector('.bv-proj-tab')) return;
+    if (base && (editando || sujo || base.atualizado_em === linha.atualizado_em) && el.querySelector('.bv-proj-tab')) {
+      if (mudouReal && !editando) redesenhar();
+      return;
+    }
     base = linha; d = clone(linha.dados);
     redesenhar();
   });
