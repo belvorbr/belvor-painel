@@ -75,7 +75,7 @@
     ['custo_pdv_pct', 'Custo PDV (% da receita PDV)', 'pct', 'Custo variável sobre a receita PDV recebida no mês.'],
     ['custo_unidade', 'Custo de produção por unidade (R$)', 'dec2', 'Quanto custa produzir cada unidade (fábrica, insumos e embalagem; média dos formatos do CPV). A linha de produção compra o que foi vendido mais o que foi bonificado no mês.'],
     ['frete_pct', 'Frete e logística variável (% do faturamento)', 'pct', 'Frete de envio ao cliente (Mandaê) e fee variável da Cadência, como % do faturamento. Em out e nov ficou perto de 7%.'],
-    ['meta_faturamento', 'Meta de faturamento acumulado (R$)', 'brl', 'Quanto a projeção quer faturar somando todos os meses mostrados. Aparece no resumo do topo.'],
+    ['meta_faturamento', 'Meta de faturamento acumulado (R$)', 'brl', 'Quanto a projeção quer faturar somando os meses desde o primeiro até o mês da meta (na nova, set/27: o primeiro ano). Aparece no resumo do topo e na barra abaixo do gráfico.'],
   ];
   /* premissas mês a mês */
   const ENT = {
@@ -305,18 +305,20 @@
     return kpi('Saldo final em ' + rotMes(ult), BV.brl0(res.saldo_fim[ult]), 'Saldo de caixa no último mês da projeção.')
       + kpi('Menor saldo', minSaldo.m ? BV.brl0(minSaldo.v) + ' <small>' + rotMes(minSaldo.m) + '</small>' : '—', 'O mês em que o caixa fica mais apertado.')
       + (d.param.meta_faturamento
-        ? kpi('Faturamento até ' + rotMes(ult), BV.brl0(res.fat_acum[ult]) + ' <small>' + nf0.format((res.fat_acum[ult] / d.param.meta_faturamento) * 100) + '% da meta de ' + BV.curto(d.param.meta_faturamento) + '</small>', 'Soma do faturamento (pedidos de e-commerce e PDV) de todos os meses da projeção, realizados e projetados, contra a meta de faturamento acumulado das premissas.')
+        ? kpi('Faturamento até ' + rotMes(mesMeta()), BV.brl0(res.fat_acum[mesMeta()]) + ' <small>' + nf0.format((res.fat_acum[mesMeta()] / d.param.meta_faturamento) * 100) + '% da meta de ' + BV.curto(d.param.meta_faturamento) + '</small>', 'Soma do faturamento (pedidos de e-commerce e PDV) desde o primeiro mês da projeção até o mês da meta, realizados e projetados, contra a meta de faturamento acumulado das premissas.')
         : kpi('Receita bruta total', BV.brl0(M.reduce((s, m) => s + res.bruta[m], 0)), 'Soma do total receita bruta de todos os meses da projeção.'))
       + kpi('1º mês com lucro sem aporte', primeiroPositivo ? rotMes(primeiroPositivo) : '—', 'Primeiro mês com resultado líquido positivo e sem aporte de sócios.');
   }
 
+  // mês em que a meta de faturamento acumulado fecha (param meta_ate); sem ele, o último mês
+  const mesMeta = () => (d.param.meta_ate && d.meses.includes(d.param.meta_ate) ? d.param.meta_ate : d.meses[d.meses.length - 1]);
   function metaBarra() {
     const meta = Number(d.param.meta_faturamento || 0); if (!meta) return '';
-    const res = calcular(d), M = d.meses;
+    const res = calcular(d), ate = mesMeta(), M = d.meses.filter((m) => m <= ate);
     const feito = M.filter((m) => ehReal(d, m)).reduce((s, m) => s + res.fat[m], 0);
     const total = M.reduce((s, m) => s + res.fat[m], 0);
     const pf = Math.min(100, (feito / meta) * 100), pt = Math.min(100, (total / meta) * 100);
-    return `<div class="bv-proj-meta"><div class="bv-proj-meta-cab"><span>Meta de faturamento: <b>${BV.brl0(meta)}</b></span><span>realizado <b>${BV.brl0(feito)}</b> · projetado até ${rotMes(M[M.length - 1])} <b>${BV.brl0(total)}</b> (${nf0.format((total / meta) * 100)}%)</span></div>
+    return `<div class="bv-proj-meta"><div class="bv-proj-meta-cab"><span>Meta de faturamento até ${rotMes(ate)}: <b>${BV.brl0(meta)}</b></span><span>realizado <b>${BV.brl0(feito)}</b> · projetado até ${rotMes(ate)} <b>${BV.brl0(total)}</b> (${nf0.format((total / meta) * 100)}%)</span></div>
       <div class="bv-proj-meta-trk" role="img" aria-label="Realizado ${nf0.format(pf)}% e projetado ${nf0.format(pt)}% da meta"><div class="bv-proj-meta-proj" style="width:${pt}%"></div><div class="bv-proj-meta-feito" style="width:${pf}%"></div></div></div>`;
   }
 
