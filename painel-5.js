@@ -46,6 +46,7 @@
     dec: (v) => (Math.abs(v) < 0.005 ? '–' : nf1.format(v)),
     pct: (v) => (Math.abs(v) < 0.00005 ? '–' : nf1.format(v * 100) + '%'),
     x: (v) => (Math.abs(v) < 0.005 ? '–' : nf1.format(v) + '×'),
+    dec2: (v) => (Math.abs(v) < 0.005 ? '–' : nf2.format(v)),
   };
   const num = (s) => {
     if (typeof s === 'number') return s;
@@ -86,6 +87,7 @@
   const ENT = {
     caixas_m: ['N Caixas M', 'dec', 'Caixas master enviadas aos PDVs no mês. É daqui que saem displays, unidades PDV e número de PDVs.'],
     roas: ['ROAS dos anúncios', 'x', 'Quanto cada R$ 1 de anúncio vende. Na projeção nova é o ROAS da loja inteira: todas as vendas da Shopify ÷ investido no Meta, como no card Performance das Metas (com cupom de influência dentro). Não é o ROAS que o Meta atribui aos anúncios, que foi 2,9× em out e 2,2× em nov. Out e nov mostram o realizado (5,4× e 3,0×). Unidades do site = anúncios × ROAS ÷ preço e-commerce.'],
+    infl_retorno: ['Venda com cupom por unidade enviada (R$)', 'dec2', 'Qualidade das ativações: quanto cada unidade enviada a influenciadores volta em vendas com cupom. Não é custo. Quanto maior, menos produto é preciso enviar para bater a meta. Nov realizado: R$ 5,59 (R$ 1.810 com 324 unidades); out e nov juntos: R$ 2,30.'],
     meta_infl: ['Meta MKT influência (R$)', 'brl', 'Vendas com cupom de creators cadastrados na Inbazz no mês. Já estão dentro das vendas Shopify; aqui servem para calcular quantos produtos enviar. Nos meses realizados, o que foi vendido com cupom.'],
     bonif_eventos: ['Eventos e degustação (un)', 'un', 'Unidades para degustação em eventos (caixas fechadas de 48) e envios a Curitiba, já sem o que volta para venda. Nos meses realizados, o usado em Curitiba.'],
     bonif_amostras: ['Amostras para PDV (un)', 'un', 'Amostras para prospectar novos PDVs no mês anterior à entrada: 1 de cada sabor por ponto visitado, cerca de 2 pontos visitados por PDV novo (8 unidades por PDV novo).'],
@@ -136,7 +138,9 @@
       // bonificações: unidades digitadas (planilha antiga) ou montadas por destino
       // (influência pela meta de venda com cupom ÷ venda por unidade enviada + eventos + amostras + outras)
       const porDestino = !!E.meta_infl;
-      const unInfl = porDestino ? ou(m, 'un_infl', P.infl_venda_por_un > 0 ? v(E.meta_infl, m) / P.infl_venda_por_un : 0) : 0;
+      // retorno por unidade enviada: mês a mês (infl_retorno) ou o mesmo para todos os meses (premissa)
+      const retorno = E.infl_retorno && E.infl_retorno[m] !== undefined ? v(E.infl_retorno, m) : P.infl_venda_por_un;
+      const unInfl = porDestino ? ou(m, 'un_infl', retorno > 0 ? v(E.meta_infl, m) / retorno : 0) : 0;
       const unBonif = porDestino ? unInfl + v(E.bonif_eventos, m) + v(E.bonif_amostras, m) + v(E.bonif_outros, m) : v(E.un_bonif, m);
       // custo das bonificações por destino: CPV do formato + frete
       // (influenciador: caixa de e-commerce, enviada da Cadência em Barueri direto ao creator;
@@ -217,6 +221,7 @@
     ...(d.entradas.meta_infl ? [
       { sec: 'Bonificações: produtos para influência e eventos', cor: 'var(--bv-infl)' },
       { e: 'meta_infl', nota: 'meta_infl' },
+      { e: 'infl_retorno', sub: 1, tot: 'nenhum', nota: 'infl_retorno' },
       { k: 'un_infl', nome: 'Unidades para influenciadores', f: 'un', sub: 1, info: 'Meta MKT influência ÷ venda com cupom por unidade enviada (premissa). Nos meses realizados, as unidades enviadas a influenciadores.' },
       { k: 'cx_infl', nome: 'Em caixas de 12', f: 'dec', sub: 1, info: 'Unidades para influenciadores ÷ 12.' },
       { e: 'bonif_eventos', sub: 1 },
