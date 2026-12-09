@@ -466,3 +466,6 @@ body.bv-proj-travado { overflow: hidden; }
 .bv-sabor-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 8px 24px; }
 .bv-sabor-grid .bv-h4 { margin: 10px 0 4px; }
 #plano-bonif .bv-h4 { margin: 14px 0 4px; }
+.bv-per-datas { display: inline-flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.bv-per-datas label { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; color: var(--color-fg-muted); }
+.bv-input.bv-data { width: auto; color-scheme: dark; }

@@ -1894,9 +1894,9 @@ desenha('an-nota', (el) => {
 const UF_CANAIS = [['todos', 'Todos'], ['Ecommerce', 'Site'], ['PDV', 'PDV']];
 let ufCanal = 'todos', ufSel = null;
 const ufLinhas = () => {
-  const hoje = BV.hoje(), p = perPulso(), n = { '7d': 7, '30d': 30, '90d': 90 }[p];
-  const ini = n ? desloca(hoje, 1 - n) : hoje.slice(0, 7) + '-01';
-  return (dash.data('vendas_uf').data || []).filter((r) => dentro(r.data, ini, hoje) && (ufCanal === 'todos' || r.setor === ufCanal || (ufCanal === 'Ecommerce' && r.setor !== 'PDV')));
+  const hoje = BV.hoje(), pl = pulsoLinha();
+  const ini = pl ? String(pl.inicio).slice(0, 10) : hoje.slice(0, 7) + '-01', fim = pl ? String(pl.fim).slice(0, 10) : hoje;
+  return (dash.data('vendas_uf').data || []).filter((r) => dentro(r.data, ini, fim) && (ufCanal === 'todos' || r.setor === ufCanal || (ufCanal === 'Ecommerce' && r.setor !== 'PDV')));
 };
 const ufResumo = () => {
   const ls = ufLinhas(), total = d3.sum(ls, (r) => num(r.total));

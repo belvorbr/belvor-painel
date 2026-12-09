@@ -102,6 +102,32 @@ dash.loader('itens_dia', { description: 'Lê o JSON que o Supabase devolve e con
   return JSON.parse(m[1]).map((r) => ({ ...r, quantidade: Number(r.quantidade), unidades: Number(r.unidades), vendas: Number(r.vendas) }));
 } });
 
+/* Períodos da Central: [id, nome, início, fim, início anterior, fim anterior]. O anterior tem o mesmo tamanho,
+   logo antes (no mês atual e no mês passado, o mês anterior). "personalizado" usa as datas escolhidas na tela. */
+const bvPeriodos = (hoje) => {
+  const dia = (iso, n) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+  const diasMes = (m) => new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7), 0)).getUTCDate();
+  const mesAntes = (iso) => { const d = new Date(iso.slice(0, 8) + '01T00:00:00Z'); d.setUTCMonth(d.getUTCMonth() - 1); return d.toISOString().slice(0, 10); };
+  const entre = (a, b) => Math.round((new Date(b + 'T00:00:00Z') - new Date(a + 'T00:00:00Z')) / 864e5) + 1;
+  const antes = (a, b) => { const n = entre(a, b); return [dia(a, -n), dia(a, -1)]; };
+  const ini = hoje.slice(0, 8) + '01', iniAnt = mesAntes(ini);
+  const fimAnt = iniAnt.slice(0, 8) + String(Math.min(+hoje.slice(8, 10), diasMes(iniAnt.slice(0, 7)))).padStart(2, '0');
+  const fimMesPass = iniAnt.slice(0, 8) + String(diasMes(iniAnt.slice(0, 7))).padStart(2, '0'), iniRetras = mesAntes(iniAnt);
+  const lanc = '2026-09-01';
+  const per = [
+    ['mes', 'Mês atual', ini, hoje, iniAnt, fimAnt],
+    ['mes_ant', 'Mês passado', iniAnt, fimMesPass, iniRetras, iniRetras.slice(0, 8) + String(diasMes(iniRetras.slice(0, 7))).padStart(2, '0')],
+    ['7d', 'Últimos 7 dias', dia(hoje, -6), hoje, dia(hoje, -13), dia(hoje, -7)],
+    ['30d', 'Últimos 30 dias', dia(hoje, -29), hoje, dia(hoje, -59), dia(hoje, -30)],
+    ['90d', 'Últimos 90 dias', dia(hoje, -89), hoje, dia(hoje, -179), dia(hoje, -90)],
+    ['tudo', 'Desde o lançamento', lanc, hoje, ...antes(lanc, hoje)],
+  ];
+  let p = {}; try { p = (dash.params && dash.params()) || {}; } catch (e) { /* sem parâmetros */ }
+  const ok = (s) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s);
+  if (ok(p.perf_ini) && ok(p.perf_fim) && p.perf_ini <= p.perf_fim) per.push(['personalizado', 'Personalizado', p.perf_ini, p.perf_fim, ...antes(p.perf_ini, p.perf_fim)]);
+  return per;
+};
+
 dash.calc('pulso', {
   inputs: ['vendas_dia', 'meta_campanhas_dia', 'canais_mes', 'canais_dia'],
   title: 'Pulso do negócio por período',
@@ -110,16 +136,7 @@ dash.calc('pulso', {
     const hoje = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
     const dia = (iso, n) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
     const diasMes = (m) => new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7), 0)).getUTCDate();
-    const ini = hoje.slice(0, 8) + '01';
-    const dm = new Date(ini + 'T00:00:00Z'); dm.setUTCMonth(dm.getUTCMonth() - 1);
-    const iniAnt = dm.toISOString().slice(0, 10);
-    const fimAnt = iniAnt.slice(0, 8) + String(Math.min(+hoje.slice(8, 10), diasMes(iniAnt.slice(0, 7)))).padStart(2, '0');
-    const per = [
-      ['mes', 'Mês atual', ini, hoje, iniAnt, fimAnt],
-      ['7d', 'Últimos 7 dias', dia(hoje, -6), hoje, dia(hoje, -13), dia(hoje, -7)],
-      ['30d', 'Últimos 30 dias', dia(hoje, -29), hoje, dia(hoje, -59), dia(hoje, -30)],
-      ['90d', 'Últimos 90 dias', dia(hoje, -89), hoje, dia(hoje, -179), dia(hoje, -90)],
-    ];
+    const per = bvPeriodos(hoje);
     const mesInfo = {};
     for (const c of canais) mesInfo[c.mes] = c;
     const cota = (iso) => { const c = mesInfo[iso.slice(0, 7)]; if (!c || (c.pdv_meta === null && c.site_meta === null)) return null; return ((c.pdv_meta || 0) + (c.site_meta || 0)) / diasMes(iso.slice(0, 7)); };
@@ -202,10 +219,10 @@ dash.calc('campanhas_periodo', {
   fn: (meta) => {
     const hoje = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
     const dia = (iso, n) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
-    const per = [['mes', hoje.slice(0, 8) + '01'], ['7d', dia(hoje, -6)], ['30d', dia(hoje, -29)], ['90d', dia(hoje, -89)]];
+    const per = bvPeriodos(hoje).map(([id, , a, b]) => [id, a, b]); void dia;
     const out = [];
-    for (const [periodo, a] of per) {
-      const g = d3.rollups(meta.filter((r) => r.data >= a && r.data <= hoje), (rs) => ({
+    for (const [periodo, a, b] of per) {
+      const g = d3.rollups(meta.filter((r) => r.data >= a && r.data <= b), (rs) => ({
         nome: rs[rs.length - 1].campanha_nome, gasto: d3.sum(rs, (r) => r.gasto), impressoes: d3.sum(rs, (r) => r.impressoes),
         cliques: d3.sum(rs, (r) => r.cliques), compras: d3.sum(rs, (r) => r.compras), receita: d3.sum(rs, (r) => r.valor_compras),
       }), (r) => r.campanha);
@@ -230,10 +247,10 @@ dash.calc('skus_periodo', {
   fn: (itens) => {
     const hoje = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
     const dia = (iso, n) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
-    const per = [['mes', hoje.slice(0, 8) + '01'], ['7d', dia(hoje, -6)], ['30d', dia(hoje, -29)], ['90d', dia(hoje, -89)]];
+    const per = bvPeriodos(hoje).map(([id, , a, b]) => [id, a, b]); void dia;
     const out = [];
-    for (const [periodo, a] of per) {
-      const rs = itens.filter((r) => r.data >= a && r.data <= hoje);
+    for (const [periodo, a, b] of per) {
+      const rs = itens.filter((r) => r.data >= a && r.data <= b);
       const total = d3.sum(rs, (r) => r.vendas) || 1;
       const g = d3.rollups(rs, (v) => ({ unidades: d3.sum(v, (r) => r.unidades), itens: d3.sum(v, (r) => r.quantidade), vendas: d3.sum(v, (r) => r.vendas) }), (r) => r.descricao);
       for (const [produto, o] of g) out.push({ periodo, produto, unidades: o.unidades, itens: o.itens, vendas: Math.round(o.vendas * 100) / 100, pct: o.vendas / total });

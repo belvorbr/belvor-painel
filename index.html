@@ -7,9 +7,9 @@
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gloock&family=Lexend+Peta:wght@400;500&family=Libre+Franklin:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="brand-fonts.css?v=202612091451">
-<link rel="stylesheet" href="painel.css?v=202612091451">
-<link rel="stylesheet" href="site.css?v=202612091451">
+<link rel="stylesheet" href="brand-fonts.css?v=202612091527">
+<link rel="stylesheet" href="painel.css?v=202612091527">
+<link rel="stylesheet" href="site.css?v=202612091527">
 </head>
 <body>
 <header class="topo"><img src="simbolo-branco.png" alt="" class="simbolo"><img src="logo-branco.svg" alt="Bëlvor" class="logo"></header>
@@ -96,11 +96,18 @@
         <label for="ctl-perf-periodo">Período
           <select class="dash-select" id="ctl-perf-periodo" data-param="perf_periodo">
             <option value="mes">Mês atual</option>
+            <option value="mes_ant">Mês passado</option>
             <option value="7d">Últimos 7 dias</option>
             <option value="30d">Últimos 30 dias</option>
             <option value="90d">Últimos 90 dias</option>
+            <option value="tudo">Desde o lançamento</option>
+            <option value="personalizado">Personalizado…</option>
           </select>
         </label>
+        <span class="bv-per-datas" id="ctl-perf-datas" hidden>
+          <label for="ctl-perf-ini">De <input type="date" class="bv-input bv-data" id="ctl-perf-ini" min="2026-09-01"></label>
+          <label for="ctl-perf-fim">até <input type="date" class="bv-input bv-data" id="ctl-perf-fim" min="2026-09-01"></label>
+        </span>
       </div>
     </div>
 
@@ -775,13 +782,13 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="runtime.js?v=202612091451"></script>
-<script src="painel-1.js?v=202612091451"></script>
-<script src="painel-2.js?v=202612091451"></script>
-<script src="painel-3.js?v=202612091451"></script>
-<script src="painel-4.js?v=202612091451"></script>
-<script src="painel-5.js?v=202612091451"></script>
-<script src="painel-6.js?v=202612091451"></script>
-<script src="abas.js?v=202612091451"></script>
+<script src="runtime.js?v=202612091527"></script>
+<script src="painel-1.js?v=202612091527"></script>
+<script src="painel-2.js?v=202612091527"></script>
+<script src="painel-3.js?v=202612091527"></script>
+<script src="painel-4.js?v=202612091527"></script>
+<script src="painel-5.js?v=202612091527"></script>
+<script src="painel-6.js?v=202612091527"></script>
+<script src="abas.js?v=202612091527"></script>
 </body>
 </html>

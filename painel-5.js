@@ -762,6 +762,28 @@
     desenharMkt(el);
   });
 
+  /* ---------- Central: período personalizado (de / até) ---------- */
+  (() => {
+    const caixa = document.getElementById('ctl-perf-datas'), ini = document.getElementById('ctl-perf-ini'), fim = document.getElementById('ctl-perf-fim');
+    if (!caixa || !ini || !fim) return;
+    const hojeIso = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+    const sincroniza = () => {
+      const p = dash.params(), pers = p.perf_periodo === 'personalizado';
+      caixa.hidden = !pers;
+      ini.max = fim.max = hojeIso();
+      if (document.activeElement !== ini) ini.value = p.perf_ini || '';
+      if (document.activeElement !== fim) fim.value = p.perf_fim || '';
+      if (pers && !(p.perf_ini && p.perf_fim)) dash.setParams({ perf_ini: hojeIso().slice(0, 8) + '01', perf_fim: hojeIso() });
+    };
+    const muda = () => {
+      let a = ini.value, b = fim.value; if (!a || !b) return;
+      if (a > b) [a, b] = [b, a];
+      dash.setParams({ perf_ini: a, perf_fim: b, perf_periodo: 'personalizado' });
+    };
+    ini.addEventListener('change', muda); fim.addEventListener('change', muda);
+    dash.onData(sincroniza); sincroniza();
+  })();
+
   /* ---------- Central: unidades vendidas por sabor e preço médio ---------- */
   const saboresDe = (desc) => {
     const t = String(desc || '').toLowerCase();
