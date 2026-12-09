@@ -74,7 +74,11 @@
     ['custo_pdv_caixa', 'Custo PDV por caixa master (R$)', 'dec2', 'Custo de levar cada caixa master ao PDV (frete, material).'],
     ['custo_pdv_pct', 'Custo PDV (% da receita PDV)', 'pct', 'Custo variável sobre a receita PDV recebida no mês.'],
     ['custo_unidade', 'Custo de produção por unidade (R$)', 'dec2', 'Quanto custa produzir cada unidade (fábrica, insumos e embalagem; média dos formatos do CPV). A linha de produção compra o que foi vendido mais o que foi bonificado no mês.'],
-    ['infl_venda_por_un', 'Venda com cupom por unidade enviada a influenciador (R$)', 'dec2', 'Quanto cada unidade enviada a creators volta em vendas com cupom. O plano de dez/26 usa R$ 8,33 (R$ 3.000 com 360 unidades). O realizado até agora foi cerca de R$ 2,30 (900 unidades em out e nov e R$ 2.029 em cupons). Ajuste conforme o histórico crescer.'],
+    ['cpv_ecom', 'CPV da caixa de e-commerce (R$/un)', 'dec2', 'Custo por unidade enviada em caixa de e-commerce (fábrica + caixa de envio), da aba CPV. Usado nos envios a influenciadores.'],
+    ['cpv_pdv', 'CPV do PDV (R$/un)', 'dec2', 'Custo por unidade em display (fábrica + display + caixa master), da aba CPV. Usado em eventos, amostras e parcerias.'],
+    ['frete_curitiba_un', 'Frete Barueri → Curitiba (R$/un)', 'dec2', 'Frete da Cadência (Barueri) até Curitiba por unidade: R$ 746,97 em 3 remessas (Luziana out, Reunidas nov e dez) ÷ 3.216 unidades = R$ 0,23.'],
+    ['frete_envio_infl', 'Frete por envio a influenciador (R$/caixa)', 'dec2', 'Frete de cada caixa enviada da Cadência ao creator (Mandaê). Em nov o frete médio por pedido foi cerca de R$ 9,65.'],
+    ['infl_venda_por_un', 'Venda com cupom por unidade enviada a influenciador (R$)', 'dec2', 'Não é custo: é o retorno. Quanto cada unidade enviada a creators volta em vendas com cupom. O plano de dez/26 usa R$ 8,33 (R$ 3.000 com 360 unidades). O realizado até agora foi cerca de R$ 2,30 (900 unidades em out e nov e R$ 2.029 em cupons). Ajuste conforme o histórico crescer.'],
     ['frete_pct','Frete e logística variável (% do faturamento)', 'pct', 'Frete de envio ao cliente (Mandaê) e fee variável da Cadência, como % do faturamento. Em out e nov ficou perto de 7%.'],
     ['meta_faturamento', 'Meta de faturamento acumulado (R$)', 'brl', 'Quanto a projeção quer faturar somando os meses desde o primeiro até o mês da meta (na nova, set/27: o primeiro ano). Aparece no resumo do topo e na barra abaixo do gráfico.'],
   ];
@@ -134,12 +138,20 @@
       const porDestino = !!E.meta_infl;
       const unInfl = porDestino ? ou(m, 'un_infl', P.infl_venda_por_un > 0 ? v(E.meta_infl, m) / P.infl_venda_por_un : 0) : 0;
       const unBonif = porDestino ? unInfl + v(E.bonif_eventos, m) + v(E.bonif_amostras, m) + v(E.bonif_outros, m) : v(E.un_bonif, m);
-      if (porDestino) Object.entries({ un_infl: unInfl, cx_infl: unInfl / 12, un_bonif_tot: unBonif, por_sabor: unBonif / 4, custo_bonif: -unBonif * (P.custo_unidade || 0) })
+      // custo das bonificações por destino: CPV do formato + frete
+      // (influenciador: caixa de e-commerce, enviada da Cadência em Barueri direto ao creator;
+      //  eventos, amostras e parcerias: CPV do PDV + frete Barueri → Curitiba por unidade)
+      const unCuritiba = porDestino ? unBonif - unInfl : 0;
+      const cpvInfl = -unInfl * (P.cpv_ecom || P.custo_unidade || 0), envioInfl = -(unInfl / 12) * (P.frete_envio_infl || 0);
+      const cpvCuritiba = -unCuritiba * (P.cpv_pdv || P.custo_unidade || 0), freteCuritiba = -unCuritiba * (P.frete_curitiba_un || 0);
+      if (porDestino) Object.entries({ un_infl: unInfl, cx_infl: unInfl / 12, un_bonif_tot: unBonif, por_sabor: unBonif / 4,
+        custo_infl: cpvInfl + envioInfl, custo_curitiba: cpvCuritiba + freteCuritiba, custo_bonif: cpvInfl + envioInfl + cpvCuritiba + freteCuritiba })
         .forEach(([k, x]) => put(k, m, x));
       const auto = {
         pdv: -(cx * (P.custo_pdv_caixa || 0)) - recPdv * (P.custo_pdv_pct || 0),
-        producao: -(unEcom + unPdv + unBonif) * (P.custo_unidade || 0),
+        producao: -(unEcom + unPdv) * (P.custo_unidade || 0) + (porDestino ? cpvInfl + cpvCuritiba : -unBonif * (P.custo_unidade || 0)),
         frete: -fat * (P.frete_pct || 0),
+        frete_bonif: envioInfl + freteCuritiba,
       };
       let saidas = 0;
       for (const s of d.saidas) {
@@ -171,8 +183,9 @@
   }
   const INFO_CALC = {
     pdv: '− N caixas master × custo PDV por caixa − receita PDV × custo PDV (%).',
-    producao: '− (unidades vendidas + unidades bonificadas) × custo de produção por unidade. Nos meses realizados, as compras de produção lançadas no Bling.',
+    producao: '− unidades vendidas × custo de produção por unidade − unidades bonificadas pelo CPV do formato (caixa de e-commerce para influenciadores, PDV para eventos e amostras). Nos meses realizados, as compras de produção lançadas no Bling.',
     frete: '− faturamento × frete e logística variável (%). Nos meses realizados, o frete de envio e o fee variável lançados no Bling.',
+    frete_bonif: '− (caixas para influenciadores × frete por envio) − (unidades de eventos, amostras e parcerias × frete Barueri → Curitiba por unidade). Nos meses realizados, as contas de frete Cadência → Curitiba lançadas no Bling.',
   };
 
   /* linhas da tabela, na ordem da planilha */
@@ -211,7 +224,9 @@
       { e: 'bonif_outros', sub: 1 },
       { k: 'un_bonif_tot', nome: 'Total de produtos bonificados (un)', f: 'un', forte: 1, info: 'Influenciadores + eventos + amostras + parcerias: quantas unidades separar no mês para bonificação. Entra na compra de produção.' },
       { k: 'por_sabor', nome: 'Por sabor (÷ 4)', f: 'un', sub: 1, info: 'Total bonificado dividido igualmente entre os 4 sabores.' },
-      { k: 'custo_bonif', nome: 'Custo do produto bonificado', f: 'brl', sub: 1, tot: 'soma', info: 'Total bonificado × custo de produção por unidade. Já está dentro da linha Produção e embalagens; aqui é só para ver quanto pesa.' },
+      { k: 'custo_infl', nome: 'Custo influenciadores (CPV + envio)', f: 'brl', sub: 1, info: 'Unidades para influenciadores × CPV da caixa de e-commerce + caixas × frete por envio (da Cadência em Barueri direto ao creator).' },
+      { k: 'custo_curitiba', nome: 'Custo eventos, amostras e parcerias (CPV + frete a Curitiba)', f: 'brl', sub: 1, info: 'Unidades × CPV do PDV (fábrica + display + caixa master) + unidades × frete Barueri → Curitiba por unidade.' },
+      { k: 'custo_bonif', nome: 'Custo total das bonificações', f: 'brl', forte: 1, info: 'Soma das duas linhas acima. O CPV já está dentro da linha Produção e embalagens e os fretes na linha Frete das bonificações, nas saídas; aqui é para ver quanto a bonificação custa no mês.' },
     ] : []),
     { sec: '3. Saídas: fornecedores e custos fixos', saidas: 1, cor: 'var(--bv-proj-saida)' },
     { e: 'un_bonif', sub: 1 },
