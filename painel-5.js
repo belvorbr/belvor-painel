@@ -52,6 +52,7 @@
     let t = String(s || '').replace(/[R$\s×x%]/g, '');
     if (!t) return 0;
     if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
+    else if (/^-?\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, ''); // 75.000 = setenta e cinco mil
     const n = Number(t);
     return isFinite(n) ? n : NaN;
   };
@@ -239,6 +240,11 @@
       } else if (L.s && !L.s.calc) {
         nome = L.nome; f = 'brl'; vals = res[L.k] || {}; editavel = ed;
         attrs = (m) => `data-s="${esc(L.s.id)}" data-m="${m}"`;
+      } else if (L.k === 'fat') {
+        // faturamento do mês editável: ao mudar, vendas, anúncios e produção se ajustam na mesma proporção
+        nome = L.nome; f = L.f; vals = res.fat || {}; editavel = ed;
+        attrs = (m) => `data-fat="1" data-m="${m}"`;
+        infoTxt = L.info + ' Ao editar, caixas master (PDV), caixas orgânicas e anúncios do mês mudam na mesma proporção; unidades e produção acompanham.';
       } else { nome = L.nome; f = L.f; vals = res[L.k] || {}; }
       const cls = ['bv-proj-l', L.forte ? 'bv-proj-forte' + L.forte : '', L.sub ? 'bv-proj-sub' : '', L.e ? 'bv-proj-premissa' : ''].join(' ');
       const nota = L.nota && d.notas && d.notas[L.nota] ? `<span class="bv-proj-nota">${esc(d.notas[L.nota])}</span>` : '';
@@ -370,7 +376,18 @@
     const n = num(inp.value);
     if (!isFinite(n)) { inp.classList.add('bv-proj-erro'); return false; }
     inp.classList.remove('bv-proj-erro');
-    if (inp.dataset.p) { d.param[inp.dataset.p] = inp.dataset.f === 'pct' ? n / 100 : n; }
+    if (inp.dataset.fat) {
+      const m = inp.dataset.m, atual = calcular(d).fat[m] || 0, alvo = Math.max(0, n);
+      const E = d.entradas, anunc = d.saidas.find((s) => s.id === 'anuncios');
+      if (atual > 0.5) {
+        const k = alvo / atual;
+        for (const key of ['caixas_m', 'caixas_org']) if (E[key]) E[key][m] = v(E[key], m) * k;
+        if (anunc && anunc.valores) anunc.valores[m] = v(anunc.valores, m) * k;
+      } else {
+        // mês zerado: põe tudo como venda orgânica no site
+        (E.caixas_org = E.caixas_org || {})[m] = alvo / ((d.param.preco_ecom || 1) * 12 * (1 - v(E.desconto_ecom, m)));
+      }
+    } else if (inp.dataset.p) { d.param[inp.dataset.p] = inp.dataset.f === 'pct' ? n / 100 : n; }
     else if (inp.dataset.e) {
       const k = inp.dataset.e, x = ENT[k][1] === 'pct' ? n / 100 : (SINAL[k] || 1) < 0 ? -Math.abs(n) : n;
       (d.entradas[k] = d.entradas[k] || {})[inp.dataset.m] = x;
@@ -384,13 +401,13 @@
   const redesenhar = () => {
     if (!el0) return;
     const foco = document.activeElement && el0.contains(document.activeElement) ? document.activeElement : null;
-    const chave = foco && (foco.dataset.p || (foco.dataset.e || foco.dataset.s || foco.dataset.nome || '') + '|' + (foco.dataset.m || ''));
+    const chave = foco && (foco.dataset.p || (foco.dataset.e || foco.dataset.s || foco.dataset.nome || (foco.dataset.fat ? 'fat' : '')) + '|' + (foco.dataset.m || ''));
     const scroll = el0.querySelector('.bv-proj-tw') ? el0.querySelector('.bv-proj-tw').scrollLeft : 0;
     montar(el0);
     try { grafico(el0.querySelector('.bv-proj-graf')); } catch (e) { console.error('grafico projecao', e); }
     const tw = el0.querySelector('.bv-proj-tw'); if (tw) tw.scrollLeft = scroll;
     if (chave) {
-      const alvo = [...el0.querySelectorAll('input')].find((i) => (i.dataset.p || (i.dataset.e || i.dataset.s || i.dataset.nome || '') + '|' + (i.dataset.m || '')) === chave);
+      const alvo = [...el0.querySelectorAll('input')].find((i) => (i.dataset.p || (i.dataset.e || i.dataset.s || i.dataset.nome || (i.dataset.fat ? 'fat' : '')) + '|' + (i.dataset.m || '')) === chave);
       if (alvo) alvo.focus();
     }
   };
