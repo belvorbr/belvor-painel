@@ -81,6 +81,7 @@
   const ENT = {
     caixas_m: ['N Caixas M', 'dec', 'Caixas master enviadas aos PDVs no mês. É daqui que saem displays, unidades PDV e número de PDVs.'],
     roas: ['ROAS dos anúncios', 'x', 'Quanto cada R$ 1 de anúncio vende. Na projeção nova é o ROAS da loja inteira: todas as vendas da Shopify ÷ investido no Meta, como no card Performance das Metas (com cupom de influência dentro). Não é o ROAS que o Meta atribui aos anúncios, que foi 2,9× em out e 2,2× em nov. Out e nov mostram o realizado (5,4× e 3,0×). Unidades do site = anúncios × ROAS ÷ preço e-commerce.'],
+    org_receita: ['Venda orgânica (R$)', 'brl', 'Meta de receita de venda orgânica no mês (loja "Vendas orgânicas" do Bling: venda direta, WhatsApp, indicação), em reais. Soma na receita e-commerce.'],
     caixas_org: ['Caixas orgânicas no site (12 un)', 'dec', 'Caixas de 12 vendidas no site sem anúncio no mês (orgânico, indicação, influência).'],
     desconto_ecom: ['Desconto médio no site (%)', 'pct', 'Desconto sobre o preço cheio no mês. Na planilha, novembro (Black Friday) tem 10%.'],
     aportes: ['Aportes sócios', 'brl', 'Dinheiro que os sócios colocam no mês.'],
@@ -113,7 +114,9 @@
       const cx = v(E.caixas_m, m);
       const displays = cx * P.displays_por_caixa;
       const unPdv = ou(m, 'un_pdv', displays * P.un_por_display);
-      const unEcom = ou(m, 'un_ecom', (-(anunc ? v(anunc.valores, m) : 0) * v(E.roas, m)) / P.preco_ecom + v(E.caixas_org, m) * 12);
+      // venda orgânica: em R$ (org_receita) ou, na planilha antiga, em caixas de 12
+      const doAnuncio = -(anunc ? v(anunc.valores, m) : 0) * v(E.roas, m);
+      const unEcom = ou(m, 'un_ecom', E.org_receita ? (doAnuncio + v(E.org_receita, m)) / P.preco_ecom : doAnuncio / P.preco_ecom + v(E.caixas_org, m) * 12);
       const recEcom = ou(m, 'rec_ecom', unEcom * P.preco_ecom * (1 - v(E.desconto_ecom, m)));
       const cupom = ou(m, 'cupom', -(recEcom * (P.cupom_alcance || 0)) * (P.cupom_pct || 0));
       const comissao = ou(m, 'comissao', -(recEcom + cupom) * (P.comissao || 0));
@@ -149,7 +152,7 @@
       put('saldo_ini', m, saldo);
       saldo = saldo + liquido + v(E.reserva, m);
       Object.entries({ un_total: unEcom + unPdv, un_ecom: unEcom, un_pdv: unPdv, displays, n_pdv: cx * P.pdv_por_caixa,
-        rec_ecom: recEcom, cupom, comissao, gateway, rec_pdv: recPdv, fat, fat_acum: fatAcum, bruta, saidas, resultado, das, liquido, saldo_fim: saldo })
+        rec_ecom: recEcom, rec_shop: E.org_receita ? recEcom - v(E.org_receita, m) : null, cupom, comissao, gateway, rec_pdv: recPdv, fat, fat_acum: fatAcum, bruta, saidas, resultado, das, liquido, saldo_fim: saldo })
         .forEach(([k, x]) => put(k, m, x));
       unPdvAnt = unPdv;
     }
@@ -167,12 +170,14 @@
     { k: 'saldo_ini', nome: 'Saldo inicial do mês', f: 'brl', tot: 'nenhum', info: 'Saldo final do mês anterior. No primeiro mês, o saldo inicial das premissas.' },
     { sec: '1. Vendas e receita', cor: 'var(--bv-pdv)' },
     { k: 'un_total', nome: 'Unidades vendidas', f: 'un', info: 'Unidades do site + unidades PDV.' },
-    { k: 'un_ecom', nome: 'Un e-commerce', f: 'un', sub: 1, info: 'Anúncios × ROAS ÷ preço e-commerce (vendas que os anúncios trazem) + caixas orgânicas × 12.' },
+    { k: 'un_ecom', nome: 'Un e-commerce', f: 'un', sub: 1, info: d.entradas.org_receita ? '(Anúncios × ROAS + venda orgânica em R$) ÷ preço médio e-commerce.' : 'Anúncios × ROAS ÷ preço e-commerce (vendas que os anúncios trazem) + caixas orgânicas × 12.' },
     { k: 'un_pdv', nome: 'Un PDV', f: 'un', sub: 1, info: 'N caixas master × displays por caixa × unidades por display (4 × 12 = 48 por caixa). Nos meses realizados, as unidades dos pedidos da loja PDV.' },
     { e: 'caixas_m', sub: 1 },
     { k: 'n_pdv', nome: 'N PDV', f: 'dec', sub: 1, tot: 'nenhum', info: 'N caixas master × PDVs por caixa (na planilha, 1 PDV a cada 2 caixas).' },
     { e: 'roas', sub: 1, tot: 'nenhum' },
     { e: 'caixas_org', sub: 1 },
+    { e: 'org_receita', sub: 1 },
+    ...(d.entradas.org_receita ? [{ k: 'rec_shop', nome: 'Vendas Shopify (anúncios × ROAS)', f: 'brl', sub: 1, info: 'Anúncios no Meta × ROAS: tudo o que a loja Shopify vende, com cupom de influência dentro. Nos meses realizados, os pedidos da loja Shopify.' }] : []),
     { e: 'desconto_ecom', sub: 1, tot: 'nenhum' },
     { k: 'rec_ecom', nome: 'Receita e-commerce (R$)', f: 'brl', nota: 'receita_ecom', info: 'Un e-commerce × preço e-commerce × (1 − desconto do mês).' },
     { k: 'cupom', nome: 'Cupom influenciador', f: 'brl', nota: 'cupom', info: '− receita e-commerce × vendas com cupom (%) × custo do cupom (%).' },
@@ -390,11 +395,12 @@
       const E = d.entradas, anunc = d.saidas.find((s) => s.id === 'anuncios');
       if (atual > 0.5) {
         const k = alvo / atual;
-        for (const key of ['caixas_m', 'caixas_org']) if (E[key]) E[key][m] = v(E[key], m) * k;
+        for (const key of ['caixas_m', 'caixas_org', 'org_receita']) if (E[key]) E[key][m] = v(E[key], m) * k;
         if (anunc && anunc.valores) anunc.valores[m] = v(anunc.valores, m) * k;
       } else {
         // mês zerado: põe tudo como venda orgânica no site
-        (E.caixas_org = E.caixas_org || {})[m] = alvo / ((d.param.preco_ecom || 1) * 12 * (1 - v(E.desconto_ecom, m)));
+        if (E.org_receita) E.org_receita[m] = alvo;
+        else (E.caixas_org = E.caixas_org || {})[m] = alvo / ((d.param.preco_ecom || 1) * 12 * (1 - v(E.desconto_ecom, m)));
       }
     } else if (inp.dataset.p) { d.param[inp.dataset.p] = inp.dataset.f === 'pct' ? n / 100 : n; }
     else if (inp.dataset.e) {
