@@ -411,6 +411,24 @@
     base = linha; d = clone(linha.dados);
     redesenhar();
   });
+  // balão do ⓘ solto na página: a tabela tem coluna fixa e rolagem própria, que escondiam o balão
+  let balao = null;
+  const mostrarBalao = (btn) => {
+    const pop = btn.querySelector('.bv-info-pop'); if (!pop) return;
+    if (!balao) { balao = document.createElement('div'); balao.className = 'bv-proj-balao'; balao.setAttribute('role', 'tooltip'); document.body.append(balao); }
+    balao.textContent = pop.textContent; balao.hidden = false;
+    const r = btn.getBoundingClientRect(), w = Math.min(320, window.innerWidth - 24);
+    balao.style.width = w + 'px';
+    balao.style.left = Math.max(12, Math.min(r.left - 6, window.innerWidth - w - 12)) + 'px';
+    const h = balao.offsetHeight, embaixo = r.bottom + 6 + h < window.innerHeight;
+    balao.style.top = (embaixo ? r.bottom + 6 : Math.max(8, r.top - 6 - h)) + 'px';
+  };
+  const esconderBalao = () => { if (balao) balao.hidden = true; };
+  const doProj = (e) => e && e.closest && e.closest('#projecao .bv-info');
+  document.addEventListener('mouseover', (ev) => { const b = doProj(ev.target); if (b) mostrarBalao(b); else if (balao && !balao.hidden) esconderBalao(); });
+  document.addEventListener('focusin', (ev) => { const b = doProj(ev.target); if (b) mostrarBalao(b); });
+  document.addEventListener('focusout', (ev) => { if (doProj(ev.target)) esconderBalao(); });
+  document.addEventListener('scroll', esconderBalao, true);
   // troca entre as projeções salvas (antiga da planilha e a nova)
   document.addEventListener('click', (ev) => {
     const b = ev.target.closest('[data-proj]'); if (!b || !el0 || !el0.contains(b) || editando) return;

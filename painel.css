@@ -418,4 +418,6 @@ thead th .bv-info:hover, .bv-stat-rot .bv-info:hover, .bv-eyebrow .bv-info:hover
 .bv-proj-tab td.bv-proj-mreal { background: color-mix(in srgb, var(--color-fg) 5%, transparent); }/* o ⓘ da coluna fixa da projeção fica por cima das linhas de baixo */
 .bv-proj-tab th.bv-proj-item:hover, .bv-proj-tab th.bv-proj-item:focus-within { z-index: 8; }
 .bv-proj-tab thead th.bv-proj-item:hover, .bv-proj-tab thead th.bv-proj-item:focus-within { z-index: 9; }
-.bv-proj-tab .bv-info-pop { background: var(--color-panel); box-shadow: 0 6px 24px rgba(0,0,0,.45); }
+.bv-proj-tab .bv-info-pop { background: var(--color-panel); box-shadow: 0 6px 24px rgba(0,0,0,.45); }/* na projeção o balão é desenhado solto na página (projecao.js) */
+#projecao .bv-info .bv-info-pop, #projecao .bv-info:hover .bv-info-pop, #projecao .bv-info:focus .bv-info-pop { display: none !important; }
+.bv-proj-balao { position: fixed; z-index: 1000; pointer-events: none; padding: 10px 12px; border-radius: var(--cds-radius, 8px); border: 1px solid var(--color-border-line); background: var(--color-panel); color: var(--color-fg); box-shadow: 0 8px 28px rgba(0,0,0,.5); font-family: var(--bv-texto); font-size: 12px; line-height: 1.5; font-style: normal; text-transform: none; letter-spacing: normal; white-space: normal; }
