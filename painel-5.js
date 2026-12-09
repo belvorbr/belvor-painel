@@ -162,13 +162,12 @@
 
   /* linhas da tabela, na ordem da planilha */
   const LINHAS = (d) => [
-    { sec: 'Saldo inicial' },
+    { sec: 'Saldo inicial', cor: 'var(--bv-proj-neutro)' },
     { k: 'saldo_ini', nome: 'Saldo inicial do mês', f: 'brl', tot: 'nenhum', info: 'Saldo final do mês anterior. No primeiro mês, o saldo inicial das premissas.' },
-    { sec: '1. Vendas e receita' },
+    { sec: '1. Vendas e receita', cor: 'var(--bv-pdv)' },
     { k: 'un_total', nome: 'Unidades vendidas', f: 'un', info: 'Unidades do site + unidades PDV.' },
     { k: 'un_ecom', nome: 'Un e-commerce', f: 'un', sub: 1, info: 'Anúncios × ROAS ÷ preço e-commerce (vendas que os anúncios trazem) + caixas orgânicas × 12.' },
-    { k: 'un_pdv', nome: 'Un PDV', f: 'un', sub: 1, info: 'N displays × unidades por display.' },
-    { k: 'displays', nome: 'N Displays', f: 'dec', sub: 1, info: 'N caixas master × displays por caixa.' },
+    { k: 'un_pdv', nome: 'Un PDV', f: 'un', sub: 1, info: 'N caixas master × displays por caixa × unidades por display (4 × 12 = 48 por caixa). Nos meses realizados, as unidades dos pedidos da loja PDV.' },
     { e: 'caixas_m', sub: 1 },
     { k: 'n_pdv', nome: 'N PDV', f: 'dec', sub: 1, tot: 'nenhum', info: 'N caixas master × PDVs por caixa (na planilha, 1 PDV a cada 2 caixas).' },
     { e: 'roas', sub: 1, tot: 'nenhum' },
@@ -183,17 +182,17 @@
     { k: 'fat', nome: 'Faturamento (pedidos)', f: 'brl', forte: 1, info: 'Receita e-commerce + receita PDV, antes de comissão e gateway. É o número que conta para a meta de faturamento e para o Simples.' },
     { k: 'fat_acum', nome: 'Faturamento acumulado', f: 'brl', sub: 1, tot: 'fim', info: 'Soma do faturamento desde o primeiro mês da projeção.' },
     { k: 'bruta', nome: 'Total receita bruta', f: 'brl', forte: 1, info: 'Receita e-commerce + receita PDV, já descontados cupom, comissão e gateway (como na planilha).' },
-    { sec: '2. Aportes' },
+    { sec: '2. Aportes', cor: 'var(--bv-org)' },
     { e: 'aportes' },
-    { sec: '3. Saídas: fornecedores e custos fixos', saidas: 1 },
+    { sec: '3. Saídas: fornecedores e custos fixos', saidas: 1, cor: 'var(--bv-proj-saida)' },
     { e: 'un_bonif', sub: 1 },
     ...d.saidas.map((s) => ({ s, k: 's:' + s.id, nome: s.nome, f: 'brl', nota: 's:' + s.id,
       info: s.calc ? INFO_CALC[s.calc === true ? 'pdv' : s.calc]
         : s.id === 'anuncios' ? 'Investimento em anúncios no mês. Também puxa as vendas do site: anúncios × ROAS ÷ preço.' : 'Valor digitado mês a mês.' })),
     { k: 'saidas', nome: 'Total saídas', f: 'brl', forte: 1, info: 'Soma de todas as saídas acima.' },
-    { sec: '4. Resultado e saldo de caixa' },
+    { sec: '4. Resultado e saldo de caixa', cor: 'var(--bv-perf)' },
     { k: 'resultado', nome: 'Resultado do mês', f: 'brl', forte: 1, info: 'Total receita bruta + aportes + total saídas.' },
-    { sec: '5. Impostos (DAS Simples Nacional)' },
+    { sec: '5. Impostos (DAS Simples Nacional)', cor: 'var(--bv-infl)' },
     d.param.das_auto ? { k: 'aliq_auto', nome: 'Alíquota efetiva do DAS', f: 'pct', tot: 'nenhum', info: 'Alíquota efetiva do Simples Nacional (Anexo II) pela receita dos 12 meses anteriores; no primeiro ano, média dos meses desde o início da atividade × 12. Sobe sozinha conforme o faturamento cresce.' } : { e: 'aliquota_das', tot: 'nenhum' },
     { k: 'das', nome: 'DAS Simples Nacional', f: 'brl', info: d.param.das_auto ? '− alíquota efetiva × faturamento do mês. Nos meses realizados, o DAS do painel (real ou estimado).' : '− alíquota do mês × total receita bruta.' },
     { k: 'liquido', nome: 'Resultado líquido (após impostos)', f: 'brl', forte: 1, info: 'Resultado do mês + DAS.' },
@@ -224,10 +223,12 @@
     let h = '<thead><tr><th class="bv-proj-item">Item</th>' + M.map((m) => `<th class="bv-num${ehReal(d, m) ? ' bv-proj-mreal' : ''}">${rotMes(m)}${ehReal(d, m) ? '<small>realizado</small>' : ''}</th>`).join('')
       + A.map((a) => `<th class="bv-num bv-proj-tot">Total ${a}</th>`).join('') + (ed ? '<th></th>' : '') + '</tr></thead><tbody>';
     const ncol = M.length + A.length + 1 + (ed ? 1 : 0);
+    let cor = 'var(--bv-proj-neutro)';
     for (const L of LINHAS(d)) {
       if (L.e && !d.entradas[L.e]) continue;
       if (L.sec) {
-        h += `<tr class="bv-proj-sec"><th colspan="${ncol}" scope="colgroup">${esc(L.sec)}</th></tr>`;
+        cor = L.cor || cor;
+        h += `<tr class="bv-proj-sec" style="--g:${cor}"><th colspan="${ncol}" scope="colgroup"><span class="bv-proj-sec-rot">${esc(L.sec)}</span></th></tr>`;
         continue;
       }
       if (L.k === 'saidas' && ed) h += `<tr><td colspan="${ncol}" class="bv-proj-addrow"><button type="button" class="dash-button" data-add-saida>+ Linha de saída</button></td></tr>`;
@@ -244,8 +245,13 @@
       const rot = ed && L.s && !L.s.calc
         ? `<input class="bv-proj-nome" data-nome="${esc(L.s.id)}" value="${esc(nome)}" aria-label="Nome da linha">`
         : `${esc(nome)} ${info(infoTxt, nome)}${nota}`;
-      h += `<tr class="${cls}"><th scope="row" class="bv-proj-item">${rot}</th>`;
-      for (const m of M) h += celula(Number(vals[m] || 0), f, editavel && !ehReal(d, m), attrs(m), ehReal(d, m));
+      const chave = ['fat', 'resultado', 'liquido', 'saldo_fim'].includes(L.k);
+      h += `<tr class="${cls}${chave ? ' bv-proj-chave' : ''}" style="--g:${cor}"><th scope="row" class="bv-proj-item">${rot}</th>`;
+      for (const m of M) {
+        let c = celula(Number(vals[m] || 0), f, editavel && !ehReal(d, m), attrs(m), ehReal(d, m));
+        if (chave && L.k !== 'fat' && Number(vals[m] || 0) > 0.004) c = c.replace('class="bv-num', 'class="bv-num bv-proj-pos');
+        h += c;
+      }
       for (const a of A) {
         const ms = M.filter((m) => m.startsWith(a));
         let t = null;
@@ -258,10 +264,11 @@
       const R = REAL[L.k];
       if (R && real && M.some((m) => real[m] && !ehReal(d, m))) {
         const rv = (m) => (real[m] && !ehReal(d, m) ? real[m][R[0]] * R[1] : null);
-        h += `<tr class="bv-proj-real"><th scope="row" class="bv-proj-item">realizado ${info(R[2], 'realizado de ' + nome)}</th>`;
+        h += `<tr class="bv-proj-real" style="--g:${cor}"><th scope="row" class="bv-proj-item"><span class="bv-proj-chip">realizado</span> ${info(R[2], 'realizado de ' + nome)}</th>`;
         for (const m of M) {
           const x = rv(m);
           if (x === null) { h += '<td>·</td>'; continue; }
+          if (m === new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }).slice(0, 7)) { h += `<td title="Mês em andamento: realizado até hoje">${fmt[f](x)}<span class="bv-proj-dif">até hoje</span></td>`; continue; }
           const p = Number(vals[m] || 0), dif = Math.abs(p) > 0.5 ? x / p - 1 : null;
           h += `<td title="${dif === null ? '' : 'vs. projetado: ' + (dif >= 0 ? '+' : '') + nf0.format(dif * 100) + '%'}">${fmt[f](x)}${dif === null ? '' : `<span class="bv-proj-dif ${(dif >= 0) === (R[1] > 0) ? 'bv-pos' : 'bv-neg'}">${dif >= 0 ? '+' : ''}${nf0.format(dif * 100)}%</span>`}</td>`;
         }
@@ -297,6 +304,46 @@
       + kpi('1º mês com lucro sem aporte', primeiroPositivo ? rotMes(primeiroPositivo) : '—', 'Primeiro mês com resultado líquido positivo e sem aporte de sócios.');
   }
 
+  function metaBarra() {
+    const meta = Number(d.param.meta_faturamento || 0); if (!meta) return '';
+    const res = calcular(d), M = d.meses;
+    const feito = M.filter((m) => ehReal(d, m)).reduce((s, m) => s + res.fat[m], 0);
+    const total = M.reduce((s, m) => s + res.fat[m], 0);
+    const pf = Math.min(100, (feito / meta) * 100), pt = Math.min(100, (total / meta) * 100);
+    return `<div class="bv-proj-meta"><div class="bv-proj-meta-cab"><span>Meta de faturamento: <b>${BV.brl0(meta)}</b></span><span>realizado <b>${BV.brl0(feito)}</b> · projetado até ${rotMes(M[M.length - 1])} <b>${BV.brl0(total)}</b> (${nf0.format((total / meta) * 100)}%)</span></div>
+      <div class="bv-proj-meta-trk" role="img" aria-label="Realizado ${nf0.format(pf)}% e projetado ${nf0.format(pt)}% da meta"><div class="bv-proj-meta-proj" style="width:${pt}%"></div><div class="bv-proj-meta-feito" style="width:${pf}%"></div></div></div>`;
+  }
+
+  function grafico(box) {
+    if (!box || !window.d3) return;
+    const d3 = window.d3, res = calcular(d), M = d.meses;
+    const W = Math.max(320, box.clientWidth || 600), H = 230, mg = { t: 22, r: 8, b: 26, l: 44 };
+    const dados = M.map((m) => ({ m, e: Math.max(0, res.rec_ecom[m]), p: Math.max(0, res.rec_pdv[m]), s: res.saldo_fim[m], real: ehReal(d, m) }));
+    const x = d3.scaleBand().domain(M).range([mg.l, W - mg.r]).padding(0.28);
+    const max = d3.max(dados, (o) => Math.max(o.e + o.p, o.s)) || 1, min = Math.min(0, d3.min(dados, (o) => o.s));
+    const y = d3.scaleLinear().domain([min, max * 1.12]).nice().range([H - mg.b, mg.t]);
+    const svg = d3.create('svg').attr('viewBox', `0 0 ${W} ${H}`).attr('class', 'bv-proj-svg').attr('role', 'img')
+      .attr('aria-label', 'Faturamento por mês, e-commerce e PDV, e saldo de caixa');
+    svg.append('g').attr('class', 'bv-proj-eixo').attr('transform', `translate(${mg.l},0)`)
+      .call(d3.axisLeft(y).ticks(5).tickSize(-(W - mg.l - mg.r)).tickFormat((v) => (v === 0 ? '0' : nf0.format(v / 1000) + ' mil')))
+      .call((g) => g.select('.domain').remove());
+    svg.append('g').attr('class', 'bv-proj-eixo').attr('transform', `translate(0,${H - mg.b})`)
+      .call(d3.axisBottom(x).tickSize(0).tickPadding(8).tickFormat(rotMes)).call((g) => g.select('.domain').remove());
+    const g = svg.append('g');
+    for (const o of dados) {
+      const op = o.real ? 1 : 0.5;
+      g.append('rect').attr('x', x(o.m)).attr('width', x.bandwidth()).attr('y', y(o.e)).attr('height', y(0) - y(o.e)).attr('rx', 2).attr('fill', 'var(--bv-perf)').attr('opacity', op);
+      g.append('rect').attr('x', x(o.m)).attr('width', x.bandwidth()).attr('y', y(o.e + o.p)).attr('height', y(o.e) - y(o.e + o.p)).attr('rx', 2).attr('fill', 'var(--bv-pdv)').attr('opacity', op);
+      g.append('text').attr('class', 'bv-proj-rot').attr('x', x(o.m) + x.bandwidth() / 2).attr('y', y(o.e + o.p) - 5).attr('text-anchor', 'middle').text(nf0.format((o.e + o.p) / 1000) + 'k');
+      g.append('title').text(`${rotMes(o.m)}${o.real ? ' (realizado)' : ''}: e-commerce ${BV.brl0(o.e)}, PDV ${BV.brl0(o.p)}, saldo ${BV.brl0(o.s)}`);
+    }
+    const linha = d3.line().x((o) => x(o.m) + x.bandwidth() / 2).y((o) => y(o.s)).curve(d3.curveMonotoneX);
+    svg.append('path').datum(dados).attr('fill', 'none').attr('stroke', '#3f9a63').attr('stroke-width', 2.5).attr('d', linha);
+    svg.append('g').selectAll('circle').data(dados).join('circle').attr('cx', (o) => x(o.m) + x.bandwidth() / 2).attr('cy', (o) => y(o.s)).attr('r', 3.2)
+      .attr('fill', (o) => (o.s < 0 ? '#d0504a' : '#3f9a63')).append('title').text((o) => `Saldo de caixa em ${rotMes(o.m)}: ${BV.brl0(o.s)}`);
+    box.replaceChildren(svg.node());
+  }
+
   function montar(el) {
     const sit = !podeEditar() ? '<p class="bv-note">Para editar a projeção, entre no site do painel com perfil financeiro ou admin.</p>'
       : editando ? `<div class="bv-ctrls"><button type="button" class="dash-button bv-proj-salvar" data-acao="salvar"${!sujo || salvando ? ' disabled' : ''}>${salvando ? 'Salvando…' : 'Salvar'}</button><button type="button" class="dash-button" data-acao="descartar">${sujo ? 'Descartar mudanças' : 'Sair da edição'}</button><button type="button" class="dash-button" data-acao="mes">+ Mês no fim</button></div>`
@@ -308,6 +355,12 @@
         <p class="bv-note">${esc((base && base.nome) || '')}${base && base.atualizado_em ? ' · salva em ' + new Date(base.atualizado_em).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' }) + (base.atualizado_por ? ' por ' + esc(base.atualizado_por) : '') : ''}</p></div>${sit}</div>
       ${msg ? `<p class="bv-proj-msg" role="status">${esc(msg)}</p>` : ''}
       <div class="bv-kpis bv-proj-kpis">${resumo()}</div>
+      <div class="bv-card bv-proj-grafcard">
+        <div class="bv-row"><span class="bv-eyebrow">Faturamento por mês e saldo de caixa ${info('Barras: faturamento do mês (e-commerce + PDV). Cheias nos meses realizados, claras nos projetados. Linha verde: saldo final de caixa no fim de cada mês.', 'o gráfico da projeção')}</span>
+          <ul class="bv-legend bv-proj-leg"><li><span class="bv-sw" style="background:var(--bv-perf)"></span>E-commerce</li><li><span class="bv-sw" style="background:var(--bv-pdv)"></span>PDV</li><li><span class="bv-sw bv-proj-sw-linha"></span>Saldo de caixa</li><li><span class="bv-sw bv-proj-sw-proj"></span>Projetado</li></ul></div>
+        <div class="bv-proj-graf"></div>
+        ${metaBarra()}
+      </div>
       <div class="bv-card"><div class="bv-tw bv-proj-tw"><table class="bv-table bv-proj-tab">${tabela()}</table></div>
         <p class="bv-note">Valores em reais, como na aba fProjecao da planilha. ${editando ? 'Digite nas células claras; saídas viram negativas sozinhas. O resto é calculado.' : 'Linhas com fundo claro são premissas digitadas; as demais são calculadas a partir delas.'} As linhas "realizado" mostram o que aconteceu nos meses que já têm dados no Bling e no Meta, com a diferença em relação ao projetado. Os totais de unidades e valores somam os meses do ano; o saldo final mostra o último mês do ano.</p></div>
       <div class="bv-card"><span class="bv-eyebrow">Premissas fixas (aba Parâmetros)</span><dl class="bv-proj-ps">${premissas()}</dl></div>`;
@@ -334,6 +387,7 @@
     const chave = foco && (foco.dataset.p || (foco.dataset.e || foco.dataset.s || foco.dataset.nome || '') + '|' + (foco.dataset.m || ''));
     const scroll = el0.querySelector('.bv-proj-tw') ? el0.querySelector('.bv-proj-tw').scrollLeft : 0;
     montar(el0);
+    try { grafico(el0.querySelector('.bv-proj-graf')); } catch (e) { console.error('grafico projecao', e); }
     const tw = el0.querySelector('.bv-proj-tw'); if (tw) tw.scrollLeft = scroll;
     if (chave) {
       const alvo = [...el0.querySelectorAll('input')].find((i) => (i.dataset.p || (i.dataset.e || i.dataset.s || i.dataset.nome || '') + '|' + (i.dataset.m || '')) === chave);

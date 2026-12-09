@@ -420,4 +420,31 @@ thead th .bv-info:hover, .bv-stat-rot .bv-info:hover, .bv-eyebrow .bv-info:hover
 .bv-proj-tab thead th.bv-proj-item:hover, .bv-proj-tab thead th.bv-proj-item:focus-within { z-index: 9; }
 .bv-proj-tab .bv-info-pop { background: var(--color-panel); box-shadow: 0 6px 24px rgba(0,0,0,.45); }/* na projeção o balão é desenhado solto na página (projecao.js) */
 #projecao .bv-info .bv-info-pop, #projecao .bv-info:hover .bv-info-pop, #projecao .bv-info:focus .bv-info-pop { display: none !important; }
-.bv-proj-balao { position: fixed; z-index: 1000; pointer-events: none; padding: 10px 12px; border-radius: var(--cds-radius, 8px); border: 1px solid var(--color-border-line); background: var(--color-panel); color: var(--color-fg); box-shadow: 0 8px 28px rgba(0,0,0,.5); font-family: var(--bv-texto); font-size: 12px; line-height: 1.5; font-style: normal; text-transform: none; letter-spacing: normal; white-space: normal; }
+.bv-proj-balao { position: fixed; z-index: 1000; pointer-events: none; padding: 10px 12px; border-radius: var(--cds-radius, 8px); border: 1px solid var(--color-border-line); background: var(--color-panel); color: var(--color-fg); box-shadow: 0 8px 28px rgba(0,0,0,.5); font-family: var(--bv-texto); font-size: 12px; line-height: 1.5; font-style: normal; text-transform: none; letter-spacing: normal; white-space: normal; }/* projeção mais visual: cor por bloco, linhas-chave, gráfico e barra da meta */
+.bv { --bv-proj-neutro: #9a948a; --bv-proj-saida: #d0504a; }
+.bv-proj-tab tr.bv-proj-sec th { color: var(--g); background: color-mix(in srgb, var(--g) 13%, var(--color-panel)); border-top: 2px solid var(--g); padding-top: 12px; padding-bottom: 8px; }
+.bv-proj-tab tr.bv-proj-l th.bv-proj-item, .bv-proj-tab tr.bv-proj-real th.bv-proj-item { box-shadow: inset 3px 0 0 var(--g); }
+.bv-proj-tab tr.bv-proj-chave th, .bv-proj-tab tr.bv-proj-chave td { background: color-mix(in srgb, var(--g) 9%, var(--color-panel)); font-weight: 600; }
+.bv-proj-tab tr.bv-proj-chave th.bv-proj-item { color: var(--color-fg); }
+.bv-proj-tab tr.bv-proj-forte2 td, .bv-proj-tab tr.bv-proj-forte2 th { font-size: 15px; }
+.bv-proj-tab td.bv-proj-pos { color: #4fb377; }
+.bv-proj-tab tr.bv-proj-premissa th.bv-proj-item { color: var(--color-fg-muted); }
+.bv-proj-chip { display: inline-block; font-style: normal; font-size: 10px; letter-spacing: .06em; text-transform: uppercase; padding: 2px 7px; border-radius: 999px; background: color-mix(in srgb, var(--g) 22%, transparent); color: var(--color-fg); }
+.bv-proj-tab th.bv-proj-mreal { color: var(--color-fg); }
+.bv-proj-tab th.bv-proj-mreal small { color: #4fb377; opacity: 1; }
+.bv-proj-grafcard { gap: 10px; }
+.bv-proj-graf { width: 100%; min-height: 230px; }
+.bv-proj-svg { width: 100%; height: auto; display: block; overflow: visible; }
+.bv-proj-eixo text { fill: var(--color-fg-muted); font-size: 11px; font-family: var(--bv-texto); }
+.bv-proj-eixo line { stroke: var(--color-border-line); }
+.bv-proj-rot { fill: var(--color-fg); font-size: 10.5px; font-family: var(--bv-texto); font-variant-numeric: tabular-nums; }
+.bv-proj-leg { margin: 0; }
+.bv-proj-sw-linha { background: #3f9a63; height: 3px !important; border-radius: 2px; align-self: center; }
+.bv-proj-sw-proj { background: repeating-linear-gradient(45deg, var(--color-fg-muted) 0 2px, transparent 2px 4px); opacity: .7; }
+.bv-proj-meta { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+.bv-proj-meta-cab { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px; font-size: 13px; color: var(--color-fg-muted); }
+.bv-proj-meta-cab b { color: var(--color-fg); font-weight: 600; }
+.bv-proj-meta-trk { position: relative; height: 14px; border-radius: 999px; background: color-mix(in srgb, var(--color-fg) 10%, transparent); overflow: hidden; }
+.bv-proj-meta-proj, .bv-proj-meta-feito { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 999px; }
+.bv-proj-meta-proj { background: repeating-linear-gradient(45deg, color-mix(in srgb, var(--bv-org) 55%, transparent) 0 6px, color-mix(in srgb, var(--bv-org) 35%, transparent) 6px 12px); }
+.bv-proj-meta-feito { background: var(--bv-org); }
