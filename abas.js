@@ -32,6 +32,7 @@
      então a lista sempre bate com o que a pessoa consegue ler de verdade. */
   const DADOS = {
     projecao: ['Financeiro', 'Projeção (premissas e saídas editáveis)'],
+    plano_bonif: ['Marketing', 'Plano de produtos para bonificação por área'],
     vendas_dia: ['Vendas', 'Vendas por dia (site e PDV)'],
     canais_dia: ['Vendas', 'Vendas por canal (performance, influência, cupons, orgânico)'],
     canais_mes: ['Vendas', 'Metas do mês por canal e realizado'],

@@ -454,3 +454,6 @@ thead th .bv-info:hover, .bv-stat-rot .bv-info:hover, .bv-eyebrow .bv-info:hover
 .bv-proj-tabcard.bv-proj-cheia .bv-proj-tw { max-height: none; flex: 1 1 auto; min-height: 0; }
 .bv-proj-tabcard.bv-proj-cheia .bv-note { display: none; }
 body.bv-proj-travado { overflow: hidden; }
+.bv-plano-tab th small, .bv-plano-tab td small { color: var(--color-fg-muted); font-size: 10.5px; }
+.bv-plano-tab tr.bv-plano-real td, .bv-plano-tab tr.bv-plano-real th { background: color-mix(in srgb, var(--color-fg) 5%, transparent); }
+.bv-plano-tab tr.bv-plano-atual th, .bv-plano-tab tr.bv-plano-atual td { border-top: 2px solid var(--bv-infl); }

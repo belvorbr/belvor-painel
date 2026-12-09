@@ -554,7 +554,7 @@
     balao.style.top = (embaixo ? r.bottom + 6 : Math.max(8, r.top - 6 - h)) + 'px';
   };
   const esconderBalao = () => { if (balao) balao.hidden = true; };
-  const doProj = (e) => e && e.closest && e.closest('#projecao .bv-info');
+  const doProj = (e) => e && e.closest && e.closest('#projecao .bv-info, #plano-bonif .bv-info');
   document.addEventListener('mouseover', (ev) => { const b = doProj(ev.target); if (b) mostrarBalao(b); else if (balao && !balao.hidden) esconderBalao(); });
   document.addEventListener('focusin', (ev) => { const b = doProj(ev.target); if (b) mostrarBalao(b); });
   document.addEventListener('focusout', (ev) => { if (doProj(ev.target)) esconderBalao(); });
@@ -566,5 +566,87 @@
     base = alvo; d = clone(alvo.dados); msg = ''; atualId = alvo.id;
     try { localStorage.setItem('bv_projecao', alvo.id); } catch (e) { /* sem armazenamento */ }
     redesenhar();
+  });
+
+  /* ---------- Marketing: plano de produtos para bonificação, por área e mês ----------
+     Lê só a parte de bonificações da projeção nova (dataset plano_bonif) e compara com o que
+     já saiu (bonif_destino_mes). Mesma conta da aba Projeção. */
+  dash.loader('plano_bonif', { description: 'Lê o plano de bonificações da projeção nova (metas de influência, retorno por unidade, eventos, amostras e parcerias).', fn: lerProj });
+  const AREAS = [
+    ['infl', 'Influenciadores', 'var(--bv-infl)', 'Meta de MKT influência ÷ venda com cupom por unidade enviada. Caixas de e-commerce enviadas da Cadência direto ao creator.'],
+    ['eventos', 'Eventos e degustação', 'var(--bv-pdv)', 'Degustação em eventos (caixas fechadas de 48) e o que vai a Curitiba, já sem o que volta para venda.'],
+    ['amostras', 'Amostras para PDV', 'var(--bv-org)', 'Amostras para prospectar PDVs novos no mês anterior à entrada: 8 unidades por PDV novo (1 de cada sabor em cerca de 2 pontos visitados).'],
+    ['outros', 'Parcerias e outros', 'var(--bv-perf)', 'Brindes, parcerias e degustação dos sócios.'],
+  ];
+  function planoBonif(d) {
+    const P = d.param || {}, E = d.entradas || {}, R = d.real || {}, real = new Set(d.realizados || []);
+    return d.meses.map((m) => {
+      const ret = E.infl_retorno && E.infl_retorno[m] !== undefined ? v(E.infl_retorno, m) : Number(P.infl_venda_por_un || 0);
+      const infl = real.has(m) && R[m] && R[m].un_infl != null ? Number(R[m].un_infl) : ret > 0 ? v(E.meta_infl, m) / ret : 0;
+      const o = { m, real: real.has(m), meta: v(E.meta_infl, m), ret, infl, eventos: v(E.bonif_eventos, m), amostras: v(E.bonif_amostras, m), outros: v(E.bonif_outros, m) };
+      o.total = o.infl + o.eventos + o.amostras + o.outros;
+      const curitiba = o.total - o.infl;
+      o.custo = o.infl * (P.cpv_ecom || 0) + (o.infl / 12) * (P.frete_envio_infl || 0) + curitiba * ((P.cpv_pdv || 0) + (P.frete_curitiba_un || 0));
+      return o;
+    });
+  }
+  function graficoBonif(box, linhas) {
+    if (!box || !window.d3) return;
+    const d3 = window.d3, W = Math.max(320, box.clientWidth || 600), H = 220, mg = { t: 20, r: 8, b: 26, l: 40 };
+    const x = d3.scaleBand().domain(linhas.map((o) => o.m)).range([mg.l, W - mg.r]).padding(0.25);
+    const y = d3.scaleLinear().domain([0, (d3.max(linhas, (o) => o.total) || 1) * 1.12]).nice().range([H - mg.b, mg.t]);
+    const svg = d3.create('svg').attr('viewBox', `0 0 ${W} ${H}`).attr('class', 'bv-proj-svg').attr('role', 'img').attr('aria-label', 'Unidades de bonificação por área e mês');
+    svg.append('g').attr('class', 'bv-proj-eixo').attr('transform', `translate(${mg.l},0)`).call(d3.axisLeft(y).ticks(5).tickSize(-(W - mg.l - mg.r)).tickFormat((t) => nf0.format(t))).call((g) => g.select('.domain').remove());
+    svg.append('g').attr('class', 'bv-proj-eixo').attr('transform', `translate(0,${H - mg.b})`).call(d3.axisBottom(x).tickSize(0).tickPadding(8).tickFormat(rotMes)).call((g) => g.select('.domain').remove());
+    for (const o of linhas) {
+      let base0 = 0;
+      for (const [k, nome, cor] of AREAS) {
+        const val = o[k]; if (!(val > 0)) continue;
+        svg.append('rect').attr('x', x(o.m)).attr('width', x.bandwidth()).attr('y', y(base0 + val)).attr('height', y(base0) - y(base0 + val)).attr('fill', cor).attr('opacity', o.real ? 1 : 0.6)
+          .append('title').text(`${rotMes(o.m)} · ${nome}: ${nf0.format(val)} un`);
+        base0 += val;
+      }
+      svg.append('text').attr('class', 'bv-proj-rot').attr('x', x(o.m) + x.bandwidth() / 2).attr('y', y(o.total) - 5).attr('text-anchor', 'middle').text(nf0.format(o.total));
+    }
+    box.replaceChildren(svg.node());
+  }
+  dash.draw('plano-bonif', (el) => {
+    const s = dash.data('plano_bonif');
+    if (s.status !== 'ok') {
+      el.innerHTML = '<p class="bv-note">' + (s.status === 'loading' ? 'Carregando o plano de bonificações…' : s.status === 'declined' ? 'O plano de bonificações não foi liberado para o seu perfil.' : 'Não foi possível carregar o plano de bonificações.') + '</p>';
+      return;
+    }
+    const linha = s.data[0]; if (!linha) { el.innerHTML = '<p class="bv-note">Ainda não há projeção com plano de bonificações.</p>'; return; }
+    const hoje = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }).slice(0, 7);
+    const linhas = planoBonif(linha.dados).filter((o) => o.m >= '2026-12' || o.real);
+    // realizado por área no bonif_destino_mes (influência, Curitiba = eventos, outros)
+    const sr = dash.data('bonif_destino_mes'), feito = {};
+    if (sr.status === 'ok') for (const r of sr.data) { const f = (feito[r.mes] = feito[r.mes] || { infl: 0, eventos: 0, outros: 0, total: 0 }); const k = r.destino === 'influencia' ? 'infl' : r.destino === 'curitiba' ? 'eventos' : 'outros'; const u = Number(r.un_usadas) || 0; f[k] += u; f.total += u; }
+    const ate = linhas.filter((o) => o.m <= '2027-09' && !o.real);
+    const somaPlano = ate.reduce((a, o) => a + o.total, 0);
+    const cab = AREAS.map(([, nome, cor, txt]) => `<th class="bv-num"><span class="bv-sw" style="background:${cor}"></span> ${esc(nome)} ${info(txt, nome)}</th>`).join('');
+    const corpo = linhas.map((o) => {
+      const f = feito[o.m];
+      const realTxt = f && f.total ? `${nf0.format(f.total)}${o.real || o.m < hoje ? '' : ' <small>até hoje</small>'}` : '·';
+      return `<tr class="${o.real ? 'bv-plano-real' : ''}${o.m === hoje ? ' bv-plano-atual' : ''}"><th scope="row">${rotMes(o.m)}${o.real ? ' <small>realizado</small>' : o.m === hoje ? ' <small>mês atual</small>' : ''}</th>
+        <td class="bv-num">${o.meta ? BV.brl0(o.meta) : '–'}</td><td class="bv-num">${o.real ? (o.infl ? fmt.dec2(o.meta / o.infl) : '–') : fmt.dec2(o.ret)}</td>
+        <td class="bv-num"><b>${nf0.format(o.infl)}</b> <small>${nf1.format(o.infl / 12)} cx</small></td><td class="bv-num">${nf0.format(o.eventos)}</td><td class="bv-num">${nf0.format(o.amostras)}</td><td class="bv-num">${nf0.format(o.outros)}</td>
+        <td class="bv-num"><b>${nf0.format(o.total)}</b></td><td class="bv-num">${nf0.format(o.total / 4)}</td><td class="bv-num">${BV.brl0(o.custo)}</td><td class="bv-num">${realTxt}</td></tr>`;
+    }).join('');
+    el.innerHTML = `
+      <div class="bv-row"><h3 class="bv-h3">Produtos para bonificação por área (plano para bater as metas)</h3>
+        <ul class="bv-legend">${AREAS.map(([, nome, cor]) => `<li><span class="bv-sw" style="background:${cor}"></span>${esc(nome)}</li>`).join('')}</ul></div>
+      <p class="bv-note">De jan a set/27 o plano separa <b>${nf0.format(somaPlano)} unidades</b> para bonificação (${nf0.format(somaPlano / 4)} de cada sabor). Barras cheias são meses realizados; as claras, o plano. Os números vêm da aba Projeção (versão nova): para mudar metas, retorno por unidade, eventos ou amostras, edite lá.</p>
+      <div class="bv-chart bv-plano-graf"></div>
+      <div class="bv-tw"><table class="bv-table bv-plano-tab"><thead><tr><th>Mês</th>
+        <th class="bv-num">Meta MKT influência ${info('Vendas com cupom de creators da Inbazz que a área precisa fazer no mês. Nos meses realizados, o que foi vendido.', 'Meta MKT influência')}</th>
+        <th class="bv-num">Venda por unidade enviada ${info('Qualidade das ativações: quanto cada unidade enviada a influenciadores volta em vendas com cupom. Quanto maior, menos produto para a mesma meta.', 'Venda por unidade enviada')}</th>
+        ${cab}
+        <th class="bv-num">Total (un) ${info('Soma das quatro áreas: quantas unidades separar no mês para bonificação.', 'Total')}</th>
+        <th class="bv-num">Por sabor ${info('Total dividido igualmente entre os 4 sabores.', 'Por sabor')}</th>
+        <th class="bv-num">Custo ${info('Influenciadores: CPV da caixa de e-commerce + frete por envio. Eventos, amostras e parcerias: CPV do PDV + frete Barueri → Curitiba por unidade.', 'Custo')}</th>
+        <th class="bv-num">Já saiu ${info('Unidades de bonificação que já saíram no mês (pedidos da loja Marketing e notas de bonificação, menos o que voltou de Curitiba), como no quadro Bonificações por mês e destino.', 'Já saiu')}</th>
+      </tr></thead><tbody>${corpo}</tbody></table></div>`;
+    try { graficoBonif(el.querySelector('.bv-plano-graf'), linhas); } catch (e) { console.error('grafico plano bonif', e); }
   });
 })();
