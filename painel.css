@@ -415,4 +415,7 @@ thead th .bv-info:hover, .bv-stat-rot .bv-info:hover, .bv-eyebrow .bv-info:hover
 .bv-proj-opt[aria-checked="true"] { background: var(--color-fg); color: var(--color-bg); }
 .bv-proj-opt:disabled { cursor: not-allowed; opacity: .6; }
 .bv-proj-tab th.bv-proj-mreal small { display: block; font-size: 8.5px; letter-spacing: .08em; opacity: .7; }
-.bv-proj-tab td.bv-proj-mreal { background: color-mix(in srgb, var(--color-fg) 5%, transparent); }
+.bv-proj-tab td.bv-proj-mreal { background: color-mix(in srgb, var(--color-fg) 5%, transparent); }/* o ⓘ da coluna fixa da projeção fica por cima das linhas de baixo */
+.bv-proj-tab th.bv-proj-item:hover, .bv-proj-tab th.bv-proj-item:focus-within { z-index: 8; }
+.bv-proj-tab thead th.bv-proj-item:hover, .bv-proj-tab thead th.bv-proj-item:focus-within { z-index: 9; }
+.bv-proj-tab .bv-info-pop { background: var(--color-panel); box-shadow: 0 6px 24px rgba(0,0,0,.45); }
