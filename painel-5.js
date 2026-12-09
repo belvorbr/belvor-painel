@@ -202,7 +202,11 @@
   ];
 
   let base = null, d = null, sujo = false, editando = false, msg = '', salvando = false, real = null, realVisto = null, lista = [];
-  let atualId = null;
+  let atualId = null, expandido = false;
+  // Esc fecha a tabela em tela cheia
+  document.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Escape' && expandido) { expandido = false; document.body.classList.remove('bv-proj-travado'); redesenhar(); }
+  });
   try { atualId = localStorage.getItem('bv_projecao') || null; } catch (e) { /* sem armazenamento */ }
   const podeEditar = () => !!(window.bvSupabase && window.bvEu && (window.bvEu.papeis || []).some((p) => p === 'admin' || p === 'financeiro'));
   const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -369,7 +373,10 @@
         <div class="bv-proj-graf"></div>
         ${metaBarra()}
       </div>
-      <div class="bv-card"><div class="bv-tw bv-proj-tw"><table class="bv-table bv-proj-tab">${tabela()}</table></div>
+      <div class="bv-card bv-proj-tabcard${expandido ? ' bv-proj-cheia' : ''}">
+        <div class="bv-proj-tabtopo"><span class="bv-eyebrow">Tabela da projeção${expandido ? ' · ' + esc((base && base.nome) || '') : ''}</span>
+          <button type="button" class="dash-button bv-proj-expandir" data-acao="expandir" aria-pressed="${expandido}">${expandido ? '✕ Fechar tela cheia' : '⤢ Expandir tabela'}</button></div>
+        <div class="bv-tw bv-proj-tw"><table class="bv-table bv-proj-tab">${tabela()}</table></div>
         <p class="bv-note">Valores em reais, como na aba fProjecao da planilha. ${editando ? 'Digite nas células claras; saídas viram negativas sozinhas. O resto é calculado.' : 'Linhas com fundo claro são premissas digitadas; as demais são calculadas a partir delas.'} As linhas "realizado" mostram o que aconteceu nos meses que já têm dados no Bling e no Meta, com a diferença em relação ao projetado. Os totais de unidades e valores somam os meses do ano; o saldo final mostra o último mês do ano.</p></div>
       <div class="bv-card"><span class="bv-eyebrow">Premissas fixas (aba Parâmetros)</span><dl class="bv-proj-ps">${premissas()}</dl></div>`;
   }
@@ -438,6 +445,7 @@
       if (a === 'editar') { editando = true; msg = ''; redesenhar(); }
       else if (a === 'descartar') { d = clone(base.dados); sujo = false; editando = false; msg = ''; redesenhar(); }
       else if (a === 'salvar') salvar();
+      else if (a === 'expandir') { expandido = !expandido; document.body.classList.toggle('bv-proj-travado', expandido); redesenhar(); }
       else if (a === 'mes') {
         const u = d.meses[d.meses.length - 1], dt = new Date(+u.slice(0, 4), +u.slice(5, 7), 1);
         const novo = dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0');

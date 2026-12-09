@@ -447,4 +447,10 @@ thead th .bv-info:hover, .bv-stat-rot .bv-info:hover, .bv-eyebrow .bv-info:hover
 .bv-proj-meta-trk { position: relative; height: 14px; border-radius: 999px; background: color-mix(in srgb, var(--color-fg) 10%, transparent); overflow: hidden; }
 .bv-proj-meta-proj, .bv-proj-meta-feito { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 999px; }
 .bv-proj-meta-proj { background: repeating-linear-gradient(45deg, color-mix(in srgb, var(--bv-org) 55%, transparent) 0 6px, color-mix(in srgb, var(--bv-org) 35%, transparent) 6px 12px); }
-.bv-proj-meta-feito { background: var(--bv-org); }
+.bv-proj-meta-feito { background: var(--bv-org); }/* tabela da projeção em tela cheia */
+.bv-proj-tabtopo { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.bv-proj-expandir { white-space: nowrap; }
+.bv-proj-tabcard.bv-proj-cheia { position: fixed; inset: 10px; z-index: 900; margin: 0; box-shadow: 0 0 0 100vmax rgba(0,0,0,.6), 0 12px 40px rgba(0,0,0,.5); display: flex; flex-direction: column; }
+.bv-proj-tabcard.bv-proj-cheia .bv-proj-tw { max-height: none; flex: 1 1 auto; min-height: 0; }
+.bv-proj-tabcard.bv-proj-cheia .bv-note { display: none; }
+body.bv-proj-travado { overflow: hidden; }
