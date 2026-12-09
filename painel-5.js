@@ -820,11 +820,11 @@
       <div class="bv-row"><span class="bv-eyebrow">Unidades vendidas por sabor e preço médio</span><span class="bv-note">${BV.data(r.inicio)} a ${BV.data(r.fim)}</span></div>
       <div class="bv-kpis">
         ${kpi('Unidades vendidas', nf0.format(totUn), 'todas as lojas, sem bonificações', 'Soma das unidades dos pedidos de venda no período: caixa ou display de 12 conta 12, caixa mista conta 3 de cada sabor. Bonificações não entram.')}
-        ${kpi('Preço médio por unidade', pm(totRec, totUn), 'todos os canais', 'Valor dos itens vendidos ÷ unidades, juntando PDV, site e venda orgânica. Sem o frete cobrado e já com os descontos dos itens.')}
-        ${CANAIS.map(([c, nome]) => kpi('Preço médio · ' + nome, pm(porCanal[c].rec, porCanal[c].un), nf0.format(porCanal[c].un) + ' unidades', 'Valor dos itens vendidos ÷ unidades, só no canal ' + nome + '.')).join('')}
+        ${kpi('Preço médio por unidade', pm(totRec, totUn), 'todos os canais', 'Receita dos produtos ÷ unidades, juntando PDV, site e venda orgânica. Já com os cupons e descontos do pedido e sem o frete cobrado.')}
+        ${CANAIS.map(([c, nome]) => kpi('Preço médio · ' + nome, pm(porCanal[c].rec, porCanal[c].un), nf0.format(porCanal[c].un) + ' unidades', 'Receita dos produtos ÷ unidades, só no canal ' + nome + ' (com cupons e descontos, sem frete).')).join('')}
       </div>
-      <div class="bv-tw"><table class="bv-table"><thead><tr><th>Sabor</th><th class="bv-num">Unidades</th><th class="bv-num">% das unidades</th>${CANAIS.map(([, n]) => `<th class="bv-num">${n} (un)</th>`).join('')}<th class="bv-num">Receita dos itens</th><th class="bv-num">Preço médio/un</th></tr></thead>
+      <div class="bv-tw"><table class="bv-table"><thead><tr><th>Sabor</th><th class="bv-num">Unidades</th><th class="bv-num">% das unidades</th>${CANAIS.map(([, n]) => `<th class="bv-num">${n} (un)</th>`).join('')}<th class="bv-num">Receita dos produtos</th><th class="bv-num">Preço médio/un</th></tr></thead>
         <tbody>${corpo}<tr class="bv-tot"><th scope="row">Total</th><td class="bv-num">${nf0.format(totUn)}</td><td class="bv-num">100%</td>${CANAIS.map(([c]) => `<td class="bv-num">${nf0.format(porCanal[c].un)}</td>`).join('')}<td class="bv-num">${BV.brl0(totRec)}</td><td class="bv-num">${pm(totRec, totUn)}</td></tr></tbody></table></div>
-      <p class="bv-note">Pelos itens dos pedidos de venda do Bling no período escolhido no topo da Central. Caixa mista e kit degustação dividem as unidades e o valor igualmente entre os 4 sabores.</p>`;
+      <p class="bv-note">Pelos itens dos pedidos de venda do Bling no período escolhido no topo da Central. O desconto do pedido (cupom) é rateado entre os itens e o frete cobrado fica de fora: receita dos produtos + frete = faturamento. Caixa mista e kit degustação dividem as unidades e o valor igualmente entre os 4 sabores.</p>`;
   });
 })();
