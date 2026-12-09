@@ -80,7 +80,7 @@
   /* premissas mês a mês */
   const ENT = {
     caixas_m: ['N Caixas M', 'dec', 'Caixas master enviadas aos PDVs no mês. É daqui que saem displays, unidades PDV e número de PDVs.'],
-    roas: ['ROAS dos anúncios', 'x', 'Quanto cada R$ 1 de anúncio vende. Unidades do site vindas de anúncio = anúncios × ROAS ÷ preço e-commerce.'],
+    roas: ['ROAS dos anúncios', 'x', 'Quanto cada R$ 1 de anúncio vende. Na projeção nova é o ROAS da loja inteira: todas as vendas da Shopify ÷ investido no Meta, como no card Performance das Metas (com cupom de influência dentro). Não é o ROAS que o Meta atribui aos anúncios, que foi 2,9× em out e 2,2× em nov. Out e nov mostram o realizado (5,4× e 3,0×). Unidades do site = anúncios × ROAS ÷ preço e-commerce.'],
     caixas_org: ['Caixas orgânicas no site (12 un)', 'dec', 'Caixas de 12 vendidas no site sem anúncio no mês (orgânico, indicação, influência).'],
     desconto_ecom: ['Desconto médio no site (%)', 'pct', 'Desconto sobre o preço cheio no mês. Na planilha, novembro (Black Friday) tem 10%.'],
     aportes: ['Aportes sócios', 'brl', 'Dinheiro que os sócios colocam no mês.'],
