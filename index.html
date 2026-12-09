@@ -7,9 +7,9 @@
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gloock&family=Lexend+Peta:wght@400;500&family=Libre+Franklin:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="brand-fonts.css?v=202612091237">
-<link rel="stylesheet" href="painel.css?v=202612091237">
-<link rel="stylesheet" href="site.css?v=202612091237">
+<link rel="stylesheet" href="brand-fonts.css?v=202612091451">
+<link rel="stylesheet" href="painel.css?v=202612091451">
+<link rel="stylesheet" href="site.css?v=202612091451">
 </head>
 <body>
 <header class="topo"><img src="simbolo-branco.png" alt="" class="simbolo"><img src="logo-branco.svg" alt="Bëlvor" class="logo"></header>
@@ -125,6 +125,8 @@
       </div>
       <div class="bv-chart" data-draw="pulso-fat-dia" data-source="serie_dia"></div>
     </div>
+
+    <div class="bv-card" id="vendas-sabor"><div data-draw="vendas-sabor" data-source="itens_dia"><p class="bv-note">Carregando…</p></div></div>
 
     <div class="bv-grid2">
       <div class="bv-card" id="pedidos-dia">
@@ -668,18 +670,9 @@
       </div>
     </div>
 
-    <div class="bv-card" id="metas-marketing">
-      <h3 class="bv-h3" data-draw="metas-mkt-titulo">Metas e limites do mês</h3>
-      <div class="bv-kpis" data-draw="metas-mkt-total"></div>
-      <div class="bv-tw">
-        <table class="bv-table" data-draw="tab-metas-mkt" data-source="metas_marketing" data-row-key="item"></table>
-      </div>
-      <p class="bv-note">Limite = teto que não deve ser passado; meta = o que se quer atingir. Os valores ficam na tabela <code>metas_marketing</code> do Supabase. Realizado: envios a influenciadores pelos pedidos da loja Marketing de até 24 unidades; vendas com cupom pela Inbazz; venda do lote pelos pedidos de venda para Victor Soni (vendas de eventos), pela data do pedido, como na DRE; Meta Ads pelo gasto da API. Degustação, amostras e outras bonificações do lote só se fecham no fim do mês, com a contagem do que sobrou em Curitiba.</p>
-      <h4 class="bv-h4" data-draw="lote-sabor-titulo" style="margin-top:18px">Lote por sabor</h4>
-      <div class="bv-tw">
-        <table class="bv-table" data-draw="tab-lote-sabor" data-source="lote_sabor" data-row-key="sabor"></table>
-      </div>
-      <p class="bv-note">Quanto de cada sabor do lote vai para bonificação (degustação em eventos, amostras para PDV e outras), para a degustação dos sócios e para venda. O plano fica na tabela <code>lote_sabor_plano</code>; "Vendido" soma os pedidos de venda para Victor Soni no mês, por sabor.</p>
+    <div class="bv-card" id="plano-bonif">
+      <div data-draw="plano-bonif" data-source="plano_bonif"><p class="bv-note">Carregando o plano de bonificações…</p></div>
+      <div hidden data-source="bonif_sabor_mes"></div><div hidden data-source="bonif_destino_mes"></div><div hidden data-source="marketing_mes"></div><div hidden data-source="canais_mes"></div>
     </div>
 
     <div class="bv-card" id="grafico-marketing">
@@ -694,8 +687,6 @@
       <div class="bv-chart" data-draw="chart-marketing" data-source="marketing_resumo"></div>
       <p class="bv-note">Por mês de competência. Bonificações = unidades enviadas × custo unitário + frete e logística rateados por envio. Meta Ads = gasto real pela API do Meta (o mesmo da aba Performance e da DRE). Outros = demais contas a pagar de marketing, sem as faturas de tráfego pago do Facebook e da InfinitPay.</p>
     </div>
-
-    <div class="bv-card" id="plano-bonif"><div data-draw="plano-bonif" data-source="plano_bonif"><p class="bv-note">Carregando o plano de bonificações…</p></div></div>
 
     <div class="bv-card" id="bonif-destino">
       <div class="bv-row">
@@ -784,13 +775,13 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="runtime.js?v=202612091237"></script>
-<script src="painel-1.js?v=202612091237"></script>
-<script src="painel-2.js?v=202612091237"></script>
-<script src="painel-3.js?v=202612091237"></script>
-<script src="painel-4.js?v=202612091237"></script>
-<script src="painel-5.js?v=202612091237"></script>
-<script src="painel-6.js?v=202612091237"></script>
-<script src="abas.js?v=202612091237"></script>
+<script src="runtime.js?v=202612091451"></script>
+<script src="painel-1.js?v=202612091451"></script>
+<script src="painel-2.js?v=202612091451"></script>
+<script src="painel-3.js?v=202612091451"></script>
+<script src="painel-4.js?v=202612091451"></script>
+<script src="painel-5.js?v=202612091451"></script>
+<script src="painel-6.js?v=202612091451"></script>
+<script src="abas.js?v=202612091451"></script>
 </body>
 </html>

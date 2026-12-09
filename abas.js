@@ -33,6 +33,7 @@
   const DADOS = {
     projecao: ['Financeiro', 'Projeção (premissas e saídas editáveis)'],
     plano_bonif: ['Marketing', 'Plano de produtos para bonificação por área'],
+    bonif_sabor_mes: ['Marketing', 'Bonificações que já saíram por setor e sabor'],
     vendas_dia: ['Vendas', 'Vendas por dia (site e PDV)'],
     canais_dia: ['Vendas', 'Vendas por canal (performance, influência, cupons, orgânico)'],
     canais_mes: ['Vendas', 'Metas do mês por canal e realizado'],

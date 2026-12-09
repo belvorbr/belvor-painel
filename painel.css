@@ -457,3 +457,12 @@ body.bv-proj-travado { overflow: hidden; }
 .bv-plano-tab th small, .bv-plano-tab td small { color: var(--color-fg-muted); font-size: 10.5px; }
 .bv-plano-tab tr.bv-plano-real td, .bv-plano-tab tr.bv-plano-real th { background: color-mix(in srgb, var(--color-fg) 5%, transparent); }
 .bv-plano-tab tr.bv-plano-atual th, .bv-plano-tab tr.bv-plano-atual td { border-top: 2px solid var(--bv-infl); }
+/* marketing: plano de bonificações com filtro de mês */
+.bv-mkt-mes { display: inline-flex; gap: 8px; align-items: center; font-size: 13px; color: var(--color-fg-muted); }
+.bv-mkt-infl { display: flex; flex-wrap: wrap; gap: 8px 28px; align-items: center; padding: 10px 14px; border-radius: var(--cds-radius); background: color-mix(in srgb, var(--bv-infl) 10%, var(--color-panel)); font-size: 13px; }
+.bv-mkt-infl b { font-size: 14px; }
+.bv-mkt-setor th small, .bv-mkt-setor td small { color: var(--color-fg-muted); font-size: 10.5px; }
+.bv-mkt-setor .bv-proj-in { width: 6em; }
+.bv-sabor-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 8px 24px; }
+.bv-sabor-grid .bv-h4 { margin: 10px 0 4px; }
+#plano-bonif .bv-h4 { margin: 14px 0 4px; }

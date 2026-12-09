@@ -140,7 +140,8 @@
       const porDestino = !!E.meta_infl;
       // retorno por unidade enviada: mês a mês (infl_retorno) ou o mesmo para todos os meses (premissa)
       const retorno = E.infl_retorno && E.infl_retorno[m] !== undefined ? v(E.infl_retorno, m) : P.infl_venda_por_un;
-      const unInfl = porDestino ? ou(m, 'un_infl', retorno > 0 ? v(E.meta_infl, m) / retorno : 0) : 0;
+      const manual = E.un_infl_plano && E.un_infl_plano[m] !== undefined && E.un_infl_plano[m] !== null;
+      const unInfl = porDestino ? ou(m, 'un_infl', manual ? v(E.un_infl_plano, m) : retorno > 0 ? v(E.meta_infl, m) / retorno : 0) : 0;
       const unBonif = porDestino ? unInfl + v(E.bonif_eventos, m) + v(E.bonif_amostras, m) + v(E.bonif_outros, m) : v(E.un_bonif, m);
       // custo das bonificações por destino: CPV do formato + frete
       // (influenciador: caixa de e-commerce, enviada da Cadência em Barueri direto ao creator;
@@ -582,15 +583,17 @@
     const P = d.param || {}, E = d.entradas || {}, R = d.real || {}, real = new Set(d.realizados || []);
     return d.meses.map((m) => {
       const ret = E.infl_retorno && E.infl_retorno[m] !== undefined ? v(E.infl_retorno, m) : Number(P.infl_venda_por_un || 0);
-      const infl = real.has(m) && R[m] && R[m].un_infl != null ? Number(R[m].un_infl) : ret > 0 ? v(E.meta_infl, m) / ret : 0;
-      const o = { m, real: real.has(m), meta: v(E.meta_infl, m), ret, infl, eventos: v(E.bonif_eventos, m), amostras: v(E.bonif_amostras, m), outros: v(E.bonif_outros, m) };
+      const manual = E.un_infl_plano && E.un_infl_plano[m] != null;
+      const infl = real.has(m) && R[m] && R[m].un_infl != null ? Number(R[m].un_infl) : manual ? v(E.un_infl_plano, m) : ret > 0 ? v(E.meta_infl, m) / ret : 0;
+      const o = { m, real: real.has(m), meta: v(E.meta_infl, m), ret, manual, infl, eventos: v(E.bonif_eventos, m), amostras: v(E.bonif_amostras, m), outros: v(E.bonif_outros, m),
+        anuncios: -v(d.anuncios || {}, m) };
       o.total = o.infl + o.eventos + o.amostras + o.outros;
       const curitiba = o.total - o.infl;
       o.custo = o.infl * (P.cpv_ecom || 0) + (o.infl / 12) * (P.frete_envio_infl || 0) + curitiba * ((P.cpv_pdv || 0) + (P.frete_curitiba_un || 0));
       return o;
     });
   }
-  function graficoBonif(box, linhas) {
+  function graficoBonif(box, linhas, sel) {
     if (!box || !window.d3) return;
     const d3 = window.d3, W = Math.max(320, box.clientWidth || 600), H = 220, mg = { t: 20, r: 8, b: 26, l: 40 };
     const x = d3.scaleBand().domain(linhas.map((o) => o.m)).range([mg.l, W - mg.r]).padding(0.25);
@@ -602,7 +605,7 @@
       let base0 = 0;
       for (const [k, nome, cor] of AREAS) {
         const val = o[k]; if (!(val > 0)) continue;
-        svg.append('rect').attr('x', x(o.m)).attr('width', x.bandwidth()).attr('y', y(base0 + val)).attr('height', y(base0) - y(base0 + val)).attr('fill', cor).attr('opacity', o.real ? 1 : 0.6)
+        svg.append('rect').attr('x', x(o.m)).attr('width', x.bandwidth()).attr('y', y(base0 + val)).attr('height', y(base0) - y(base0 + val)).attr('fill', cor).attr('opacity', o.m === sel ? 1 : o.real ? 0.85 : 0.45)
           .append('title').text(`${rotMes(o.m)} · ${nome}: ${nf0.format(val)} un`);
         base0 += val;
       }
@@ -610,6 +613,130 @@
     }
     box.replaceChildren(svg.node());
   }
+  dash.loader('bonif_sabor_mes', { description: 'Lê as bonificações que já saíram por mês, setor e sabor (Curitiba sem o que voltou).', fn: ({ answer }) => {
+    let linhas = answer;
+    if (!Array.isArray(answer)) {
+      const t = typeof answer === 'string' ? answer : (answer && answer.result);
+      const m = typeof t === 'string' && t.match(/<untrusted-data-[\w-]*>\s*(\[[\s\S]*\])\s*<\/untrusted-data-/);
+      if (!m) throw new Error(typeof t === 'string' ? t.slice(0, 400) : 'Resposta inesperada do Supabase');
+      linhas = JSON.parse(m[1]);
+    }
+    return linhas.map((r) => ({ ...r, unidades: Number(r.unidades) || 0 }));
+  } });
+
+  const SABORES = ['Cookie Choco Peanut', 'Cookie Bueníssimo', 'Brownie Salted Caramel', 'Brownie Milk Gianduia'];
+  const SAB_CURTO = { 'Cookie Choco Peanut': 'Choco Peanut', 'Cookie Bueníssimo': 'Bueníssimo', 'Brownie Salted Caramel': 'Salted Caramel', 'Brownie Milk Gianduia': 'Milk Gianduia', Outros: 'Outros' };
+  const mesHoje = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }).slice(0, 7);
+  let mktMes = null, mktDados = null, mktMsg = '';
+  try { mktMes = localStorage.getItem('bv_mkt_mes'); } catch (e) { /* sem armazenamento */ }
+  const podeEditarMkt = () => !!(window.bvSupabase && window.bvEu && (window.bvEu.papeis || []).some((p) => ['admin', 'financeiro', 'influencia', 'performance'].includes(p)));
+
+  // campos editáveis por setor (o de influenciadores vira correção manual de unidades)
+  const CAMPO = { infl: 'un_infl_plano', eventos: 'bonif_eventos', amostras: 'bonif_amostras', outros: 'bonif_outros' };
+
+  async function salvarCampo(mes, campo, valor) {
+    mktMsg = 'Salvando…'; dash.redesenhar && dash.redesenhar();
+    const { error } = await window.bvSupabase.rpc('projecao_bonif_salvar', { p_mes: mes, p_campo: campo, p_valor: valor });
+    if (error) { mktMsg = 'Não salvou: ' + (window.bvTraduz ? window.bvTraduz(error) : error.message); }
+    else {
+      (mktDados.entradas[campo] = mktDados.entradas[campo] || {})[mes] = valor;
+      mktMsg = 'Salvo. A aba Projeção mostra a mudança na próxima vez que a página for carregada.';
+    }
+    const el = document.querySelector('[data-draw="plano-bonif"]'); if (el) desenharMkt(el);
+  }
+
+  function desenharMkt(el) {
+    const linhas = planoBonif(mktDados).filter((o) => o.m >= '2026-10');
+    const hoje = mesHoje();
+    if (!mktMes || !linhas.some((o) => o.m === mktMes)) mktMes = linhas.some((o) => o.m === hoje) ? hoje : linhas[0].m;
+    const o = linhas.find((x) => x.m === mktMes);
+    const passado = o.m < hoje, atual = o.m === hoje;
+    const edita = podeEditarMkt() && !o.real && !passado;
+
+    // realizado do mês
+    const sr = dash.data('bonif_destino_mes'), sm = dash.data('marketing_mes'), ss = dash.data('bonif_sabor_mes'), sc = dash.data('canais_mes');
+    const feito = { infl: 0, eventos: 0, outros: 0, total: 0, temDado: false };
+    if (sr.status === 'ok') for (const r of sr.data.filter((x) => x.mes === o.m)) {
+      const k = r.destino === 'influencia' ? 'infl' : r.destino === 'curitiba' ? 'eventos' : 'outros', u = Number(r.un_usadas) || 0;
+      feito[k] += u; feito.total += u; feito.temDado = true;
+    }
+    const inv = sm.status === 'ok' ? sm.data.find((x) => x.mes === o.m) : null;
+    const cupom = sc.status === 'ok' ? (sc.data.find((x) => x.mes === o.m) || {}).cupom_receita : null;
+
+    // KPIs: real nos meses que já passaram, plano nos próximos (no mês atual, os dois)
+    const kpi = (rot, val, sub, txt) => `<div class="bv-kpi"><span class="bv-kpi-label">${rot} ${info(txt, rot)}</span><span class="bv-kpi-val">${val}</span><span class="bv-kpi-sub">${sub}</span></div>`;
+    const planoInv = o.custo + o.anuncios;
+    const realInv = inv ? Number(inv.investimento_total) || 0 : null;
+    const kpis = [
+      kpi(passado || o.real ? 'Investido em marketing' : atual ? 'Investido até agora' : 'Investimento previsto',
+        passado || o.real || atual ? BV.brl0(realInv || 0) : BV.brl0(planoInv),
+        passado || o.real ? (planoInv ? `plano: ${BV.brl0(planoInv)}` : '') : atual ? `plano do mês: ${BV.brl0(planoInv)}` : 'Meta Ads + bonificações da projeção',
+        'Meses passados: Meta Ads (gasto real pela API) + bonificações (produto + envio) + outros gastos de marketing do Bling, como no gráfico abaixo. Meses futuros: anúncios da projeção + custo das bonificações do plano (CPV e fretes).'),
+      kpi('Meta Ads', passado || o.real || atual ? BV.brl0(inv ? Number(inv.meta_ads) || 0 : 0) : BV.brl0(o.anuncios), passado || o.real || atual ? `plano: ${BV.brl0(o.anuncios)}` : 'investimento da projeção',
+        'Gasto no Meta Ads: real pela API nos meses que já começaram; nos futuros, o valor da linha Anúncios da projeção.'),
+      kpi('Bonificações', passado || o.real || atual ? BV.brl0(inv ? Number(inv.bonificacoes) || 0 : 0) : BV.brl0(o.custo), passado || o.real || atual ? `plano: ${BV.brl0(o.custo)}` : 'CPV + fretes do plano',
+        'Custo dos produtos bonificados: real (produto + envio, menos o que voltou de Curitiba) nos meses que já começaram; nos futuros, unidades do plano × CPV + fretes.'),
+      kpi('MKT influência (vendas com cupom)', cupom != null && (passado || atual || o.real) ? BV.brl0(Number(cupom) || 0) : BV.brl0(o.meta), cupom != null && (passado || atual || o.real) ? `meta: ${BV.brl0(o.meta)}` : 'meta do mês',
+        'Vendas com cupom de creators cadastrados na Inbazz. Nos meses que já começaram, o realizado; nos futuros, a meta.'),
+    ].join('');
+
+    // tabela por setor
+    const inp = (campo, val, rot) => `<input class="bv-proj-in" inputmode="decimal" data-mkt-campo="${campo}" value="${campo === 'infl_retorno' ? nf2.format(val) : nf0.format(Math.round(val)).replace(/\./g, '')}" aria-label="${esc(rot)}">`;
+    const setores = AREAS.map(([k, nome, cor, txt]) => {
+      const plano = o[k], real = k === 'eventos' ? feito.eventos : k === 'amostras' ? null : feito[k];
+      const pct = real != null && plano > 0 && feito.temDado ? real / plano : null;
+      const custo = k === 'infl' ? plano * (mktDados.param.cpv_ecom || 0) + (plano / 12) * (mktDados.param.frete_envio_infl || 0) : plano * ((mktDados.param.cpv_pdv || 0) + (mktDados.param.frete_curitiba_un || 0));
+      return `<tr><th scope="row"><span class="bv-sw" style="background:${cor}"></span> ${esc(nome)} ${info(txt, nome)}${k === 'infl' && o.manual ? ' <small>(ajustado à mão)</small>' : ''}</th>
+        <td class="bv-num">${edita ? inp(CAMPO[k], plano, nome) : `<b>${nf0.format(plano)}</b>`}${k === 'infl' ? ` <small>${nf1.format(plano / 12)} cx</small>` : ''}</td>
+        <td class="bv-num">${nf0.format(plano / 4)}</td>
+        <td class="bv-num">${real == null ? '<small>em eventos</small>' : feito.temDado ? nf0.format(real) : '·'}</td>
+        <td class="bv-num">${pct == null ? '·' : nf0.format(pct * 100) + '%'}</td>
+        <td class="bv-num">${BV.brl0(custo)}</td></tr>`;
+    }).join('');
+
+    // setores × sabores: plano (÷ 4) e o que já saiu
+    const porSabor = {};
+    if (ss.status === 'ok') for (const r of ss.data.filter((x) => x.mes === o.m)) { (porSabor[r.setor] = porSabor[r.setor] || {})[r.sabor] = (porSabor[r.setor][r.sabor] || 0) + r.unidades; }
+    const temRealSabor = Object.keys(porSabor).length > 0;
+    const tabSabor = (titulo, valor, nota) => {
+      const tot = Object.fromEntries(SABORES.map((s) => [s, 0])); let totGeral = 0;
+      const corpo = AREAS.map(([k, nome, cor]) => {
+        const vals = SABORES.map((s) => valor(k, s)), soma = vals.reduce((a, b) => a + b, 0);
+        SABORES.forEach((s, i) => { tot[s] += vals[i]; }); totGeral += soma;
+        return `<tr><th scope="row"><span class="bv-sw" style="background:${cor}"></span> ${esc(nome)}</th>${vals.map((x) => `<td class="bv-num">${x ? nf0.format(x) : '–'}</td>`).join('')}<td class="bv-num"><b>${nf0.format(soma)}</b></td></tr>`;
+      }).join('');
+      return `<h4 class="bv-h4">${titulo}</h4><div class="bv-tw"><table class="bv-table bv-sabor-tab"><thead><tr><th>Setor</th>${SABORES.map((s) => `<th class="bv-num">${esc(SAB_CURTO[s])}</th>`).join('')}<th class="bv-num">Total</th></tr></thead>
+        <tbody>${corpo}<tr class="bv-tot"><th scope="row">Total</th>${SABORES.map((s) => `<td class="bv-num">${nf0.format(tot[s])}</td>`).join('')}<td class="bv-num">${nf0.format(totGeral)}</td></tr></tbody></table></div>${nota ? `<p class="bv-note">${nota}</p>` : ''}`;
+    };
+    const saborPlano = o.real ? '' : tabSabor(`Plano por sabor · ${rotMes(o.m)}`, (k, s) => o[k] / 4, 'O plano divide cada setor igualmente entre os 4 sabores.');
+    const saborReal = temRealSabor ? tabSabor(`Já saiu por sabor · ${rotMes(o.m)}${atual ? ' (até hoje)' : ''}`, (k, s) => (porSabor[k] || {})[s] || 0,
+      'Pelos itens dos pedidos da loja Marketing e das notas de bonificação. Caixa mista conta 3 de cada sabor. Eventos inclui as amostras para PDV, que também vão para Curitiba, já sem o que voltou para venda.') : '';
+
+    const opcoes = linhas.map((x) => `<option value="${x.m}"${x.m === o.m ? ' selected' : ''}>${rotMes(x.m)}${x.real || x.m < hoje ? ' · realizado' : x.m === hoje ? ' · mês atual' : ' · projeção'}</option>`).join('');
+    el.innerHTML = `
+      <div class="bv-row"><h3 class="bv-h3">Bonificações e investimento por mês</h3>
+        <label class="bv-mkt-mes">Mês <select class="dash-select" data-mkt-mes>${opcoes}</select></label></div>
+      ${mktMsg ? `<p class="bv-proj-msg" role="status">${esc(mktMsg)}</p>` : ''}
+      <div class="bv-kpis">${kpis}</div>
+      <div class="bv-mkt-infl">
+        <span>Meta MKT influência: ${edita ? inp('meta_infl', o.meta, 'Meta MKT influência') : `<b>${BV.brl0(o.meta)}</b>`}</span>
+        <span>Venda com cupom por unidade enviada: ${edita && !o.manual ? inp('infl_retorno', o.ret, 'Venda por unidade enviada') : `<b>${o.real ? '–' : 'R$ ' + nf2.format(o.ret)}</b>`} ${info('Qualidade das ativações: quanto cada unidade enviada a influenciadores volta em vendas com cupom. Unidades para influenciadores = meta ÷ este valor, a não ser que você digite as unidades direto na tabela.', 'venda por unidade enviada')}</span>
+      </div>
+      <div class="bv-tw"><table class="bv-table bv-mkt-setor"><thead><tr><th>Setor · ${rotMes(o.m)}</th>
+        <th class="bv-num">Plano (un) ${info('Unidades que o plano separa para o setor no mês. Nos meses futuros dá para mudar aqui (no site, com perfil de marketing, financeiro ou admin).', 'Plano')}</th>
+        <th class="bv-num">Por sabor ${info('Plano do setor ÷ 4 sabores.', 'Por sabor')}</th>
+        <th class="bv-num">Já saiu (un) ${info('Unidades que já saíram no mês para o setor, menos o que voltou de Curitiba.', 'Já saiu')}</th>
+        <th class="bv-num">% do plano</th>
+        <th class="bv-num">Custo do plano ${info('Influenciadores: CPV da caixa de e-commerce + frete por envio. Demais: CPV do PDV + frete Barueri → Curitiba.', 'Custo do plano')}</th></tr></thead>
+        <tbody>${setores}<tr class="bv-tot"><th scope="row">Total</th><td class="bv-num">${nf0.format(o.total)}</td><td class="bv-num">${nf0.format(o.total / 4)}</td><td class="bv-num">${feito.temDado ? nf0.format(feito.total) : '·'}</td><td class="bv-num">${feito.temDado && o.total ? nf0.format((feito.total / o.total) * 100) + '%' : '·'}</td><td class="bv-num">${BV.brl0(o.custo)}</td></tr></tbody></table></div>
+      <div class="bv-sabor-grid">${saborPlano}${saborReal}</div>
+      <h4 class="bv-h4">Unidades por setor, mês a mês</h4>
+      <ul class="bv-legend">${AREAS.map(([, nome, cor]) => `<li><span class="bv-sw" style="background:${cor}"></span>${esc(nome)}</li>`).join('')}</ul>
+      <div class="bv-chart bv-plano-graf"></div>
+      <p class="bv-note">Mesmos números da aba Projeção (versão nova). ${edita ? 'Os campos claros salvam assim que você sai da célula.' : podeEditarMkt() ? 'Meses realizados ou que já passaram não podem ser alterados.' : 'Para alterar, entre no site do painel com perfil de marketing, financeiro ou admin.'}</p>`;
+    try { graficoBonif(el.querySelector('.bv-plano-graf'), linhas, o.m); } catch (e) { console.error('grafico plano bonif', e); }
+  }
+
   dash.draw('plano-bonif', (el) => {
     const s = dash.data('plano_bonif');
     if (s.status !== 'ok') {
@@ -617,36 +744,65 @@
       return;
     }
     const linha = s.data[0]; if (!linha) { el.innerHTML = '<p class="bv-note">Ainda não há projeção com plano de bonificações.</p>'; return; }
-    const hoje = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }).slice(0, 7);
-    const linhas = planoBonif(linha.dados).filter((o) => o.m >= '2026-12' || o.real);
-    // realizado por área no bonif_destino_mes (influência, Curitiba = eventos, outros)
-    const sr = dash.data('bonif_destino_mes'), feito = {};
-    if (sr.status === 'ok') for (const r of sr.data) { const f = (feito[r.mes] = feito[r.mes] || { infl: 0, eventos: 0, outros: 0, total: 0 }); const k = r.destino === 'influencia' ? 'infl' : r.destino === 'curitiba' ? 'eventos' : 'outros'; const u = Number(r.un_usadas) || 0; f[k] += u; f.total += u; }
-    const ate = linhas.filter((o) => o.m <= '2027-09' && !o.real);
-    const somaPlano = ate.reduce((a, o) => a + o.total, 0);
-    const cab = AREAS.map(([, nome, cor, txt]) => `<th class="bv-num"><span class="bv-sw" style="background:${cor}"></span> ${esc(nome)} ${info(txt, nome)}</th>`).join('');
-    const corpo = linhas.map((o) => {
-      const f = feito[o.m];
-      const realTxt = f && f.total ? `${nf0.format(f.total)}${o.real || o.m < hoje ? '' : ' <small>até hoje</small>'}` : '·';
-      return `<tr class="${o.real ? 'bv-plano-real' : ''}${o.m === hoje ? ' bv-plano-atual' : ''}"><th scope="row">${rotMes(o.m)}${o.real ? ' <small>realizado</small>' : o.m === hoje ? ' <small>mês atual</small>' : ''}</th>
-        <td class="bv-num">${o.meta ? BV.brl0(o.meta) : '–'}</td><td class="bv-num">${o.real ? (o.infl ? fmt.dec2(o.meta / o.infl) : '–') : fmt.dec2(o.ret)}</td>
-        <td class="bv-num"><b>${nf0.format(o.infl)}</b> <small>${nf1.format(o.infl / 12)} cx</small></td><td class="bv-num">${nf0.format(o.eventos)}</td><td class="bv-num">${nf0.format(o.amostras)}</td><td class="bv-num">${nf0.format(o.outros)}</td>
-        <td class="bv-num"><b>${nf0.format(o.total)}</b></td><td class="bv-num">${nf0.format(o.total / 4)}</td><td class="bv-num">${BV.brl0(o.custo)}</td><td class="bv-num">${realTxt}</td></tr>`;
-    }).join('');
+    if (!mktDados || el.dataset.versao !== String(linha.atualizado_em)) { mktDados = clone(linha.dados); el.dataset.versao = String(linha.atualizado_em); }
+    if (el.contains(document.activeElement) && document.activeElement.matches('input')) return; // não refaz a tela no meio da digitação
+    if (!el.dataset.ligado) {
+      el.dataset.ligado = '1';
+      el.addEventListener('change', (ev) => {
+        const t = ev.target;
+        if (t.matches('[data-mkt-mes]')) { mktMes = t.value; mktMsg = ''; try { localStorage.setItem('bv_mkt_mes', mktMes); } catch (e) { /* ok */ } desenharMkt(el); }
+        else if (t.matches('[data-mkt-campo]')) {
+          const n = num(t.value);
+          if (!isFinite(n) || n < 0) { t.classList.add('bv-proj-erro'); return; }
+          salvarCampo(mktMes, t.dataset.mktCampo, n);
+        }
+      });
+      el.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && ev.target.matches('input')) { ev.preventDefault(); ev.target.blur(); } });
+    }
+    desenharMkt(el);
+  });
+
+  /* ---------- Central: unidades vendidas por sabor e preço médio ---------- */
+  const saboresDe = (desc) => {
+    const t = String(desc || '').toLowerCase();
+    if (t.includes('peanut')) return [['Cookie Choco Peanut', 1]];
+    if (/bu.n.ssimo|buenissimo/.test(t)) return [['Cookie Bueníssimo', 1]];
+    if (t.includes('salted')) return [['Brownie Salted Caramel', 1]];
+    if (/milk.*gianduia/.test(t)) return [['Brownie Milk Gianduia', 1]];
+    if (t.includes('mista') || t.includes('degusta')) return SABORES.map((s) => [s, 0.25]);
+    return [['Outros', 1]];
+  };
+  const CANAIS = [['pdv', 'PDV'], ['site', 'Site'], ['vendas_organicas', 'Venda orgânica']];
+  dash.draw('vendas-sabor', (el) => {
+    const s = dash.data('itens_dia'), pu = dash.data('pulso');
+    if (s.status !== 'ok' || pu.status !== 'ok') { el.innerHTML = '<p class="bv-note">' + (s.status === 'loading' || pu.status === 'loading' ? 'Carregando…' : 'Não foi possível carregar as vendas por sabor.') + '</p>'; return; }
+    const per = dash.params().perf_periodo || 'mes', r = pu.data.find((x) => x.periodo === per); if (!r) { el.innerHTML = ''; return; }
+    const ini = String(r.inicio).slice(0, 10), fim = String(r.fim).slice(0, 10);
+    const agg = {}, porCanal = Object.fromEntries(CANAIS.map(([c]) => [c, { un: 0, rec: 0 }]));
+    for (const it of s.data) {
+      const dt = String(it.data).slice(0, 10); if (dt < ini || dt > fim) continue;
+      const un = Number(it.unidades) || 0, rec = Number(it.vendas) || 0, c = porCanal[it.canal] ? it.canal : 'vendas_organicas';
+      porCanal[c].un += un; porCanal[c].rec += rec;
+      for (const [sab, fr] of saboresDe(it.descricao)) {
+        const a = (agg[sab] = agg[sab] || { un: 0, rec: 0, canal: {} });
+        a.un += un * fr; a.rec += rec * fr; a.canal[c] = (a.canal[c] || 0) + un * fr;
+      }
+    }
+    const totUn = Object.values(porCanal).reduce((a, x) => a + x.un, 0), totRec = Object.values(porCanal).reduce((a, x) => a + x.rec, 0);
+    const ordem = [...SABORES, ...(agg.Outros ? ['Outros'] : [])];
+    const pm = (rec, un) => (un > 0 ? BV.brl(rec / un) : '—');
+    const corpo = ordem.map((sab) => { const a = agg[sab] || { un: 0, rec: 0, canal: {} };
+      return `<tr><th scope="row">${esc(SAB_CURTO[sab] || sab)}</th><td class="bv-num"><b>${nf0.format(a.un)}</b></td><td class="bv-num">${totUn ? nf0.format((a.un / totUn) * 100) + '%' : '–'}</td>${CANAIS.map(([c]) => `<td class="bv-num">${nf0.format(a.canal[c] || 0)}</td>`).join('')}<td class="bv-num">${BV.brl0(a.rec)}</td><td class="bv-num">${pm(a.rec, a.un)}</td></tr>`; }).join('');
+    const kpi = (rot, val, sub, txt) => `<div class="bv-kpi"><span class="bv-kpi-label">${rot} ${info(txt, rot)}</span><span class="bv-kpi-val">${val}</span><span class="bv-kpi-sub">${sub}</span></div>`;
     el.innerHTML = `
-      <div class="bv-row"><h3 class="bv-h3">Produtos para bonificação por área (plano para bater as metas)</h3>
-        <ul class="bv-legend">${AREAS.map(([, nome, cor]) => `<li><span class="bv-sw" style="background:${cor}"></span>${esc(nome)}</li>`).join('')}</ul></div>
-      <p class="bv-note">De jan a set/27 o plano separa <b>${nf0.format(somaPlano)} unidades</b> para bonificação (${nf0.format(somaPlano / 4)} de cada sabor). Barras cheias são meses realizados; as claras, o plano. Os números vêm da aba Projeção (versão nova): para mudar metas, retorno por unidade, eventos ou amostras, edite lá.</p>
-      <div class="bv-chart bv-plano-graf"></div>
-      <div class="bv-tw"><table class="bv-table bv-plano-tab"><thead><tr><th>Mês</th>
-        <th class="bv-num">Meta MKT influência ${info('Vendas com cupom de creators da Inbazz que a área precisa fazer no mês. Nos meses realizados, o que foi vendido.', 'Meta MKT influência')}</th>
-        <th class="bv-num">Venda por unidade enviada ${info('Qualidade das ativações: quanto cada unidade enviada a influenciadores volta em vendas com cupom. Quanto maior, menos produto para a mesma meta.', 'Venda por unidade enviada')}</th>
-        ${cab}
-        <th class="bv-num">Total (un) ${info('Soma das quatro áreas: quantas unidades separar no mês para bonificação.', 'Total')}</th>
-        <th class="bv-num">Por sabor ${info('Total dividido igualmente entre os 4 sabores.', 'Por sabor')}</th>
-        <th class="bv-num">Custo ${info('Influenciadores: CPV da caixa de e-commerce + frete por envio. Eventos, amostras e parcerias: CPV do PDV + frete Barueri → Curitiba por unidade.', 'Custo')}</th>
-        <th class="bv-num">Já saiu ${info('Unidades de bonificação que já saíram no mês (pedidos da loja Marketing e notas de bonificação, menos o que voltou de Curitiba), como no quadro Bonificações por mês e destino.', 'Já saiu')}</th>
-      </tr></thead><tbody>${corpo}</tbody></table></div>`;
-    try { graficoBonif(el.querySelector('.bv-plano-graf'), linhas); } catch (e) { console.error('grafico plano bonif', e); }
+      <div class="bv-row"><span class="bv-eyebrow">Unidades vendidas por sabor e preço médio</span><span class="bv-note">${BV.data(r.inicio)} a ${BV.data(r.fim)}</span></div>
+      <div class="bv-kpis">
+        ${kpi('Unidades vendidas', nf0.format(totUn), 'todas as lojas, sem bonificações', 'Soma das unidades dos pedidos de venda no período: caixa ou display de 12 conta 12, caixa mista conta 3 de cada sabor. Bonificações não entram.')}
+        ${kpi('Preço médio por unidade', pm(totRec, totUn), 'todos os canais', 'Valor dos itens vendidos ÷ unidades, juntando PDV, site e venda orgânica. Sem o frete cobrado e já com os descontos dos itens.')}
+        ${CANAIS.map(([c, nome]) => kpi('Preço médio · ' + nome, pm(porCanal[c].rec, porCanal[c].un), nf0.format(porCanal[c].un) + ' unidades', 'Valor dos itens vendidos ÷ unidades, só no canal ' + nome + '.')).join('')}
+      </div>
+      <div class="bv-tw"><table class="bv-table"><thead><tr><th>Sabor</th><th class="bv-num">Unidades</th><th class="bv-num">% das unidades</th>${CANAIS.map(([, n]) => `<th class="bv-num">${n} (un)</th>`).join('')}<th class="bv-num">Receita dos itens</th><th class="bv-num">Preço médio/un</th></tr></thead>
+        <tbody>${corpo}<tr class="bv-tot"><th scope="row">Total</th><td class="bv-num">${nf0.format(totUn)}</td><td class="bv-num">100%</td>${CANAIS.map(([c]) => `<td class="bv-num">${nf0.format(porCanal[c].un)}</td>`).join('')}<td class="bv-num">${BV.brl0(totRec)}</td><td class="bv-num">${pm(totRec, totUn)}</td></tr></tbody></table></div>
+      <p class="bv-note">Pelos itens dos pedidos de venda do Bling no período escolhido no topo da Central. Caixa mista e kit degustação dividem as unidades e o valor igualmente entre os 4 sabores.</p>`;
   });
 })();
