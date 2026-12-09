@@ -74,13 +74,18 @@
     ['custo_pdv_caixa', 'Custo PDV por caixa master (R$)', 'dec2', 'Custo de levar cada caixa master ao PDV (frete, material).'],
     ['custo_pdv_pct', 'Custo PDV (% da receita PDV)', 'pct', 'Custo variável sobre a receita PDV recebida no mês.'],
     ['custo_unidade', 'Custo de produção por unidade (R$)', 'dec2', 'Quanto custa produzir cada unidade (fábrica, insumos e embalagem; média dos formatos do CPV). A linha de produção compra o que foi vendido mais o que foi bonificado no mês.'],
-    ['frete_pct', 'Frete e logística variável (% do faturamento)', 'pct', 'Frete de envio ao cliente (Mandaê) e fee variável da Cadência, como % do faturamento. Em out e nov ficou perto de 7%.'],
+    ['infl_venda_por_un', 'Venda com cupom por unidade enviada a influenciador (R$)', 'dec2', 'Quanto cada unidade enviada a creators volta em vendas com cupom. O plano de dez/26 usa R$ 8,33 (R$ 3.000 com 360 unidades). O realizado até agora foi cerca de R$ 2,30 (900 unidades em out e nov e R$ 2.029 em cupons). Ajuste conforme o histórico crescer.'],
+    ['frete_pct','Frete e logística variável (% do faturamento)', 'pct', 'Frete de envio ao cliente (Mandaê) e fee variável da Cadência, como % do faturamento. Em out e nov ficou perto de 7%.'],
     ['meta_faturamento', 'Meta de faturamento acumulado (R$)', 'brl', 'Quanto a projeção quer faturar somando os meses desde o primeiro até o mês da meta (na nova, set/27: o primeiro ano). Aparece no resumo do topo e na barra abaixo do gráfico.'],
   ];
   /* premissas mês a mês */
   const ENT = {
     caixas_m: ['N Caixas M', 'dec', 'Caixas master enviadas aos PDVs no mês. É daqui que saem displays, unidades PDV e número de PDVs.'],
     roas: ['ROAS dos anúncios', 'x', 'Quanto cada R$ 1 de anúncio vende. Na projeção nova é o ROAS da loja inteira: todas as vendas da Shopify ÷ investido no Meta, como no card Performance das Metas (com cupom de influência dentro). Não é o ROAS que o Meta atribui aos anúncios, que foi 2,9× em out e 2,2× em nov. Out e nov mostram o realizado (5,4× e 3,0×). Unidades do site = anúncios × ROAS ÷ preço e-commerce.'],
+    meta_infl: ['Meta MKT influência (R$)', 'brl', 'Vendas com cupom de creators cadastrados na Inbazz no mês. Já estão dentro das vendas Shopify; aqui servem para calcular quantos produtos enviar. Nos meses realizados, o que foi vendido com cupom.'],
+    bonif_eventos: ['Eventos e degustação (un)', 'un', 'Unidades para degustação em eventos (caixas fechadas de 48) e envios a Curitiba, já sem o que volta para venda. Nos meses realizados, o usado em Curitiba.'],
+    bonif_amostras: ['Amostras para PDV (un)', 'un', 'Amostras para prospectar novos PDVs no mês anterior à entrada: 1 de cada sabor por ponto visitado, cerca de 2 pontos visitados por PDV novo (8 unidades por PDV novo).'],
+    bonif_outros: ['Parcerias e outros (un)', 'un', 'Brindes, parcerias e degustação dos sócios.'],
     org_receita: ['Venda orgânica (R$)', 'brl', 'Meta de receita de venda orgânica no mês (loja "Vendas orgânicas" do Bling: venda direta, WhatsApp, indicação), em reais. Soma na receita e-commerce.'],
     caixas_org: ['Caixas orgânicas no site (12 un)', 'dec', 'Caixas de 12 vendidas no site sem anúncio no mês (orgânico, indicação, influência).'],
     desconto_ecom: ['Desconto médio no site (%)', 'pct', 'Desconto sobre o preço cheio no mês. Na planilha, novembro (Black Friday) tem 10%.'],
@@ -124,7 +129,13 @@
       const recPdv = ou(m, 'rec_pdv', unPdv * P.preco_pdv * P.pdv_15d + unPdvAnt * P.preco_pdv * (P.pdv_30d || 0));
       const fat = recEcom + recPdv;
       const bruta = recEcom + cupom + comissao + gateway + recPdv;
-      const unBonif = v(E.un_bonif, m);
+      // bonificações: unidades digitadas (planilha antiga) ou montadas por destino
+      // (influência pela meta de venda com cupom ÷ venda por unidade enviada + eventos + amostras + outras)
+      const porDestino = !!E.meta_infl;
+      const unInfl = porDestino ? ou(m, 'un_infl', P.infl_venda_por_un > 0 ? v(E.meta_infl, m) / P.infl_venda_por_un : 0) : 0;
+      const unBonif = porDestino ? unInfl + v(E.bonif_eventos, m) + v(E.bonif_amostras, m) + v(E.bonif_outros, m) : v(E.un_bonif, m);
+      if (porDestino) Object.entries({ un_infl: unInfl, cx_infl: unInfl / 12, un_bonif_tot: unBonif, por_sabor: unBonif / 4, custo_bonif: -unBonif * (P.custo_unidade || 0) })
+        .forEach(([k, x]) => put(k, m, x));
       const auto = {
         pdv: -(cx * (P.custo_pdv_caixa || 0)) - recPdv * (P.custo_pdv_pct || 0),
         producao: -(unEcom + unPdv + unBonif) * (P.custo_unidade || 0),
@@ -190,6 +201,18 @@
     { k: 'bruta', nome: 'Total receita bruta', f: 'brl', forte: 1, info: 'Receita e-commerce + receita PDV, já descontados cupom, comissão e gateway (como na planilha).' },
     { sec: '2. Aportes', cor: 'var(--bv-org)' },
     { e: 'aportes' },
+    ...(d.entradas.meta_infl ? [
+      { sec: 'Bonificações: produtos para influência e eventos', cor: 'var(--bv-infl)' },
+      { e: 'meta_infl', nota: 'meta_infl' },
+      { k: 'un_infl', nome: 'Unidades para influenciadores', f: 'un', sub: 1, info: 'Meta MKT influência ÷ venda com cupom por unidade enviada (premissa). Nos meses realizados, as unidades enviadas a influenciadores.' },
+      { k: 'cx_infl', nome: 'Em caixas de 12', f: 'dec', sub: 1, info: 'Unidades para influenciadores ÷ 12.' },
+      { e: 'bonif_eventos', sub: 1 },
+      { e: 'bonif_amostras', sub: 1 },
+      { e: 'bonif_outros', sub: 1 },
+      { k: 'un_bonif_tot', nome: 'Total de produtos bonificados (un)', f: 'un', forte: 1, info: 'Influenciadores + eventos + amostras + parcerias: quantas unidades separar no mês para bonificação. Entra na compra de produção.' },
+      { k: 'por_sabor', nome: 'Por sabor (÷ 4)', f: 'un', sub: 1, info: 'Total bonificado dividido igualmente entre os 4 sabores.' },
+      { k: 'custo_bonif', nome: 'Custo do produto bonificado', f: 'brl', sub: 1, tot: 'soma', info: 'Total bonificado × custo de produção por unidade. Já está dentro da linha Produção e embalagens; aqui é só para ver quanto pesa.' },
+    ] : []),
     { sec: '3. Saídas: fornecedores e custos fixos', saidas: 1, cor: 'var(--bv-proj-saida)' },
     { e: 'un_bonif', sub: 1 },
     ...d.saidas.map((s) => ({ s, k: 's:' + s.id, nome: s.nome, f: 'brl', nota: 's:' + s.id,
