@@ -72,6 +72,9 @@
     ['pdv_por_caixa', 'PDVs por caixa master', 'dec', 'Quantos pontos de venda cada caixa master atende. Na planilha: 1 PDV a cada 2 caixas (0,5).'],
     ['custo_pdv_caixa', 'Custo PDV por caixa master (R$)', 'dec2', 'Custo de levar cada caixa master ao PDV (frete, material).'],
     ['custo_pdv_pct', 'Custo PDV (% da receita PDV)', 'pct', 'Custo variável sobre a receita PDV recebida no mês.'],
+    ['custo_unidade', 'Custo de produção por unidade (R$)', 'dec2', 'Quanto custa produzir cada unidade (fábrica, insumos e embalagem; média dos formatos do CPV). A linha de produção compra o que foi vendido mais o que foi bonificado no mês.'],
+    ['frete_pct', 'Frete e logística variável (% do faturamento)', 'pct', 'Frete de envio ao cliente (Mandaê) e fee variável da Cadência, como % do faturamento. Em out e nov ficou perto de 7%.'],
+    ['meta_faturamento', 'Meta de faturamento acumulado (R$)', 'brl', 'Quanto a projeção quer faturar somando todos os meses mostrados. Aparece no resumo do topo.'],
   ];
   /* premissas mês a mês */
   const ENT = {
@@ -82,40 +85,80 @@
     aportes: ['Aportes sócios', 'brl', 'Dinheiro que os sócios colocam no mês.'],
     aliquota_das: ['Alíquota do DAS (%)', 'pct', 'Alíquota do Simples Nacional usada no mês (aba Parâmetros da planilha: 4,5% até novembro e 7,8% depois).'],
     reserva: ['Reserva de emergência', 'brl', 'Valor separado do caixa no mês para a reserva. Sai do saldo final.'],
+    un_bonif: ['Unidades bonificadas', 'un', 'Unidades enviadas sem venda no mês (influenciadores, eventos, amostras, degustação). Entram na compra de produção.'],
   };
   const SINAL = { reserva: -1 };
+  /* Simples Nacional, Anexo II: [teto da faixa, alíquota nominal, parcela a deduzir] */
+  const ANEXO2 = [[180000, 0.045, 0], [360000, 0.078, 5940], [720000, 0.10, 13860], [1800000, 0.112, 22500], [3600000, 0.147, 85500], [4800000, 0.30, 720000]];
+  const aliqEfetiva = (rbt12) => {
+    if (!(rbt12 > 0)) return ANEXO2[0][1];
+    const [, nom, ded] = ANEXO2.find(([teto]) => rbt12 <= teto) || ANEXO2[ANEXO2.length - 1];
+    return Math.max(0, (rbt12 * nom - ded) / rbt12);
+  };
+  const mesesEntre = (a, b) => (+b.slice(0, 4) - +a.slice(0, 4)) * 12 + (+b.slice(5, 7) - +a.slice(5, 7));
+  const mesAnt = (m, n) => { const t = +m.slice(0, 4) * 12 + (+m.slice(5, 7) - 1) - n; return Math.floor(t / 12) + '-' + String((t % 12) + 1).padStart(2, '0'); };
 
   const v = (o, m) => Number((o && o[m]) || 0);
+  const ehReal = (d, m) => (d.realizados || []).includes(m);
   function calcular(d) {
-    const P = d.param, E = d.entradas, M = d.meses;
+    const P = d.param, E = d.entradas, M = d.meses, R = d.real || {};
     const r = {}; const put = (k, m, x) => { (r[k] = r[k] || {})[m] = x; };
+    // valor real do mês (meses realizados), senão o calculado
+    const ou = (m, k, x) => (ehReal(d, m) && R[m] && R[m][k] !== undefined ? Number(R[m][k]) : x);
     const anunc = d.saidas.find((s) => s.id === 'anuncios');
-    let saldo = Number(P.saldo_inicial || 0), unPdvAnt = 0;
+    const fatHist = { ...(P.fat_antes || {}) };
+    let saldo = Number(P.saldo_inicial || 0), unPdvAnt = 0, fatAcum = 0;
     for (const m of M) {
       const cx = v(E.caixas_m, m);
-      const displays = cx * P.displays_por_caixa, unPdv = displays * P.un_por_display;
-      const unEcom = (-(anunc ? v(anunc.valores, m) : 0) * v(E.roas, m)) / P.preco_ecom + v(E.caixas_org, m) * 12;
-      const recEcom = unEcom * P.preco_ecom * (1 - v(E.desconto_ecom, m));
-      const cupom = -(recEcom * P.cupom_alcance) * P.cupom_pct;
-      const comissao = -(recEcom + cupom) * P.comissao;
-      const gateway = -(recEcom + cupom) * P.gateway;
-      const recPdv = unPdv * P.preco_pdv * P.pdv_15d + unPdvAnt * P.preco_pdv * P.pdv_30d;
+      const displays = cx * P.displays_por_caixa;
+      const unPdv = ou(m, 'un_pdv', displays * P.un_por_display);
+      const unEcom = ou(m, 'un_ecom', (-(anunc ? v(anunc.valores, m) : 0) * v(E.roas, m)) / P.preco_ecom + v(E.caixas_org, m) * 12);
+      const recEcom = ou(m, 'rec_ecom', unEcom * P.preco_ecom * (1 - v(E.desconto_ecom, m)));
+      const cupom = ou(m, 'cupom', -(recEcom * (P.cupom_alcance || 0)) * (P.cupom_pct || 0));
+      const comissao = ou(m, 'comissao', -(recEcom + cupom) * (P.comissao || 0));
+      const gateway = ou(m, 'gateway', -(recEcom + cupom) * (P.gateway || 0));
+      const recPdv = ou(m, 'rec_pdv', unPdv * P.preco_pdv * P.pdv_15d + unPdvAnt * P.preco_pdv * (P.pdv_30d || 0));
+      const fat = recEcom + recPdv;
       const bruta = recEcom + cupom + comissao + gateway + recPdv;
-      const custoPdv = -(cx * P.custo_pdv_caixa) - recPdv * P.custo_pdv_pct;
+      const unBonif = v(E.un_bonif, m);
+      const auto = {
+        pdv: -(cx * (P.custo_pdv_caixa || 0)) - recPdv * (P.custo_pdv_pct || 0),
+        producao: -(unEcom + unPdv + unBonif) * (P.custo_unidade || 0),
+        frete: -fat * (P.frete_pct || 0),
+      };
       let saidas = 0;
-      for (const s of d.saidas) { const x = s.calc ? custoPdv : v(s.valores, m); put('s:' + s.id, m, x); saidas += x; }
+      for (const s of d.saidas) {
+        const tipo = s.calc === true ? 'pdv' : s.calc;
+        const x = tipo && !(ehReal(d, m) && s.valores && s.valores[m] !== undefined) ? auto[tipo] || 0 : v(s.valores, m);
+        put('s:' + s.id, m, x); saidas += x;
+      }
       const resultado = bruta + v(E.aportes, m) + saidas;
-      const das = -v(E.aliquota_das, m) * bruta;
+      // DAS: alíquota digitada (planilha antiga) ou efetiva do Simples pela receita dos últimos 12 meses
+      let aliq = v(E.aliquota_das, m);
+      if (P.das_auto) {
+        const inicio = P.inicio_atividade || M[0], n = Math.min(12, mesesEntre(inicio, m));
+        const ant = Array.from({ length: n }, (_, i) => mesAnt(m, i + 1)).map((x) => fatHist[x] || 0);
+        const rbt12 = n === 0 ? fat * 12 : n < 12 ? (ant.reduce((s, x) => s + x, 0) / n) * 12 : ant.reduce((s, x) => s + x, 0);
+        aliq = aliqEfetiva(rbt12);
+        put('aliq_auto', m, aliq);
+      }
+      const das = ou(m, 'das', -aliq * (P.das_auto ? fat : bruta));
       const liquido = resultado + das;
+      fatHist[m] = fat; fatAcum += fat;
       put('saldo_ini', m, saldo);
       saldo = saldo + liquido + v(E.reserva, m);
       Object.entries({ un_total: unEcom + unPdv, un_ecom: unEcom, un_pdv: unPdv, displays, n_pdv: cx * P.pdv_por_caixa,
-        rec_ecom: recEcom, cupom, comissao, gateway, rec_pdv: recPdv, bruta, saidas, resultado, das, liquido, saldo_fim: saldo })
+        rec_ecom: recEcom, cupom, comissao, gateway, rec_pdv: recPdv, fat, fat_acum: fatAcum, bruta, saidas, resultado, das, liquido, saldo_fim: saldo })
         .forEach(([k, x]) => put(k, m, x));
       unPdvAnt = unPdv;
     }
     return r;
   }
+  const INFO_CALC = {
+    pdv: '− N caixas master × custo PDV por caixa − receita PDV × custo PDV (%).',
+    producao: '− (unidades vendidas + unidades bonificadas) × custo de produção por unidade. Nos meses realizados, as compras de produção lançadas no Bling.',
+    frete: '− faturamento × frete e logística variável (%). Nos meses realizados, o frete de envio e o fee variável lançados no Bling.',
+  };
 
   /* linhas da tabela, na ordem da planilha */
   const LINHAS = (d) => [
@@ -135,47 +178,54 @@
     { k: 'cupom', nome: 'Cupom influenciador', f: 'brl', nota: 'cupom', info: '− receita e-commerce × vendas com cupom (%) × custo do cupom (%).' },
     { k: 'comissao', nome: 'Comissão', f: 'brl', info: '− (receita e-commerce + cupom) × comissão (%).' },
     { k: 'gateway', nome: 'Taxa gateway', f: 'brl', info: '− (receita e-commerce + cupom) × taxa do gateway (%).' },
-    { k: 'rec_pdv', nome: 'Receita PDV recebida no mês', f: 'brl', info: 'Un PDV do mês × preço PDV × % em 15 dias + un PDV do mês anterior × preço PDV × % em 30 dias.' },
-    { k: 'bruta', nome: 'Total receita bruta', f: 'brl', forte: 1, info: 'Receita e-commerce + receita PDV recebida, já descontados cupom, comissão e gateway (como na planilha).' },
+    d.param.pdv_30d ? { k: 'rec_pdv', nome: 'Receita PDV recebida no mês', f: 'brl', info: 'Un PDV do mês × preço PDV × % em 15 dias + un PDV do mês anterior × preço PDV × % em 30 dias.' }
+      : { k: 'rec_pdv', nome: 'Receita PDV (R$)', f: 'brl', info: 'Un PDV × preço PDV, no mês do pedido. Nos meses realizados, os pedidos da loja PDV do Bling.' },
+    { k: 'fat', nome: 'Faturamento (pedidos)', f: 'brl', forte: 1, info: 'Receita e-commerce + receita PDV, antes de comissão e gateway. É o número que conta para a meta de faturamento e para o Simples.' },
+    { k: 'fat_acum', nome: 'Faturamento acumulado', f: 'brl', sub: 1, tot: 'fim', info: 'Soma do faturamento desde o primeiro mês da projeção.' },
+    { k: 'bruta', nome: 'Total receita bruta', f: 'brl', forte: 1, info: 'Receita e-commerce + receita PDV, já descontados cupom, comissão e gateway (como na planilha).' },
     { sec: '2. Aportes' },
     { e: 'aportes' },
     { sec: '3. Saídas: fornecedores e custos fixos', saidas: 1 },
-    ...d.saidas.map((s) => ({ s, k: 's:' + s.id, nome: s.nome, f: 'brl',
-      info: s.calc ? '− N caixas master × custo PDV por caixa − receita PDV recebida × custo PDV (%).'
+    { e: 'un_bonif', sub: 1 },
+    ...d.saidas.map((s) => ({ s, k: 's:' + s.id, nome: s.nome, f: 'brl', nota: 's:' + s.id,
+      info: s.calc ? INFO_CALC[s.calc === true ? 'pdv' : s.calc]
         : s.id === 'anuncios' ? 'Investimento em anúncios no mês. Também puxa as vendas do site: anúncios × ROAS ÷ preço.' : 'Valor digitado mês a mês.' })),
     { k: 'saidas', nome: 'Total saídas', f: 'brl', forte: 1, info: 'Soma de todas as saídas acima.' },
     { sec: '4. Resultado e saldo de caixa' },
     { k: 'resultado', nome: 'Resultado do mês', f: 'brl', forte: 1, info: 'Total receita bruta + aportes + total saídas.' },
     { sec: '5. Impostos (DAS Simples Nacional)' },
-    { e: 'aliquota_das', tot: 'nenhum' },
-    { k: 'das', nome: 'DAS Simples Nacional', f: 'brl', info: '− alíquota do mês × total receita bruta.' },
+    d.param.das_auto ? { k: 'aliq_auto', nome: 'Alíquota efetiva do DAS', f: 'pct', tot: 'nenhum', info: 'Alíquota efetiva do Simples Nacional (Anexo II) pela receita dos 12 meses anteriores; no primeiro ano, média dos meses desde o início da atividade × 12. Sobe sozinha conforme o faturamento cresce.' } : { e: 'aliquota_das', tot: 'nenhum' },
+    { k: 'das', nome: 'DAS Simples Nacional', f: 'brl', info: d.param.das_auto ? '− alíquota efetiva × faturamento do mês. Nos meses realizados, o DAS do painel (real ou estimado).' : '− alíquota do mês × total receita bruta.' },
     { k: 'liquido', nome: 'Resultado líquido (após impostos)', f: 'brl', forte: 1, info: 'Resultado do mês + DAS.' },
     { e: 'reserva' },
     { k: 'saldo_fim', nome: 'Saldo final de caixa', f: 'brl', forte: 2, tot: 'fim', info: 'Saldo inicial + resultado líquido + reserva de emergência.' },
   ];
 
-  let base = null, d = null, sujo = false, editando = false, msg = '', salvando = false, real = null, realVisto = null;
+  let base = null, d = null, sujo = false, editando = false, msg = '', salvando = false, real = null, realVisto = null, lista = [];
+  let atualId = null;
+  try { atualId = localStorage.getItem('bv_projecao') || null; } catch (e) { /* sem armazenamento */ }
   const podeEditar = () => !!(window.bvSupabase && window.bvEu && (window.bvEu.papeis || []).some((p) => p === 'admin' || p === 'financeiro'));
   const clone = (o) => JSON.parse(JSON.stringify(o));
   const esc = (t) => String(t == null ? '' : t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const info = (txt, nome) => `<button type="button" class="bv-info" aria-label="O que é ${esc(nome)}">ⓘ<span class="bv-info-pop" role="tooltip">${esc(txt)}</span></button>`;
   const anos = () => [...new Set(d.meses.map((m) => m.slice(0, 4)))];
 
-  function celula(val, f, editavel, attrs) {
+  function celula(val, f, editavel, attrs, mreal) {
     if (editavel) {
       const shown = f === 'pct' ? nf2.format(val * 100).replace(/,00$/, '') : Math.abs(val) < 0.005 ? '' : String(Math.round(val * 100) / 100).replace('.', ',');
       return `<td class="bv-num bv-proj-ed"><input class="bv-proj-in" inputmode="decimal" ${attrs} value="${shown}" aria-label="valor"></td>`;
     }
     const t = fmt[f] ? fmt[f](val) : nf0.format(val);
-    return `<td class="bv-num${val < -0.004 ? ' bv-proj-neg' : ''}">${t}</td>`;
+    return `<td class="bv-num${val < -0.004 ? ' bv-proj-neg' : ''}${mreal ? ' bv-proj-mreal' : ''}">${t}</td>`;
   }
 
   function tabela() {
     const res = calcular(d), M = d.meses, A = anos(), ed = editando;
-    let h = '<thead><tr><th class="bv-proj-item">Item</th>' + M.map((m) => `<th class="bv-num">${rotMes(m)}</th>`).join('')
+    let h = '<thead><tr><th class="bv-proj-item">Item</th>' + M.map((m) => `<th class="bv-num${ehReal(d, m) ? ' bv-proj-mreal' : ''}">${rotMes(m)}${ehReal(d, m) ? '<small>realizado</small>' : ''}</th>`).join('')
       + A.map((a) => `<th class="bv-num bv-proj-tot">Total ${a}</th>`).join('') + (ed ? '<th></th>' : '') + '</tr></thead><tbody>';
     const ncol = M.length + A.length + 1 + (ed ? 1 : 0);
     for (const L of LINHAS(d)) {
+      if (L.e && !d.entradas[L.e]) continue;
       if (L.sec) {
         h += `<tr class="bv-proj-sec"><th colspan="${ncol}" scope="colgroup">${esc(L.sec)}</th></tr>`;
         continue;
@@ -195,7 +245,7 @@
         ? `<input class="bv-proj-nome" data-nome="${esc(L.s.id)}" value="${esc(nome)}" aria-label="Nome da linha">`
         : `${esc(nome)} ${info(infoTxt, nome)}${nota}`;
       h += `<tr class="${cls}"><th scope="row" class="bv-proj-item">${rot}</th>`;
-      for (const m of M) h += celula(Number(vals[m] || 0), f, editavel, attrs(m));
+      for (const m of M) h += celula(Number(vals[m] || 0), f, editavel && !ehReal(d, m), attrs(m), ehReal(d, m));
       for (const a of A) {
         const ms = M.filter((m) => m.startsWith(a));
         let t = null;
@@ -206,8 +256,8 @@
       if (ed) h += L.s && !L.s.calc && L.s.id !== 'anuncios' ? `<td><button type="button" class="bv-proj-x" data-del="${esc(L.s.id)}" aria-label="Apagar a linha ${esc(nome)}">×</button></td>` : '<td></td>';
       h += '</tr>';
       const R = REAL[L.k];
-      if (R && real) {
-        const rv = (m) => (real[m] ? real[m][R[0]] * R[1] : null);
+      if (R && real && M.some((m) => real[m] && !ehReal(d, m))) {
+        const rv = (m) => (real[m] && !ehReal(d, m) ? real[m][R[0]] * R[1] : null);
         h += `<tr class="bv-proj-real"><th scope="row" class="bv-proj-item">realizado ${info(R[2], 'realizado de ' + nome)}</th>`;
         for (const m of M) {
           const x = rv(m);
@@ -227,7 +277,7 @@
 
   function premissas() {
     const ed = editando;
-    return PARAM.map(([k, nome, f, txt]) => {
+    return PARAM.filter(([k]) => d.param[k] !== undefined).map(([k, nome, f, txt]) => {
       const val = Number(d.param[k] || 0);
       const shown = f === 'pct' ? nf2.format(val * 100).replace(/,00$/, '') + (ed ? '' : '%') : f === 'brl' ? (ed ? String(val).replace('.', ',') : 'R$ ' + nf2.format(val)) : String(val).replace('.', ',');
       return `<div class="bv-proj-p"><dt>${esc(nome)} ${info(txt, nome)}</dt><dd>${ed ? `<input class="bv-proj-in" inputmode="decimal" data-p="${k}" data-f="${f}" value="${esc(shown)}" aria-label="${esc(nome)}">` : esc(shown)}</dd></div>`;
@@ -241,7 +291,9 @@
     const kpi = (rot, val, txt) => `<div class="bv-kpi"><span class="bv-kpi-label">${rot} ${info(txt, rot)}</span><span class="bv-kpi-val">${val}</span></div>`;
     return kpi('Saldo final em ' + rotMes(ult), BV.brl0(res.saldo_fim[ult]), 'Saldo de caixa no último mês da projeção.')
       + kpi('Menor saldo', minSaldo.m ? BV.brl0(minSaldo.v) + ' <small>' + rotMes(minSaldo.m) + '</small>' : '—', 'O mês em que o caixa fica mais apertado.')
-      + kpi('Receita bruta total', BV.brl0(M.reduce((s, m) => s + res.bruta[m], 0)), 'Soma do total receita bruta de todos os meses da projeção.')
+      + (d.param.meta_faturamento
+        ? kpi('Faturamento até ' + rotMes(ult), BV.brl0(res.fat_acum[ult]) + ' <small>' + nf0.format((res.fat_acum[ult] / d.param.meta_faturamento) * 100) + '% da meta de ' + BV.curto(d.param.meta_faturamento) + '</small>', 'Soma do faturamento (pedidos de e-commerce e PDV) de todos os meses da projeção, realizados e projetados, contra a meta de faturamento acumulado das premissas.')
+        : kpi('Receita bruta total', BV.brl0(M.reduce((s, m) => s + res.bruta[m], 0)), 'Soma do total receita bruta de todos os meses da projeção.'))
       + kpi('1º mês com lucro sem aporte', primeiroPositivo ? rotMes(primeiroPositivo) : '—', 'Primeiro mês com resultado líquido positivo e sem aporte de sócios.');
   }
 
@@ -249,7 +301,9 @@
     const sit = !podeEditar() ? '<p class="bv-note">Para editar a projeção, entre no site do painel com perfil financeiro ou admin.</p>'
       : editando ? `<div class="bv-ctrls"><button type="button" class="dash-button bv-proj-salvar" data-acao="salvar"${!sujo || salvando ? ' disabled' : ''}>${salvando ? 'Salvando…' : 'Salvar'}</button><button type="button" class="dash-button" data-acao="descartar">${sujo ? 'Descartar mudanças' : 'Sair da edição'}</button><button type="button" class="dash-button" data-acao="mes">+ Mês no fim</button></div>`
         : '<div class="bv-ctrls"><button type="button" class="dash-button" data-acao="editar">Editar projeção</button></div>';
-    el.innerHTML = `
+    const escolha = lista.length > 1 ? `<div class="bv-proj-escolha" role="radiogroup" aria-label="Qual projeção">${lista.map((p) =>
+      `<button type="button" role="radio" aria-checked="${p.id === base.id}" class="bv-proj-opt" data-proj="${esc(p.id)}"${editando ? ' disabled' : ''}>${esc(p.nome)}</button>`).join('')}</div>` : '';
+    el.innerHTML = `${escolha}
       <div class="bv-row"><div class="bv-central-tit"><h2 class="bv-h2">Projeção</h2>
         <p class="bv-note">${esc((base && base.nome) || '')}${base && base.atualizado_em ? ' · salva em ' + new Date(base.atualizado_em).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' }) + (base.atualizado_por ? ' por ' + esc(base.atualizado_por) : '') : ''}</p></div>${sit}</div>
       ${msg ? `<p class="bv-proj-msg" role="status">${esc(msg)}</p>` : ''}
@@ -293,6 +347,7 @@
     salvando = false;
     if (error) { msg = 'Não salvou: ' + (window.bvTraduz ? window.bvTraduz(error) : error.message); redesenhar(); return; }
     base = { ...base, dados: clone(d), atualizado_em: data, atualizado_por: window.bvEu && window.bvEu.email };
+    lista = lista.map((p) => (p.id === base.id ? base : p));
     sujo = false; editando = false; msg = 'Projeção salva.'; redesenhar();
   }
 
@@ -339,7 +394,9 @@
         : s.status === 'declined' ? 'A projeção não foi liberada para o seu perfil (só financeiro e admin).' : 'Não foi possível carregar a projeção.') + '</p>';
       return;
     }
-    const linha = s.data.find((r) => r.id === 'base') || s.data[0];
+    // a mais nova primeiro (a projeção da planilha, "base", fica por último)
+    lista = [...s.data].sort((a, b) => (a.id === 'base') - (b.id === 'base') || String(a.id).localeCompare(String(b.id)));
+    const linha = lista.find((r) => r.id === (base ? base.id : atualId)) || lista[0];
     if (!linha) { el.innerHTML = '<h2 class="bv-h2">Projeção</h2><p class="bv-note">Nenhuma projeção salva.</p>'; return; }
     ligar(el);
     const sr = dash.data('projecao_real');
@@ -352,6 +409,14 @@
       return;
     }
     base = linha; d = clone(linha.dados);
+    redesenhar();
+  });
+  // troca entre as projeções salvas (antiga da planilha e a nova)
+  document.addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-proj]'); if (!b || !el0 || !el0.contains(b) || editando) return;
+    const alvo = lista.find((p) => p.id === b.dataset.proj); if (!alvo || (base && alvo.id === base.id)) return;
+    base = alvo; d = clone(alvo.dados); msg = ''; atualId = alvo.id;
+    try { localStorage.setItem('bv_projecao', alvo.id); } catch (e) { /* sem armazenamento */ }
     redesenhar();
   });
 })();
