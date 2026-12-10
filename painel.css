@@ -469,3 +469,5 @@ body.bv-proj-travado { overflow: hidden; }
 .bv-per-datas { display: inline-flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .bv-per-datas label { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; color: var(--color-fg-muted); }
 .bv-input.bv-data { width: auto; color-scheme: dark; }
+
+.bv-proj-pct { font-size: 10px; font-weight: 600; }

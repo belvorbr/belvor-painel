@@ -75,7 +75,10 @@
     ['custo_pdv_caixa', 'Custo PDV por caixa master (R$)', 'dec2', 'Custo de levar cada caixa master ao PDV (frete, material).'],
     ['custo_pdv_pct', 'Custo PDV (% da receita PDV)', 'pct', 'Custo variável sobre a receita PDV recebida no mês.'],
     ['custo_unidade', 'Custo de produção por unidade (R$)', 'dec2', 'Quanto custa produzir cada unidade (fábrica, insumos e embalagem; média dos formatos do CPV). A linha de produção compra o que foi vendido mais o que foi bonificado no mês.'],
-    ['cpv_ecom', 'CPV da caixa de e-commerce (R$/un)', 'dec2', 'Custo por unidade enviada em caixa de e-commerce (fábrica + caixa de envio), da aba CPV. Usado nos envios a influenciadores.'],
+    ['prazo_ecom_dias', 'Prazo de recebimento do e-commerce (dias)', 'dec', 'Vendas do site (Vindi) entram no caixa 7 dias depois da venda.'],
+    ['prazo_pdv_dias', 'Prazo do PDV "à vista" (dias)', 'dec', 'Prazo das vendas ao PDV que não são a 30 dias.'],
+    ['antecedencia_producao', 'Compra da produção antecipada (meses)', 'dec', 'Quantos meses antes da venda a produção é paga. 1 = o que se vende em março é comprado em fevereiro (pedido à fábrica com 15 dias para agendar e insumos 20 a 25 dias antes da produção).'],
+    ['cpv_ecom','CPV da caixa de e-commerce (R$/un)', 'dec2', 'Custo por unidade enviada em caixa de e-commerce (fábrica + caixa de envio), da aba CPV. Usado nos envios a influenciadores.'],
     ['cpv_pdv', 'CPV do PDV (R$/un)', 'dec2', 'Custo por unidade em display (fábrica + display + caixa master), da aba CPV. Usado em eventos, amostras e parcerias.'],
     ['frete_curitiba_un', 'Frete Barueri → Curitiba (R$/un)', 'dec2', 'Frete da Cadência (Barueri) até Curitiba por unidade: R$ 746,97 em 3 remessas (Luziana out, Reunidas nov e dez) ÷ 3.216 unidades = R$ 0,23.'],
     ['frete_envio_infl', 'Frete por envio a influenciador (R$/caixa)', 'dec2', 'Frete de cada caixa enviada da Cadência ao creator (Mandaê). Em nov o frete médio por pedido foi cerca de R$ 9,65.'],
@@ -87,6 +90,7 @@
   const ENT = {
     caixas_m: ['N Caixas M', 'dec', 'Caixas master enviadas aos PDVs no mês. É daqui que saem displays, unidades PDV e número de PDVs.'],
     roas: ['ROAS dos anúncios', 'x', 'Quanto cada R$ 1 de anúncio vende. Na projeção nova é o ROAS da loja inteira: todas as vendas da Shopify ÷ investido no Meta, como no card Performance das Metas (com cupom de influência dentro). Não é o ROAS que o Meta atribui aos anúncios, que foi 2,9× em out e 2,2× em nov. Out e nov mostram o realizado (5,4× e 3,0×). Unidades do site = anúncios × ROAS ÷ preço e-commerce.'],
+    pdv_30d_pct: ['PDV vendido a 30 dias (%)', 'pct', 'Parte das vendas ao PDV com pagamento em 30 dias; o resto é a 7 dias. Hoje a maioria é a 7 dias; com a escala a partir de março, a maioria passa a 30.'],
     infl_retorno: ['Venda com cupom por unidade enviada (R$)', 'dec2', 'Qualidade das ativações: quanto cada unidade enviada a influenciadores volta em vendas com cupom. Não é custo. Quanto maior, menos produto é preciso enviar para bater a meta. Nov realizado: R$ 5,59 (R$ 1.810 com 324 unidades); out e nov juntos: R$ 2,30.'],
     meta_infl: ['Meta MKT influência (R$)', 'brl', 'Vendas com cupom de creators cadastrados na Inbazz no mês. Já estão dentro das vendas Shopify; aqui servem para calcular quantos produtos enviar. Nos meses realizados, o que foi vendido com cupom.'],
     bonif_eventos: ['Eventos e degustação (un)', 'un', 'Unidades para degustação em eventos (caixas fechadas de 48) e envios a Curitiba, já sem o que volta para venda. Nos meses realizados, o usado em Curitiba.'],
@@ -113,9 +117,16 @@
 
   const v = (o, m) => Number((o && o[m]) || 0);
   const ehReal = (d, m) => (d.realizados || []).includes(m);
-  function calcular(d) {
+  function calcular(d, prodBase) {
     const P = d.param, E = d.entradas, M = d.meses, R = d.real || {};
+    // compra da produção antecipada: o custo de produzir o que se vende no mês seguinte cai no mês atual
+    const antec = Math.max(0, Math.round(Number(P.antecedencia_producao) || 0));
+    if (antec && !prodBase) prodBase = calcular({ ...d, param: { ...P, antecedencia_producao: 0 } }, {})['prod_bruta'] || {};
     const r = {}; const put = (k, m, x) => { (r[k] = r[k] || {})[m] = x; };
+    // prazo de recebimento: parte das vendas do mês só entra no caixa no mês seguinte
+    const usaPrazo = P.prazo_ecom_dias !== undefined;
+    const fracProx = (dias) => Math.min(1, Math.max(0, (Number(dias) || 0) / 30));
+    let ecomAnt = Number((P.fat_antes || {})[mesAnt(M[0], 1)] || 0), pdv7Ant = 0, pdv30Ant = 0, aReceber = 0;
     // valor real do mês (meses realizados), senão o calculado
     const ou = (m, k, x) => (ehReal(d, m) && R[m] && R[m][k] !== undefined ? Number(R[m][k]) : x);
     const anunc = d.saidas.find((s) => s.id === 'anuncios');
@@ -152,9 +163,12 @@
       if (porDestino) Object.entries({ un_infl: unInfl, cx_infl: unInfl / 12, un_bonif_tot: unBonif, por_sabor: unBonif / 4,
         custo_infl: cpvInfl + envioInfl, custo_curitiba: cpvCuritiba + freteCuritiba, custo_bonif: cpvInfl + envioInfl + cpvCuritiba + freteCuritiba })
         .forEach(([k, x]) => put(k, m, x));
+      const prodMes = -(unEcom + unPdv) * (P.custo_unidade || 0) + (porDestino ? cpvInfl + cpvCuritiba : -unBonif * (P.custo_unidade || 0));
+      put('prod_bruta', m, prodMes);
+      const iM = M.indexOf(m), alvo = M[Math.min(M.length - 1, iM + antec)];
       const auto = {
         pdv: -(cx * (P.custo_pdv_caixa || 0)) - recPdv * (P.custo_pdv_pct || 0),
-        producao: -(unEcom + unPdv) * (P.custo_unidade || 0) + (porDestino ? cpvInfl + cpvCuritiba : -unBonif * (P.custo_unidade || 0)),
+        producao: antec && prodBase && prodBase[alvo] !== undefined ? prodBase[alvo] : prodMes,
         frete: -fat * (P.frete_pct || 0),
         frete_bonif: envioInfl + freteCuritiba,
       };
@@ -164,7 +178,17 @@
         const x = tipo && !(ehReal(d, m) && s.valores && s.valores[m] !== undefined) ? auto[tipo] || 0 : v(s.valores, m);
         put('s:' + s.id, m, x); saidas += x;
       }
-      const resultado = bruta + v(E.aportes, m) + saidas;
+      // caixa: com prazos, troca o faturamento do mês pelo que de fato entra no mês
+      let recebido = fat;
+      if (usaPrazo) {
+        const f7 = fracProx(P.prazo_ecom_dias), p30 = Math.min(1, Math.max(0, v(E.pdv_30d_pct, m)));
+        const pdv7 = recPdv * (1 - p30), pdv30 = recPdv * p30;
+        recebido = recEcom * (1 - f7) + ecomAnt * f7 + pdv7 * (1 - fracProx(P.prazo_pdv_dias ?? P.prazo_ecom_dias)) + pdv7Ant * fracProx(P.prazo_pdv_dias ?? P.prazo_ecom_dias) + pdv30Ant;
+        aReceber = recEcom * f7 + pdv7 * fracProx(P.prazo_pdv_dias ?? P.prazo_ecom_dias) + pdv30;
+        ecomAnt = recEcom; pdv7Ant = pdv7; pdv30Ant = pdv30;
+        put('recebido', m, recebido); put('a_receber', m, aReceber);
+      }
+      const resultado = bruta - fat + recebido + v(E.aportes, m) + saidas;
       // DAS: alíquota digitada (planilha antiga) ou efetiva do Simples pela receita dos últimos 12 meses
       let aliq = v(E.aliquota_das, m);
       if (P.das_auto) {
@@ -184,11 +208,17 @@
         .forEach(([k, x]) => put(k, m, x));
       unPdvAnt = unPdv;
     }
+    // crescimento mês a mês de cada canal
+    M.forEach((m, i) => {
+      if (!i) return;
+      const g = (k) => { const a = r[k][M[i - 1]], b = r[k][m]; return a > 0.5 ? b / a - 1 : null; };
+      put('cresc_ecom', m, g('rec_ecom')); put('cresc_pdv', m, g('rec_pdv')); put('cresc_fat', m, g('fat'));
+    });
     return r;
   }
   const INFO_CALC = {
     pdv: '− N caixas master × custo PDV por caixa − receita PDV × custo PDV (%).',
-    producao: '− unidades vendidas × custo de produção por unidade − unidades bonificadas pelo CPV do formato (caixa de e-commerce para influenciadores, PDV para eventos e amostras). Nos meses realizados, as compras de produção lançadas no Bling.',
+    producao: '− unidades vendidas × custo de produção por unidade − unidades bonificadas pelo CPV do formato (caixa de e-commerce para influenciadores, PDV para eventos e amostras). Com compra antecipada, o valor do mês é o que vai ser vendido e bonificado no mês seguinte. Nos meses realizados, as compras de produção lançadas no Bling.',
     frete: '− faturamento × frete e logística variável (%). Nos meses realizados, o frete de envio e o fee variável lançados no Bling.',
     frete_bonif: '− (caixas para influenciadores × frete por envio) − (unidades de eventos, amostras e parcerias × frete Barueri → Curitiba por unidade). Nos meses realizados, as contas de frete Cadência → Curitiba lançadas no Bling.',
   };
@@ -216,6 +246,10 @@
       : { k: 'rec_pdv', nome: 'Receita PDV (R$)', f: 'brl', info: 'Un PDV × preço PDV, no mês do pedido. Nos meses realizados, os pedidos da loja PDV do Bling.' },
     { k: 'fat', nome: 'Faturamento (pedidos)', f: 'brl', forte: 1, info: 'Receita e-commerce + receita PDV, antes de comissão e gateway. É o número que conta para a meta de faturamento e para o Simples.' },
     { k: 'fat_acum', nome: 'Faturamento acumulado', f: 'brl', sub: 1, tot: 'fim', info: 'Soma do faturamento desde o primeiro mês da projeção.' },
+    { k: 'cresc_ecom', nome: 'Crescimento e-commerce', f: 'pct', sub: 1, tot: 'nenhum', info: 'Receita e-commerce do mês ÷ receita e-commerce do mês anterior − 1.' },
+    { k: 'cresc_pdv', nome: 'Crescimento PDV', f: 'pct', sub: 1, tot: 'nenhum', info: 'Receita PDV do mês ÷ receita PDV do mês anterior − 1.' },
+    { k: 'cresc_fat', nome: 'Crescimento do faturamento', f: 'pct', sub: 1, tot: 'nenhum', info: 'Faturamento do mês ÷ faturamento do mês anterior − 1.' },
+    { e: 'pdv_30d_pct', sub: 1, tot: 'nenhum' },
     { k: 'bruta', nome: 'Total receita bruta', f: 'brl', forte: 1, info: 'Receita e-commerce + receita PDV, já descontados cupom, comissão e gateway (como na planilha).' },
     { sec: '2. Aportes', cor: 'var(--bv-org)' },
     { e: 'aportes' },
@@ -241,7 +275,11 @@
         : s.id === 'anuncios' ? 'Investimento em anúncios no mês. Também puxa as vendas do site: anúncios × ROAS ÷ preço.' : 'Valor digitado mês a mês.' })),
     { k: 'saidas', nome: 'Total saídas', f: 'brl', forte: 1, info: 'Soma de todas as saídas acima.' },
     { sec: '4. Resultado e saldo de caixa', cor: 'var(--bv-perf)' },
-    { k: 'resultado', nome: 'Resultado do mês', f: 'brl', forte: 1, info: 'Total receita bruta + aportes + total saídas.' },
+    ...(d.param.prazo_ecom_dias !== undefined ? [
+      { k: 'recebido', nome: 'Recebido no mês (com prazos)', f: 'brl', info: 'O que entra no caixa no mês: vendas do site e do PDV a 7 dias entram 77% no mês e 23% no mês seguinte (7 de 30 dias); vendas ao PDV a 30 dias entram inteiras no mês seguinte.' },
+      { k: 'a_receber', nome: 'A receber no fim do mês', f: 'brl', sub: 1, tot: 'fim', info: 'Vendas já feitas que ainda vão entrar no caixa no mês seguinte por causa do prazo de pagamento.' },
+    ] : []),
+    { k: 'resultado', nome: 'Resultado do mês', f: 'brl', forte: 1, info: d.param.prazo_ecom_dias !== undefined ? 'Recebido no mês − comissão e taxas + aportes + total saídas (resultado de caixa).' : 'Total receita bruta + aportes + total saídas.' },
     { sec: '5. Impostos (DAS Simples Nacional)', cor: 'var(--bv-infl)' },
     d.param.das_auto ? { k: 'aliq_auto', nome: 'Alíquota efetiva do DAS', f: 'pct', tot: 'nenhum', info: 'Alíquota efetiva do Simples Nacional (Anexo II) pela receita dos 12 meses anteriores; no primeiro ano, média dos meses desde o início da atividade × 12. Sobe sozinha conforme o faturamento cresce.' } : { e: 'aliquota_das', tot: 'nenhum' },
     { k: 'das', nome: 'DAS Simples Nacional', f: 'brl', info: d.param.das_auto ? '− alíquota efetiva × faturamento do mês. Nos meses realizados, o DAS do painel (real ou estimado).' : '− alíquota do mês × total receita bruta.' },
@@ -375,6 +413,29 @@
       <div class="bv-proj-meta-trk" role="img" aria-label="Realizado ${nf0.format(pf)}% e projetado ${nf0.format(pt)}% da meta"><div class="bv-proj-meta-proj" style="width:${pt}%"></div><div class="bv-proj-meta-feito" style="width:${pf}%"></div></div></div>`;
   }
 
+  function graficoCresc(box) {
+    if (!box || !window.d3) return;
+    const d3 = window.d3, res = calcular(d), M = d.meses;
+    const W = Math.max(320, box.clientWidth || 600), H = 230, mg = { t: 26, r: 14, b: 26, l: 44 };
+    const x = d3.scalePoint().domain(M).range([mg.l, W - mg.r]).padding(0.4);
+    const max = d3.max(M, (m) => Math.max(res.rec_ecom[m] || 0, res.rec_pdv[m] || 0)) || 1;
+    const y = d3.scaleLinear().domain([0, max * 1.18]).nice().range([H - mg.b, mg.t]);
+    const svg = d3.create('svg').attr('viewBox', `0 0 ${W} ${H}`).attr('class', 'bv-proj-svg').attr('role', 'img').attr('aria-label', 'Receita do e-commerce e do PDV por mês, com o crescimento mês a mês');
+    svg.append('g').attr('class', 'bv-proj-eixo').attr('transform', `translate(${mg.l},0)`).call(d3.axisLeft(y).ticks(5).tickSize(-(W - mg.l - mg.r)).tickFormat((t) => (t === 0 ? '0' : nf0.format(t / 1000) + ' mil'))).call((g) => g.select('.domain').remove());
+    svg.append('g').attr('class', 'bv-proj-eixo').attr('transform', `translate(0,${H - mg.b})`).call(d3.axisBottom(x).tickSize(0).tickPadding(8).tickFormat(rotMes)).call((g) => g.select('.domain').remove());
+    for (const [k, gk, cor, dy] of [['rec_ecom', 'cresc_ecom', 'var(--bv-perf)', -9], ['rec_pdv', 'cresc_pdv', 'var(--bv-pdv)', 16]]) {
+      const pts = M.map((m) => ({ m, v: res[k][m] || 0, g: (res[gk] || {})[m] }));
+      svg.append('path').datum(pts).attr('fill', 'none').attr('stroke', cor).attr('stroke-width', 2.5).attr('d', d3.line().x((p) => x(p.m)).y((p) => y(p.v)));
+      for (const p of pts) {
+        svg.append('circle').attr('cx', x(p.m)).attr('cy', y(p.v)).attr('r', 3.2).attr('fill', cor).attr('opacity', ehReal(d, p.m) ? 1 : 0.75)
+          .append('title').text(`${rotMes(p.m)}: ${BV.brl0(p.v)}${p.g == null ? '' : ` (${p.g >= 0 ? '+' : ''}${nf0.format(p.g * 100)}%)`}`);
+        if (p.g != null) svg.append('text').attr('class', 'bv-proj-rot bv-proj-pct').attr('x', x(p.m)).attr('y', y(p.v) + dy).attr('text-anchor', 'middle').attr('fill', p.g >= 0 ? '#4fb377' : '#d0504a')
+          .text(`${p.g >= 0 ? '+' : ''}${nf0.format(p.g * 100)}%`);
+      }
+    }
+    box.replaceChildren(svg.node());
+  }
+
   function grafico(box) {
     if (!box || !window.d3) return;
     const d3 = window.d3, res = calcular(d), M = d.meses;
@@ -421,6 +482,9 @@
           <ul class="bv-legend bv-proj-leg"><li><span class="bv-sw" style="background:var(--bv-perf)"></span>E-commerce</li><li><span class="bv-sw" style="background:var(--bv-pdv)"></span>PDV</li><li><span class="bv-sw bv-proj-sw-linha"></span>Saldo de caixa</li><li><span class="bv-sw bv-proj-sw-proj"></span>Projetado</li></ul></div>
         <div class="bv-proj-graf"></div>
         ${metaBarra()}
+        <div class="bv-row" style="margin-top:12px"><span class="bv-eyebrow">Crescimento por canal, mês a mês ${info('Receita de cada canal no mês, com o crescimento em relação ao mês anterior em cima de cada ponto.', 'o crescimento por canal')}</span>
+          <ul class="bv-legend bv-proj-leg"><li><span class="bv-sw" style="background:var(--bv-perf)"></span>E-commerce</li><li><span class="bv-sw" style="background:var(--bv-pdv)"></span>PDV</li></ul></div>
+        <div class="bv-proj-graf2"></div>
       </div>
       <div class="bv-card bv-proj-tabcard${expandido ? ' bv-proj-cheia' : ''}">
         <div class="bv-proj-tabtopo"><span class="bv-eyebrow">Tabela da projeção${expandido ? ' · ' + esc((base && base.nome) || '') : ''}</span>
@@ -464,6 +528,7 @@
     const scroll = el0.querySelector('.bv-proj-tw') ? el0.querySelector('.bv-proj-tw').scrollLeft : 0;
     montar(el0);
     try { grafico(el0.querySelector('.bv-proj-graf')); } catch (e) { console.error('grafico projecao', e); }
+    try { graficoCresc(el0.querySelector('.bv-proj-graf2')); } catch (e) { console.error('grafico crescimento', e); }
     const tw = el0.querySelector('.bv-proj-tw'); if (tw) tw.scrollLeft = scroll;
     if (chave) {
       const alvo = [...el0.querySelectorAll('input')].find((i) => (i.dataset.p || (i.dataset.e || i.dataset.s || i.dataset.nome || (i.dataset.fat ? 'fat' : '')) + '|' + (i.dataset.m || '')) === chave);
