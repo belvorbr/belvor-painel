@@ -170,13 +170,24 @@
         pdv: -(cx * (P.custo_pdv_caixa || 0)) - recPdv * (P.custo_pdv_pct || 0),
         producao: antec && prodBase && prodBase[alvo] !== undefined ? prodBase[alvo] : prodMes,
         frete: -fat * (P.frete_pct || 0),
-        frete_bonif: envioInfl + freteCuritiba,
+        // com a linha própria de envio a influenciadores, o frete das bonificações fica só com Barueri → Curitiba
+        frete_bonif: d.saidas.some((s) => s.calc === 'envio_infl') ? freteCuritiba : envioInfl + freteCuritiba,
+        envio_infl: envioInfl,
       };
       let saidas = 0;
       for (const s of d.saidas) {
         const tipo = s.calc === true ? 'pdv' : s.calc;
         const x = tipo && !(ehReal(d, m) && s.valores && s.valores[m] !== undefined) ? auto[tipo] || 0 : v(s.valores, m);
         put('s:' + s.id, m, x); saidas += x;
+      }
+      // investimento total em marketing (memória: o dinheiro já está nas saídas e, o produto, na produção)
+      if (porDestino) {
+        const s = (id) => -((r['s:' + id] || {})[m] || 0);
+        const mk = { mkt_audiovisual: s('conteudo'), mkt_designer: s('designer'), mkt_ads: s('anuncios'),
+          mkt_infl: -(cpvInfl + envioInfl), mkt_amostras: -(cpvCuritiba + freteCuritiba), mkt_eventos: s('eventos') };
+        mk.mkt_total = Object.values(mk).reduce((a, x) => a + x, 0);
+        mk.mkt_pct = fat > 0.5 ? mk.mkt_total / fat : null;
+        Object.entries(mk).forEach(([k, x]) => put(k, m, x));
       }
       // caixa: com prazos, troca o faturamento do mês pelo que de fato entra no mês
       let recebido = fat;
@@ -220,7 +231,8 @@
     pdv: '− N caixas master × custo PDV por caixa − receita PDV × custo PDV (%).',
     producao: '− unidades vendidas × custo de produção por unidade − unidades bonificadas pelo CPV do formato (caixa de e-commerce para influenciadores, PDV para eventos e amostras). Com compra antecipada, o valor do mês é o que vai ser vendido e bonificado no mês seguinte. Nos meses realizados, as compras de produção lançadas no Bling.',
     frete: '− faturamento × frete e logística variável (%). Nos meses realizados, o frete de envio e o fee variável lançados no Bling.',
-    frete_bonif: '− (caixas para influenciadores × frete por envio) − (unidades de eventos, amostras e parcerias × frete Barueri → Curitiba por unidade). Nos meses realizados, as contas de frete Cadência → Curitiba lançadas no Bling.',
+    frete_bonif: '− unidades de eventos, amostras e parcerias × frete Barueri → Curitiba por unidade. Nos meses realizados, as contas de frete Cadência → Curitiba lançadas no Bling.',
+    envio_infl: '− número de influenciadores do mês (caixas enviadas, 1 por creator) × frete médio por envio. Varia com o total enviado. Em out e nov esse frete está dentro da linha de frete e logística.',
   };
 
   /* linhas da tabela, na ordem da planilha */
@@ -267,6 +279,17 @@
       { k: 'custo_infl', nome: 'Custo influenciadores (CPV + envio)', f: 'brl', sub: 1, info: 'Unidades para influenciadores × CPV da caixa de e-commerce + caixas × frete por envio (da Cadência em Barueri direto ao creator).' },
       { k: 'custo_curitiba', nome: 'Custo eventos, amostras e parcerias (CPV + frete a Curitiba)', f: 'brl', sub: 1, info: 'Unidades × CPV do PDV (fábrica + display + caixa master) + unidades × frete Barueri → Curitiba por unidade.' },
       { k: 'custo_bonif', nome: 'Custo total das bonificações', f: 'brl', forte: 1, info: 'Soma das duas linhas acima. O CPV já está dentro da linha Produção e embalagens e os fretes na linha Frete das bonificações, nas saídas; aqui é para ver quanto a bonificação custa no mês.' },
+    ] : []),
+    ...(d.entradas.meta_infl ? [
+      { sec: 'Investimento em marketing (total)', cor: 'var(--bv-perf)' },
+      { k: 'mkt_audiovisual', nome: 'Audiovisual (Polaris)', f: 'brl', sub: 1, info: 'Linha Conteúdo e audiovisual das saídas.' },
+      { k: 'mkt_designer', nome: 'Designer', f: 'brl', sub: 1, info: 'Plano de créditos do designer: de 25 créditos por R$ 1.000 até 100 créditos por R$ 3.000 por mês. Linha Designer das saídas.' },
+      { k: 'mkt_ads', nome: 'Verba de ads (Meta)', f: 'brl', sub: 1, info: 'Linha Anúncios das saídas: vendas Shopify planejadas ÷ ROAS do mês.' },
+      { k: 'mkt_infl', nome: 'Influenciadores (produtos + frete)', f: 'brl', sub: 1, info: 'Unidades para influenciadores × CPV da caixa de e-commerce + número de envios × frete médio por envio.' },
+      { k: 'mkt_amostras', nome: 'Produtos de amostra (eventos, PDV e parcerias)', f: 'brl', sub: 1, info: 'Unidades de eventos, amostras para PDV e parcerias × CPV do PDV + frete Barueri → Curitiba.' },
+      { k: 'mkt_eventos', nome: 'Eventos e PR (taxas, estrutura)', f: 'brl', sub: 1, info: 'Linha Eventos, amostras e PR das saídas: participação em eventos, fretes de PR e outros gastos de evento.' },
+      { k: 'mkt_total', nome: 'Total investido em marketing', f: 'brl', forte: 1, info: 'Soma das linhas acima. É uma visão de gestão: o dinheiro já está nas saídas (e o produto, na linha de produção), então não soma de novo no caixa.' },
+      { k: 'mkt_pct', nome: '% do faturamento', f: 'pct', sub: 1, tot: 'nenhum', info: 'Total investido em marketing ÷ faturamento do mês.' },
     ] : []),
     { sec: '3. Saídas: fornecedores e custos fixos', saidas: 1, cor: 'var(--bv-proj-saida)' },
     { e: 'un_bonif', sub: 1 },
