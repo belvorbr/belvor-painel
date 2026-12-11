@@ -460,8 +460,9 @@
     { sec: '3. Saídas: fornecedores e custos fixos', saidas: 1, cor: 'var(--bv-proj-saida)' },
     { e: 'un_bonif', sub: 1 },
     ...d.saidas.map((s) => ({ s, k: 's:' + s.id, nome: s.nome, f: 'brl', nota: 's:' + s.id,
-      info: s.calc ? INFO_CALC[s.calc === true ? 'pdv' : s.calc]
-        : s.id === 'anuncios' ? 'Investimento em anúncios no mês. Também puxa as vendas do site: anúncios × ROAS ÷ preço.' : 'Valor digitado mês a mês.' })),
+      info: (s.calc ? INFO_CALC[s.calc === true ? 'pdv' : s.calc]
+        : s.id === 'anuncios' ? 'Investimento em anúncios no mês. Também puxa as vendas do site: anúncios × ROAS ÷ preço. Nos meses realizados, o que foi pago ao Facebook no mês (recargas e fatura do cartão), que não é igual ao gasto do Meta no mês: parte do gasto de outubro foi paga em novembro.' : 'Valor digitado mês a mês.')
+        + (d.realizados && d.realizados.length && s.calc !== 'embalagens' ? ' Meses realizados: exatamente o que saiu do caixa no mês, pelas contas a pagar do Bling (data de pagamento; conta em aberto, pelo vencimento), somadas pela categoria da conta.' : '') })),
     { k: 'saidas', nome: 'Total saídas', f: 'brl', forte: 1, info: 'Soma de todas as saídas acima.' },
     { sec: '4. Resultado e saldo de caixa', cor: 'var(--bv-perf)' },
     ...(d.param.prazo_ecom_dias !== undefined ? [
