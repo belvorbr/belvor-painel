@@ -504,3 +504,7 @@ body.bv-proj-travado { overflow: hidden; }
 .bv-proj-det-tab { width: 100%; margin-bottom: 14px; }
 .bv-proj-det-tab td:first-child { white-space: normal; }
 .bv-est-alerta { border-left: 3px solid var(--color-fg); padding: 8px 12px; margin: 12px 0; font-size: 0.92em; line-height: 1.45; }
+.bv-lote-filtro { display: inline-flex; align-items: center; gap: 8px; margin: 4px 0 10px; font-size: 0.9em; }
+.bv-lote-filtro .bv-proj-in { width: 18em; text-align: left; }
+.bv-lote-tab tr.bv-lote-grupo th { font-family: var(--bv-sub); font-size: 0.72em; letter-spacing: 0.12em; text-transform: uppercase; padding-top: 14px; color: var(--color-fg-muted, #999); font-weight: 400; }
+.bv-lote-tab td, .bv-lote-tab th { vertical-align: top; }
