@@ -164,18 +164,65 @@
     return dd;
   };
   const nEst = (x) => (x === null || x === undefined || x === '' ? null : Number(x));
+  // produto acabado: contagem de hoje e produções programadas (datasets estoque_produto e producao_plano);
+  // contas do Bling por linha da projeção (para as parcelas de produção que já existem)
+  const PRODUTO = { estoque: null, plano: null };
+  let CONTAS = null;
+  // lê os datasets de produção; devolve true se algo mudou
+  const lerProducao = () => {
+    const ok = (n) => { const s = dash.data(n); return s.status === 'ok' ? s.data : null; };
+    const a = ok('estoque_produto'), b = ok('producao_plano'), c = ok('projecao_saidas_contas');
+    const mudou = a !== PRODUTO.estoque || b !== PRODUTO.plano || c !== CONTAS;
+    PRODUTO.estoque = a; PRODUTO.plano = b; CONTAS = c;
+    return mudou;
+  };
+  // produção mês a mês pelo estoque de produto: o mês programado usa o que foi programado; nos outros,
+  // produz o que falta para o estoque do fim do mês cobrir o mês seguinte (venda + bonificação)
+  function planoProducao(d, r0) {
+    if (!PRODUTO.estoque || !PRODUTO.estoque.length || !r0) return null;
+    const M = d.meses, c = M.indexOf(hojeSP().slice(0, 7)); if (c < 0) return null;
+    const est0 = PRODUTO.estoque.reduce((a, x) => a + (Number(x.quantidade) || 0), 0);
+    const dataCont = PRODUTO.estoque.map((x) => String(x.contado_em).slice(0, 10)).sort().pop();
+    const fr = dataCont.slice(0, 7) === M[c] ? Math.max(0, 1 - (+dataCont.slice(8, 10) - 1) / 30) : 1;
+    const dem = (i) => Number((r0.un_prod || {})[M[Math.min(M.length - 1, i)]] || 0);
+    const fixo = {}, lotes = {};
+    for (const p of PRODUTO.plano || []) {
+      const m = String(p.data).slice(0, 7), dt = String(p.data).slice(0, 10);
+      fixo[m] = (fixo[m] || 0) + (Number(p.unidades) || 0);
+      ((lotes[dt] = lotes[dt] || {})[p.codigo] = Number(p.unidades) || 0);
+    }
+    const un = {}, est = {}, sug = {}, demanda = {}; let S = est0;
+    for (let i = c; i < M.length; i++) {
+      const di = dem(i) * (i === c ? fr : 1);
+      let q;
+      if (fixo[M[i]] !== undefined) q = fixo[M[i]];
+      else { q = Math.max(0, Math.ceil(dem(i + 1) - (S - di))); sug[M[i]] = true; }
+      un[M[i]] = q; demanda[M[i]] = di; S = S + q - di; est[M[i]] = S;
+    }
+    // dias até o estoque de hoje acabar, no ritmo do mês atual
+    const porDia = dem(c) / 30, diasCobre = porDia > 0 ? est0 / porDia : null;
+    return { un, est, sug, demanda, lotes, inicio: M[c], c, est0, dataCont, diasCobre, porDia };
+  }
   // pagamentos da produção por mês: para cada mês de venda, a produção é feita "antec" meses antes
-  function pagamentosProducao(d, r0, antec, semEmbalagem) {
+  function pagamentosProducao(d, r0, antec, semEmbalagem, plano) {
     const P = d.param, M = d.meses, F = fornDe(P), cu = Number(P.custo_unidade) || 1, out = {}, det = {};
     Object.defineProperty(out, '__det', { value: det });
     const add = (i, x, rot) => { if (i >= 0 && i < M.length) { out[M[i]] = (out[M[i]] || 0) + x; (det[M[i]] = det[M[i]] || []).push([rot, x, 'brl']); } };
     const somaPartes = F.partes.reduce((a, p) => a + p[2], 0);
     const mesIdx = (i) => (i >= 0 ? M[i] : mesAnt(M[0], -i));
-    for (let p = -antec; p < M.length; p++) {
+    // com o plano de produção: as produções anteriores já estão no Bling (parcelas pagas e em aberto a partir do mês atual)
+    if (plano && CONTAS) {
+      for (const ct of CONTAS) {
+        if (ct.linha !== 'producao' || String(ct.mes) < plano.inicio) continue;
+        add(M.indexOf(String(ct.mes)), -Number(ct.valor), `Bling: ${ct.contato || ''} · ${ct.historico || ''} · ${ct.em_aberto ? 'vence' : 'pago em'} ${String(ct.data).slice(8, 10)}/${String(ct.data).slice(5, 7)}`);
+      }
+    }
+    for (let p = plano ? plano.c : -antec; p < M.length; p++) {
       const s = Math.min(M.length - 1, p + antec); if (s < 0) continue;
-      const custo = (r0.prod_bruta || {})[M[s]] || 0; if (!custo) continue;
-      const un = (r0.un_prod || {})[M[s]] || 0;
-      const lote = `produção de ${rotMes(mesIdx(p))} (${nf0.format(un)} un para ${rotMes(M[s])})`;
+      let custo = (r0.prod_bruta || {})[M[s]] || 0, un = (r0.un_prod || {})[M[s]] || 0;
+      if (plano) { const q = plano.un[M[p]] || 0; custo = un > 0 ? (custo / un) * q : -q * cu; un = q; }
+      if (!custo) continue;
+      const lote = plano ? `${plano.sug[M[p]] ? 'produção sugerida' : 'produção programada'} de ${rotMes(M[p])} (${nf0.format(un)} un)` : `produção de ${rotMes(mesIdx(p))} (${nf0.format(un)} un para ${rotMes(M[s])})`;
       for (const [, nome, valor, ref, dias] of F.partes) {
         const dia0 = 15 - (ref === 'compra' ? F.dias_insumos_antes : 0);
         dias.forEach((dd, j) => add(p + Math.floor((dia0 + dd) / 30), (custo * (valor / cu)) / dias.length,
@@ -186,13 +233,13 @@
     return out;
   }
   // estoque de embalagens mês a mês, a partir do saldo de hoje, e quando pedir de novo
-  function planoEmbalagens(d, r0, antec) {
+  function planoEmbalagens(d, r0, antec, prodPlan) {
     if (!ESTOQUE || !ESTOQUE.length || !r0) return null;
     const M = d.meses, hoje = hojeSP(), mesHoje = hoje.slice(0, 7);
     let c = M.indexOf(mesHoje); if (c < 0) c = mesHoje < M[0] ? 0 : M.length;
     const g = (k, i) => Number(((r0[k] || {})[M[Math.min(M.length - 1, Math.max(0, i))]]) || 0);
     const usoBase = (base, i) => {
-      if (base === 'producao') return g('un_prod', i + antec);
+      if (base === 'producao') return prodPlan ? Number(prodPlan.un[M[i]] || 0) : g('un_prod', i + antec);
       const disp = (g('un_pdv', i) + g('un_curitiba', i)) / 12;
       if (base === 'display') return disp;
       if (base === 'master') return disp / 4;
@@ -204,7 +251,10 @@
     const fracHoje = Math.max(0, 1 - (+hoje.slice(8, 10) - 1) / 30);
     for (const it of ESTOQUE) {
       if (nEst(it.saldo) === null) continue;
-      const uso = (i) => usoBase(it.base, i) * (Number(it.consumo) || 1);
+      const usoB = (i) => usoBase(it.base, i) * (Number(it.consumo) || 1);
+      // produção programada não é fracionada pelo dia de hoje (o lote inteiro ainda vai acontecer)
+      const inteiro = it.base === 'producao' && prodPlan;
+      const uso = (i) => (inteiro && i === c ? usoB(i) / fracHoje : usoB(i));
       const L = Math.max(1, Math.ceil((Number(it.prazo_entrega_dias) || 30) / 30));
       const lote = Number(it.lote_compra) || Number(it.comprado) || 0, custoUn = Number(it.custo_un) || 0;
       const chega = {}; let saldo = nEst(it.saldo), acaba = null, pedidos = [], semCompra = saldo, acabaSem = null;
@@ -243,12 +293,14 @@
     let r0 = null;
     if (!interno && (antec || forn)) { r0 = calcular({ ...d, param: { ...P, antecedencia_producao: 0 } }, { __interno: true }); if (!prodBase) prodBase = r0['prod_bruta'] || {}; }
     // prazos de cada fornecedor e recompra de embalagens pelo estoque
-    const emb = forn ? planoEmbalagens(d, r0, antec) : null;
-    const pagProd = forn ? pagamentosProducao(d, r0, antec, !!emb) : null;
+    const prodPlan = forn ? planoProducao(d, r0) : null;
+    const emb = forn ? planoEmbalagens(d, r0, antec, prodPlan) : null;
+    const pagProd = forn ? pagamentosProducao(d, r0, antec, !!emb, prodPlan) : null;
     const r = {}; const put = (k, m, x) => { (r[k] = r[k] || {})[m] = x; };
     if (emb) for (const [k, o] of Object.entries(emb.linhas)) r[k] = o;
     // memória de cálculo de cada célula: fórmula em texto + parcelas com número (aberta ao clicar no valor)
     const det = {}; Object.defineProperty(r, '__det', { value: det });
+    Object.defineProperty(r, '__prod', { value: prodPlan });
     const D = interno ? () => {} : (k, m, f, p, extra) => { (det[k] = det[k] || {})[m] = { f, p: p || [], ...(extra || {}) }; };
     // prazo de recebimento: parte das vendas do mês só entra no caixa no mês seguinte
     const usaPrazo = P.prazo_ecom_dias !== undefined;
@@ -460,7 +512,7 @@
   }
   const INFO_CALC = {
     pdv: '− N caixas master × custo PDV por caixa − receita PDV × custo PDV (%).',
-    producao: '− unidades vendidas × custo de produção por unidade − unidades bonificadas pelo CPV do formato (caixa de e-commerce para influenciadores, PDV para eventos e amostras). Com compra antecipada, o valor do mês é o que vai ser vendido e bonificado no mês seguinte. Nos meses realizados, as compras de produção lançadas no Bling. Na projeção nova, cada parte é paga no prazo do fornecedor: fábrica (R$ 2,20/un) em 30 e 60 dias da produção; recheios e coberturas (R$ 2,10/un) em 28, 30 e 45 dias da compra; caseinato (R$ 0,47/un) em 15 dias; outros insumos à vista. Os insumos são comprados 22 dias antes da produção. A embalagem sai do estoque e entra na linha de recompra de embalagens.',
+    producao: '− unidades vendidas × custo de produção por unidade − unidades bonificadas pelo CPV do formato (caixa de e-commerce para influenciadores, PDV para eventos e amostras). Com compra antecipada, o valor do mês é o que vai ser vendido e bonificado no mês seguinte. Nos meses realizados, as compras de produção lançadas no Bling. Na projeção nova, cada parte é paga no prazo do fornecedor: fábrica (R$ 2,20/un) em 30 e 60 dias da produção; recheios e coberturas (R$ 2,10/un) em 28, 30 e 45 dias da compra; caseinato (R$ 0,47/un) em 15 dias; outros insumos à vista. Os insumos são comprados 22 dias antes da produção. A embalagem sai do estoque e entra na linha de recompra de embalagens. Com o estoque de produto (aba Estoque): o mês com produção programada usa o que foi programado, os outros produzem o que falta para cobrir o mês seguinte, e as parcelas de produções anteriores vêm das contas do Bling.',
     frete: '− faturamento × frete e logística variável (%). Nos meses realizados, o frete de envio e o fee variável lançados no Bling.',
     frete_bonif: '− unidades de eventos, amostras e parcerias × frete Barueri → Curitiba por unidade. Nos meses realizados, as contas de frete Cadência → Curitiba lançadas no Bling.',
     comissao_rep: '− (receita de lojas + redes) × % vendido por representantes × comissão dos representantes.',
@@ -852,6 +904,7 @@
     if (mudouReal) { realVisto = novoReal; real = novoReal ? Object.fromEntries(novoReal.map((r) => [r.mes, r])) : null; }
     const se = dash.data('estoque'), novoEst = se.status === 'ok' ? se.data : null;
     if (novoEst !== ESTOQUE) { ESTOQUE = novoEst; mudouReal = true; }
+    if (lerProducao()) mudouReal = true;
     // não refaz a tela enquanto a pessoa edita, nem quando os mesmos dados chegam de novo
     if (base && (editando || sujo || base.atualizado_em === linha.atualizado_em) && el.querySelector('.bv-proj-tab')) {
       if (mudouReal && !editando) redesenhar();
@@ -860,6 +913,8 @@
     base = linha; d = preparar(clone(linha.dados));
     redesenhar();
   });
+  // para conferência no console: calcula uma projeção qualquer (dados no formato da tabela projecao)
+  window.bvProjCalc = (dd) => calcular(preparar(clone(dd)));
   // memória de cálculo: clicar num valor abre o painel com a conta que formou o número
   let painelDet = null;
   const fmtDet = (x, f) => (f === 'txt' ? esc(x) : x === null || x === undefined || !isFinite(x) ? '–'
@@ -1272,6 +1327,76 @@
       <div class="bv-tw"><table class="bv-table"><thead><tr><th>Parte do custo</th><th class="bv-num">R$/un</th><th class="bv-num">% do custo</th><th>Parcelas</th><th>Contadas a partir</th></tr></thead><tbody>${prazos}</tbody></table></div>
       <p class="bv-note">Custo de produção por unidade na projeção: R$ ${nf2.format(cuP)}. A produção é feita 1 mês antes da venda, no meio do mês; os insumos são comprados ${F.dias_insumos_antes} dias antes.</p>`;
   }
+  /* ---------- Produto acabado e próxima produção ---------- */
+  const SABOR_COD = { 'CCP-UN': 'Cookie Choco Peanut', 'CBU-UN': 'Cookie Bueníssimo', 'BSC-UN': 'Brownie Salted Caramel', 'BMG-UN': 'Brownie Milk Gianduia' };
+  const somaDias = (iso, n) => { const t = new Date(iso + 'T12:00:00'); t.setDate(t.getDate() + n); return t.toISOString().slice(0, 10); };
+  const dataBR = (iso) => iso.slice(8, 10) + '/' + iso.slice(5, 7);
+  function desenharProducao(el) {
+    lerProducao();
+    const sp = dash.data('plano_bonif'), sr = dash.data('cpv_receita');
+    if (!PRODUTO.estoque || sp.status !== 'ok' || !sp.data[0]) {
+      el.innerHTML = '<p class="bv-note">' + ([dash.data('estoque_produto').status, sp.status].includes('loading') ? 'Carregando o estoque de produto…' : 'O estoque de produto não foi liberado para o seu perfil (só financeiro e admin).') + '</p>'; return;
+    }
+    const dN = preparar(clone(sp.data[0].dados));
+    const r = calcular(dN), pl = r.__prod;
+    if (!pl) { el.innerHTML = '<p class="bv-note">Sem contagem de estoque de produto para o mês atual.</p>'; return; }
+    const hoje = hojeSP(), F = fornDe(dN.param);
+    const kpi = (rot, val, sub, txt) => `<div class="bv-kpi"><span class="bv-kpi-label">${rot} ${info(txt, rot)}</span><span class="bv-kpi-val">${val}</span><span class="bv-kpi-sub">${sub}</span></div>`;
+    const porSabor = PRODUTO.estoque.map((x) => `${(SABOR_COD[x.codigo] || x.codigo).split(' ').slice(1).join(' ')} ${nf0.format(Number(x.quantidade))}`).join(' · ');
+    const lotesDatas = Object.keys(pl.lotes).sort().filter((x) => x >= hoje);
+    const prox = lotesDatas[0];
+    const acaba = pl.diasCobre !== null ? somaDias(hoje, Math.floor(pl.diasCobre)) : null;
+    const falta = prox && acaba && acaba < prox;
+    const M = dN.meses.filter((m) => m >= pl.inicio);
+    const sugM = M.find((m) => pl.sug[m] && pl.un[m] > 0);
+    const linhas = M.map((m, i) => {
+      const ini = i ? pl.est[M[i - 1]] : pl.est0, prox1 = M[i + 1] ? pl.demanda[M[i + 1]] : null, fim = pl.est[m];
+      return `<tr><th scope="row">${rotMes(m)}</th><td class="bv-num">${nf0.format(ini)}</td>
+        <td class="bv-num"><b>${nf0.format(pl.un[m])}</b><span class="bv-est-forn">${pl.sug[m] ? 'sugerida' : 'programada'}${pl.un[m] ? ' · ' + nf0.format(pl.un[m] / 4) + '/sabor' : ''}</span></td>
+        <td class="bv-num">${nf0.format(pl.demanda[m])}</td><td class="bv-num${fim < 0 ? ' bv-est-neg' : ''}">${nf0.format(fim)}</td>
+        <td class="bv-num">${prox1 ? nf1.format(fim / prox1) : '·'}</td></tr>`;
+    }).join('');
+    // insumos e pagamentos do lote programado
+    let lote = '';
+    if (prox) {
+      const un = pl.lotes[prox], tot = Object.values(un).reduce((a, x) => a + x, 0), compra = somaDias(prox, -F.dias_insumos_antes);
+      let rows = '', totInsumos = 0;
+      if (sr.status === 'ok') {
+        const itens = sr.data.map((x) => {
+          const g = Object.entries(un).reduce((a, [cod, q]) => a + (Number(x['g_' + cod]) || 0) * q, 0);
+          const kg = g / 1000, preco = Number(x.preco_kg) || 0, fab = x.fornecido_por === 'fabrica';
+          return { nome: x.insumo, forn: x.fornecedor || '', kg, preco, custo: fab ? 0 : kg * preco, fab };
+        }).filter((x) => x.kg > 0.0005).sort((a, b) => b.custo - a.custo);
+        totInsumos = itens.reduce((a, x) => a + x.custo, 0);
+        rows = itens.map((x) => {
+          const parte = /happy/i.test(x.forn) ? F.partes.find((p) => p[0] === 'recheio') : /doremus/i.test(x.forn) ? F.partes.find((p) => p[0] === 'caseinato') : null;
+          const pag = x.fab ? 'incluído na industrialização' : parte ? parte[4].map((dd) => dataBR(somaDias(compra, dd))).join(', ') : 'à vista na compra (' + dataBR(compra) + ')';
+          return `<tr><td>${esc(x.nome)}<span class="bv-est-forn">${esc(x.forn)}</span></td><td class="bv-num">${nf1.format(x.kg)} kg</td><td class="bv-num">${x.fab ? '·' : 'R$ ' + nf2.format(x.preco)}</td><td class="bv-num">${x.fab ? '·' : BV.brl0(x.custo)}</td><td>${pag}</td></tr>`;
+        }).join('');
+      }
+      const fab = tot * (F.partes.find((p) => p[0] === 'fabrica') || [0, 0, 2.2])[2];
+      lote = `<h4 class="bv-h4">Lote de ${dataBR(prox)}: ${nf0.format(tot)} unidades ${info('Quantidade de cada insumo = gramas por unidade da ficha técnica (receita ÷ rendimento) × unidades programadas de cada sabor. Preço por kg da última compra. Insumos marcados "fábrica" vêm da Favo de Mel e estão nos R$ 2,20 por unidade. Datas de pagamento: compra dos insumos ' + F.dias_insumos_antes + ' dias antes da produção, com o prazo de cada fornecedor; fábrica em 30 e 60 dias da produção.', 'Lote programado')}</h4>
+        <p class="bv-note">${Object.entries(un).map(([cod, q]) => `${esc(SABOR_COD[cod] || cod)}: ${nf0.format(q)}`).join(' · ')}. Compra dos insumos até ${dataBR(compra)}${compra < hoje ? ' (já passou: confira se os insumos já foram comprados)' : ''}.</p>
+        <div class="bv-tw"><table class="bv-table"><thead><tr><th>Insumo</th><th class="bv-num">Quantidade</th><th class="bv-num">R$/kg</th><th class="bv-num">Custo</th><th>Pagamento</th></tr></thead><tbody>${rows}
+          <tr><td>Industrialização<span class="bv-est-forn">Favo de Mel · R$ 2,20/un</span></td><td class="bv-num">${nf0.format(tot)} un</td><td class="bv-num">·</td><td class="bv-num">${BV.brl0(fab)}</td><td>${dataBR(somaDias(prox, 30))} e ${dataBR(somaDias(prox, 60))} (50% cada)</td></tr>
+          <tr><td>Flowpack, berço e forminha<span class="bv-est-forn">do estoque de embalagens</span></td><td class="bv-num">${nf0.format(tot)} de cada</td><td class="bv-num">·</td><td class="bv-num">·</td><td>já pagos (saem do estoque)</td></tr>
+          <tr class="bv-tot"><th scope="row">Total a pagar do lote</th><td></td><td></td><td class="bv-num">${BV.brl0(totInsumos + fab)}</td><td>${BV.brl(((totInsumos + fab) / (tot || 1)))} por unidade</td></tr></tbody></table></div>
+        <p class="bv-note">Pela ficha técnica, sem perda. Nos lotes 1 e 2 o consumo real de recheio e cobertura ficou acima da receita (aba CPV, conciliação). Quando você mandar o estoque de insumos, desconto o que já tem.</p>`;
+    }
+    el.innerHTML = `
+      <div class="bv-kpis">
+        ${kpi('Produto em estoque hoje', nf0.format(pl.est0) + ' un', porSabor + ' · contado em ' + dataBR(pl.dataCont), 'Contagem de produto acabado informada (tabela estoque_produto_contagem). É o ponto de partida do estoque mês a mês.')}
+        ${kpi('Estoque de hoje cobre até', acaba ? dataBR(acaba) : '—', pl.porDia ? 'saída de ' + nf0.format(pl.porDia) + ' un/dia (projeção do mês)' : '', 'Estoque de hoje ÷ saída por dia do mês atual pela projeção nova (vendas do site e do PDV + bonificações).')}
+        ${kpi('Próxima produção programada', prox ? dataBR(prox) : '—', prox ? nf0.format(Object.values(pl.lotes[prox]).reduce((a, x) => a + x, 0)) + ' un' : 'nenhuma', 'Produções programadas (tabela producao_plano).')}
+        ${kpi('Próxima produção sugerida', sugM ? rotMes(sugM) : '—', sugM ? nf0.format(pl.un[sugM]) + ' un · ' + nf0.format(pl.un[sugM] / 4) + ' por sabor' : '', 'Primeiro mês sem produção programada em que é preciso produzir: o estoque do fim do mês tem que cobrir a saída do mês seguinte.')}
+      </div>
+      ${falta ? `<p class="bv-est-alerta"><b>Atenção:</b> no ritmo da projeção, o estoque de hoje acaba por volta de ${dataBR(acaba)}, antes da produção de ${dataBR(prox)} chegar. Faltam cerca de ${nf0.format(Math.max(0, pl.porDia * ((new Date(prox) - new Date(acaba)) / 864e5)))} unidades até lá. A projeção de dezembro pode estar acima do ritmo real; confira as vendas do mês na Central.</p>` : ''}
+      <h4 class="bv-h4">Produto acabado mês a mês ${info('Estoque início + produção − saída (vendas do site e do PDV + bonificações, pela projeção nova) = estoque fim. Mês com produção programada usa o que foi programado; os outros produzem o que falta para o estoque do fim do mês cobrir o mês seguinte. Esses mesmos números pagam a produção na Projeção, com os prazos de cada fornecedor.', 'Produto acabado mês a mês')}</h4>
+      <div class="bv-tw"><table class="bv-table"><thead><tr><th>Mês</th><th class="bv-num">Estoque início</th><th class="bv-num">Produção</th><th class="bv-num">Saída (vendas + bonif.)</th><th class="bv-num">Estoque fim</th><th class="bv-num">Cobre (meses)</th></tr></thead><tbody>${linhas}</tbody></table></div>
+      ${lote}`;
+  }
+  dash.draw('producao-plano', (el) => desenharProducao(el));
+
   dash.draw('estoque', (el) => {
     if (el.contains(document.activeElement) && document.activeElement.matches('input')) return;
     if (!el.dataset.ligado) {
