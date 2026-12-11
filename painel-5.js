@@ -350,7 +350,8 @@
       const liquido = resultado + das;
       // resultado por competência: troca a compra de produção (antecipada ou real do mês) pelo CPV do que foi vendido e
       // bonificado no mês, e o recebido pelo faturado; sem aportes. Mostra se a operação dá lucro, sem o efeito do caixa.
-      const prodCaixa = ((r['s:producao'] || {})[m] || 0) + ((r['s:embalagens'] || {})[m] || 0);
+      // fora do lucro: compras de produção e embalagem (trocadas pelo CPV) e devolução de empréstimo (não é custo)
+      const prodCaixa = ((r['s:producao'] || {})[m] || 0) + ((r['s:embalagens'] || {})[m] || 0) + ((r['s:emprestimo'] || {})[m] || 0);
       const resComp = bruta + (saidas - prodCaixa + prodMes) + das;
       put('res_comp', m, resComp); put('res_comp_pct', m, fat > 0.5 ? resComp / fat : null);
       put('efeito_caixa', m, liquido - v(E.aportes, m) - resComp);
@@ -461,6 +462,7 @@
     { e: 'un_bonif', sub: 1 },
     ...d.saidas.map((s) => ({ s, k: 's:' + s.id, nome: s.nome, f: 'brl', nota: 's:' + s.id,
       info: (s.calc ? INFO_CALC[s.calc === true ? 'pdv' : s.calc]
+        : s.id === 'emprestimo' ? 'Devolução dos empréstimos do Enricco (R$ 10.000 em 16/09, R$ 2.126 em 29/09 e R$ 5.000 em 02/10, todos com retorno combinado para dezembro). No Bling está agendada só a amortização de R$ 10.000 em 20/12. Sai do caixa, mas não entra no lucro por competência: não é custo da operação. Os empréstimos entraram na linha de aportes.'
         : s.id === 'anuncios' ? 'Investimento em anúncios no mês. Também puxa as vendas do site: anúncios × ROAS ÷ preço. Nos meses realizados, o que foi pago ao Facebook no mês (recargas e fatura do cartão), que não é igual ao gasto do Meta no mês: parte do gasto de outubro foi paga em novembro.' : 'Valor digitado mês a mês.')
         + (d.realizados && d.realizados.length && s.calc !== 'embalagens' ? ' Meses realizados: exatamente o que saiu do caixa no mês, pelas contas a pagar do Bling (data de pagamento; conta em aberto, pelo vencimento), somadas pela categoria da conta.' : '') })),
     { k: 'saidas', nome: 'Total saídas', f: 'brl', forte: 1, info: 'Soma de todas as saídas acima.' },
