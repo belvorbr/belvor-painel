@@ -75,7 +75,12 @@
     ['custo_pdv_caixa', 'Custo PDV por caixa master (R$)', 'dec2', 'Custo de levar cada caixa master ao PDV (frete, material).'],
     ['custo_pdv_pct', 'Custo PDV (% da receita PDV)', 'pct', 'Custo variável sobre a receita PDV recebida no mês.'],
     ['custo_unidade', 'Custo de produção por unidade (R$)', 'dec2', 'Quanto custa produzir cada unidade (fábrica, insumos e embalagem; média dos formatos do CPV). A linha de produção compra o que foi vendido mais o que foi bonificado no mês.'],
-    ['prazo_ecom_dias', 'Prazo de recebimento do e-commerce (dias)', 'dec', 'Vendas do site (Vindi) entram no caixa 7 dias depois da venda.'],
+    ['preco_redes', 'Preço para grandes redes (R$/un)', 'dec2', 'Faixa de 10 ou mais masters da política comercial B2B: R$ 8,70 por unidade.'],
+    ['preco_dist', 'Preço para distribuidor (R$/un)', 'dec2', 'Condição de distribuidor da política comercial: R$ 7,90 por unidade, a partir de 10 masters.'],
+    ['comissao_rep', 'Comissão dos representantes (%)', 'pct', 'Comissão sobre as vendas a lojas e redes feitas pelos representantes. Referência de mercado em alimentos: 5% a 10%.'],
+    ['trade_pdv_novo', 'Trade: kit por PDV novo (R$)', 'dec2', 'Material de ponto de venda para cada PDV que entra: wobbler, adesivo de vitrine e tag de preço.'],
+    ['trade_pdv_ativo', 'Trade: verba por PDV ativo (R$/mês)', 'dec2', 'Reposição de material e ações de degustação com promotora, rateadas por PDV ativo.'],
+    ['prazo_ecom_dias','Prazo de recebimento do e-commerce (dias)', 'dec', 'Vendas do site (Vindi) entram no caixa 7 dias depois da venda.'],
     ['prazo_pdv_dias', 'Prazo do PDV "à vista" (dias)', 'dec', 'Prazo das vendas ao PDV que não são a 30 dias.'],
     ['antecedencia_producao', 'Compra da produção antecipada (meses)', 'dec', 'Quantos meses antes da venda a produção é paga. 1 = o que se vende em março é comprado em fevereiro (pedido à fábrica com 15 dias para agendar e insumos 20 a 25 dias antes da produção).'],
     ['cpv_ecom','CPV da caixa de e-commerce (R$/un)', 'dec2', 'Custo por unidade enviada em caixa de e-commerce (fábrica + caixa de envio), da aba CPV. Usado nos envios a influenciadores.'],
@@ -90,6 +95,10 @@
   const ENT = {
     caixas_m: ['N Caixas M', 'dec', 'Caixas master enviadas aos PDVs no mês. É daqui que saem displays, unidades PDV e número de PDVs.'],
     roas: ['ROAS dos anúncios', 'x', 'Quanto cada R$ 1 de anúncio vende. Na projeção nova é o ROAS da loja inteira: todas as vendas da Shopify ÷ investido no Meta, como no card Performance das Metas (com cupom de influência dentro). Não é o ROAS que o Meta atribui aos anúncios, que foi 2,9× em out e 2,2× em nov. Out e nov mostram o realizado (5,4× e 3,0×). Unidades do site = anúncios × ROAS ÷ preço e-commerce.'],
+    pdv_receita: ['Meta de receita PDV (R$)', 'brl', 'Quanto o canal PDV precisa faturar no mês (lojas + grandes redes + distribuidor). As unidades saem dessa meta dividida pelo preço de cada tipo de cliente.'],
+    redes_pct: ['Grandes redes (% da receita PDV)', 'pct', 'Parte da receita PDV que vem de grandes redes, com preço de volume e prazo maior.'],
+    dist_pct: ['Distribuidor (% da receita PDV)', 'pct', 'Parte da receita PDV vendida a distribuidores, em teste a partir de julho.'],
+    rep_pct: ['Vendido por representantes (% de lojas e redes)', 'pct', 'Parte das vendas a lojas e redes feita por representantes comerciais, que ganham comissão. Entrada em abril.'],
     pdv_30d_pct: ['PDV vendido a 30 dias (%)', 'pct', 'Parte das vendas ao PDV com pagamento em 30 dias; o resto é a 7 dias. Hoje a maioria é a 7 dias; com a escala a partir de março, a maioria passa a 30.'],
     infl_retorno: ['Venda com cupom por unidade enviada (R$)', 'dec2', 'Qualidade das ativações: quanto cada unidade enviada a influenciadores volta em vendas com cupom. Não é custo. Quanto maior, menos produto é preciso enviar para bater a meta. Nov realizado: R$ 5,59 (R$ 1.810 com 324 unidades); out e nov juntos: R$ 2,30.'],
     meta_infl: ['Meta MKT influência (R$)', 'brl', 'Vendas com cupom de creators cadastrados na Inbazz no mês. Já estão dentro das vendas Shopify; aqui servem para calcular quantos produtos enviar. Nos meses realizados, o que foi vendido com cupom.'],
@@ -126,16 +135,27 @@
     // prazo de recebimento: parte das vendas do mês só entra no caixa no mês seguinte
     const usaPrazo = P.prazo_ecom_dias !== undefined;
     const fracProx = (dias) => Math.min(1, Math.max(0, (Number(dias) || 0) / 30));
-    let ecomAnt = Number((P.fat_antes || {})[mesAnt(M[0], 1)] || 0), pdv7Ant = 0, pdv30Ant = 0, aReceber = 0;
+    let ecomAnt = Number((P.fat_antes || {})[mesAnt(M[0], 1)] || 0), pdv7Ant = 0, pdv30Ant = 0, pdv60Ant = 0, pdv60Ant2 = 0, aReceber = 0, nPdvAnt = null;
     // valor real do mês (meses realizados), senão o calculado
     const ou = (m, k, x) => (ehReal(d, m) && R[m] && R[m][k] !== undefined ? Number(R[m][k]) : x);
     const anunc = d.saidas.find((s) => s.id === 'anuncios');
     const fatHist = { ...(P.fat_antes || {}) };
     let saldo = Number(P.saldo_inicial || 0), unPdvAnt = 0, fatAcum = 0;
     for (const m of M) {
-      const cx = v(E.caixas_m, m);
+      // PDV pela meta de receita (R$) dividida em lojas, grandes redes e distribuidor, cada um com seu preço
+      // (política comercial: lojas R$ 9,90; redes pela faixa de 10+ masters; distribuidor R$ 7,90)
+      const porCanalPdv = !!E.pdv_receita;
+      const pdvMeta = porCanalPdv ? ou(m, 'rec_pdv', v(E.pdv_receita, m)) : 0;
+      const shRedes = porCanalPdv ? Math.min(1, v(E.redes_pct, m)) : 0, shDist = porCanalPdv ? Math.min(1 - shRedes, v(E.dist_pct, m)) : 0;
+      const recLojas = pdvMeta * (1 - shRedes - shDist), recRedes = pdvMeta * shRedes, recDist = pdvMeta * shDist;
+      const unPdvCanais = recLojas / (P.preco_pdv || 1) + recRedes / (P.preco_redes || P.preco_pdv || 1) + recDist / (P.preco_dist || P.preco_pdv || 1);
+      const cx = porCanalPdv ? unPdvCanais / ((P.displays_por_caixa || 4) * (P.un_por_display || 12)) : v(E.caixas_m, m);
       const displays = cx * P.displays_por_caixa;
       const unPdv = ou(m, 'un_pdv', displays * P.un_por_display);
+      // PDVs ativos: lojas e redes (o distribuidor revende para pontos que não são nossos)
+      const nPdv = porCanalPdv ? ((recLojas / (P.preco_pdv || 1) + recRedes / (P.preco_redes || P.preco_pdv || 1)) / 48) * P.pdv_por_caixa : cx * P.pdv_por_caixa;
+      if (porCanalPdv) Object.entries({ rec_lojas: recLojas, rec_redes: recRedes, rec_dist: recDist,
+        comissao_rep: -(recLojas + recRedes) * Math.min(1, v(E.rep_pct, m)) * (P.comissao_rep || 0) }).forEach(([k, x]) => put(k, m, x));
       // venda orgânica: em R$ (org_receita) ou, na planilha antiga, em caixas de 12
       const doAnuncio = -(anunc ? v(anunc.valores, m) : 0) * v(E.roas, m);
       const unEcom = ou(m, 'un_ecom', E.org_receita ? (doAnuncio + v(E.org_receita, m)) / P.preco_ecom : doAnuncio / P.preco_ecom + v(E.caixas_org, m) * 12);
@@ -143,7 +163,7 @@
       const cupom = ou(m, 'cupom', -(recEcom * (P.cupom_alcance || 0)) * (P.cupom_pct || 0));
       const comissao = ou(m, 'comissao', -(recEcom + cupom) * (P.comissao || 0));
       const gateway = ou(m, 'gateway', -(recEcom + cupom) * (P.gateway || 0));
-      const recPdv = ou(m, 'rec_pdv', unPdv * P.preco_pdv * P.pdv_15d + unPdvAnt * P.preco_pdv * (P.pdv_30d || 0));
+      const recPdv = porCanalPdv ? pdvMeta : ou(m, 'rec_pdv', unPdv * P.preco_pdv * P.pdv_15d + unPdvAnt * P.preco_pdv * (P.pdv_30d || 0));
       const fat = recEcom + recPdv;
       const bruta = recEcom + cupom + comissao + gateway + recPdv;
       // bonificações: unidades digitadas (planilha antiga) ou montadas por destino
@@ -173,6 +193,10 @@
         // com a linha própria de envio a influenciadores, o frete das bonificações fica só com Barueri → Curitiba
         frete_bonif: d.saidas.some((s) => s.calc === 'envio_infl') ? freteCuritiba : envioInfl + freteCuritiba,
         envio_infl: envioInfl,
+        // representantes: comissão sobre as vendas de lojas e redes que passam por eles
+        comissao_rep: porCanalPdv ? r.comissao_rep[m] : 0,
+        // trade marketing: kit de material para cada PDV novo + verba mensal por PDV ativo (degustação, reposição de material)
+        trade: -(Math.max(0, nPdv - (nPdvAnt ?? nPdv)) * (P.trade_pdv_novo || 0) + nPdv * (P.trade_pdv_ativo || 0)),
       };
       let saidas = 0;
       for (const s of d.saidas) {
@@ -184,7 +208,7 @@
       if (porDestino) {
         const s = (id) => -((r['s:' + id] || {})[m] || 0);
         const mk = { mkt_audiovisual: s('conteudo'), mkt_designer: s('designer'), mkt_ads: s('anuncios'),
-          mkt_infl: -(cpvInfl + envioInfl), mkt_amostras: -(cpvCuritiba + freteCuritiba), mkt_eventos: s('eventos') };
+          mkt_infl: -(cpvInfl + envioInfl), mkt_amostras: -(cpvCuritiba + freteCuritiba), mkt_eventos: s('eventos'), mkt_trade: s('trade') };
         mk.mkt_total = Object.values(mk).reduce((a, x) => a + x, 0);
         mk.mkt_pct = fat > 0.5 ? mk.mkt_total / fat : null;
         Object.entries(mk).forEach(([k, x]) => put(k, m, x));
@@ -193,10 +217,13 @@
       let recebido = fat;
       if (usaPrazo) {
         const f7 = fracProx(P.prazo_ecom_dias), p30 = Math.min(1, Math.max(0, v(E.pdv_30d_pct, m)));
-        const pdv7 = recPdv * (1 - p30), pdv30 = recPdv * p30;
-        recebido = recEcom * (1 - f7) + ecomAnt * f7 + pdv7 * (1 - fracProx(P.prazo_pdv_dias ?? P.prazo_ecom_dias)) + pdv7Ant * fracProx(P.prazo_pdv_dias ?? P.prazo_ecom_dias) + pdv30Ant;
-        aReceber = recEcom * f7 + pdv7 * fracProx(P.prazo_pdv_dias ?? P.prazo_ecom_dias) + pdv30;
-        ecomAnt = recEcom; pdv7Ant = pdv7; pdv30Ant = pdv30;
+        // lojas: parte a 7 dias e parte a 30; distribuidor: 30 dias; grandes redes: metade em 30 e metade em 60 dias
+        const baseLojas = porCanalPdv ? recLojas : recPdv;
+        const pdv7 = baseLojas * (1 - p30), pdv30 = baseLojas * p30 + (porCanalPdv ? recDist + recRedes * 0.5 : 0), pdv60 = porCanalPdv ? recRedes * 0.5 : 0;
+        const fp = fracProx(P.prazo_pdv_dias ?? P.prazo_ecom_dias);
+        recebido = recEcom * (1 - f7) + ecomAnt * f7 + pdv7 * (1 - fp) + pdv7Ant * fp + pdv30Ant + pdv60Ant2;
+        aReceber = recEcom * f7 + pdv7 * fp + pdv30 + pdv60 + pdv60Ant;
+        ecomAnt = recEcom; pdv7Ant = pdv7; pdv30Ant = pdv30; pdv60Ant2 = pdv60Ant; pdv60Ant = pdv60;
         put('recebido', m, recebido); put('a_receber', m, aReceber);
       }
       const resultado = bruta - fat + recebido + v(E.aportes, m) + saidas;
@@ -214,7 +241,8 @@
       fatHist[m] = fat; fatAcum += fat;
       put('saldo_ini', m, saldo);
       saldo = saldo + liquido + v(E.reserva, m);
-      Object.entries({ un_total: unEcom + unPdv, un_ecom: unEcom, un_pdv: unPdv, displays, n_pdv: cx * P.pdv_por_caixa,
+      nPdvAnt = nPdv;
+      Object.entries({ un_total: unEcom + unPdv, un_ecom: unEcom, un_pdv: unPdv, displays, n_pdv: nPdv, caixas_m_calc: cx, preco_medio_pdv: unPdv > 0 ? recPdv / unPdv : null,
         rec_ecom: recEcom, rec_shop: E.org_receita ? recEcom - v(E.org_receita, m) : null, cupom, comissao, gateway, rec_pdv: recPdv, fat, fat_acum: fatAcum, bruta, saidas, resultado, das, liquido, saldo_fim: saldo })
         .forEach(([k, x]) => put(k, m, x));
       unPdvAnt = unPdv;
@@ -232,6 +260,8 @@
     producao: '− unidades vendidas × custo de produção por unidade − unidades bonificadas pelo CPV do formato (caixa de e-commerce para influenciadores, PDV para eventos e amostras). Com compra antecipada, o valor do mês é o que vai ser vendido e bonificado no mês seguinte. Nos meses realizados, as compras de produção lançadas no Bling.',
     frete: '− faturamento × frete e logística variável (%). Nos meses realizados, o frete de envio e o fee variável lançados no Bling.',
     frete_bonif: '− unidades de eventos, amostras e parcerias × frete Barueri → Curitiba por unidade. Nos meses realizados, as contas de frete Cadência → Curitiba lançadas no Bling.',
+    comissao_rep: '− (receita de lojas + redes) × % vendido por representantes × comissão dos representantes.',
+    trade: '− PDVs novos no mês × kit de material + PDVs ativos × verba mensal por PDV. Cresce junto com o número de PDVs.',
     envio_infl: '− número de influenciadores do mês (caixas enviadas, 1 por creator) × frete médio por envio. Varia com o total enviado. Em out e nov esse frete está dentro da linha de frete e logística.',
   };
 
@@ -244,6 +274,17 @@
     { k: 'un_ecom', nome: 'Un e-commerce', f: 'un', sub: 1, info: d.entradas.org_receita ? '(Anúncios × ROAS + venda orgânica em R$) ÷ preço médio e-commerce.' : 'Anúncios × ROAS ÷ preço e-commerce (vendas que os anúncios trazem) + caixas orgânicas × 12.' },
     { k: 'un_pdv', nome: 'Un PDV', f: 'un', sub: 1, info: 'N caixas master × displays por caixa × unidades por display (4 × 12 = 48 por caixa). Nos meses realizados, as unidades dos pedidos da loja PDV.' },
     { e: 'caixas_m', sub: 1 },
+    ...(d.entradas.pdv_receita ? [
+      { e: 'pdv_receita', sub: 1 },
+      { e: 'redes_pct', sub: 1, tot: 'nenhum' },
+      { e: 'dist_pct', sub: 1, tot: 'nenhum' },
+      { k: 'rec_lojas', nome: 'PDV · lojas (R$)', f: 'brl', sub: 1, info: 'Meta de receita PDV − grandes redes − distribuidor. Vendidas a R$ 9,90 por unidade (faixa de 1 a 3 masters).' },
+      { k: 'rec_redes', nome: 'PDV · grandes redes (R$)', f: 'brl', sub: 1, info: 'Meta de receita PDV × % de grandes redes. Preço da faixa de 10 ou mais masters; recebe metade em 30 e metade em 60 dias.' },
+      { k: 'rec_dist', nome: 'PDV · distribuidor (R$)', f: 'brl', sub: 1, info: 'Meta de receita PDV × % de distribuidor. Preço de distribuidor (a partir de 10 masters); recebe em 30 dias.' },
+      { k: 'preco_medio_pdv', nome: 'Preço médio PDV (R$/un)', f: 'dec2', sub: 1, tot: 'nenhum', info: 'Receita PDV ÷ unidades PDV: cai conforme entram redes e distribuidor, que compram mais barato. Com o mesmo faturamento, sai mais produto, e a margem é menor.' },
+      { k: 'caixas_m_calc', nome: 'N Caixas M', f: 'dec', sub: 1, info: 'Unidades PDV ÷ 48.' },
+      { e: 'rep_pct', sub: 1, tot: 'nenhum' },
+    ] : []),
     { k: 'n_pdv', nome: 'N PDV', f: 'dec', sub: 1, tot: 'nenhum', info: 'N caixas master × PDVs por caixa (na planilha, 1 PDV a cada 2 caixas).' },
     { e: 'roas', sub: 1, tot: 'nenhum' },
     { e: 'caixas_org', sub: 1 },
@@ -288,6 +329,7 @@
       { k: 'mkt_infl', nome: 'Influenciadores (produtos + frete)', f: 'brl', sub: 1, info: 'Unidades para influenciadores × CPV da caixa de e-commerce + número de envios × frete médio por envio.' },
       { k: 'mkt_amostras', nome: 'Produtos de amostra (eventos, PDV e parcerias)', f: 'brl', sub: 1, info: 'Unidades de eventos, amostras para PDV e parcerias × CPV do PDV + frete Barueri → Curitiba.' },
       { k: 'mkt_eventos', nome: 'Eventos e PR (taxas, estrutura)', f: 'brl', sub: 1, info: 'Linha Eventos, amostras e PR das saídas: participação em eventos, fretes de PR e outros gastos de evento.' },
+      { k: 'mkt_trade', nome: 'Trade marketing nos PDVs', f: 'brl', sub: 1, info: 'Linha Trade marketing das saídas: material de ponto de venda e degustação com promotora, de acordo com o número de PDVs.' },
       { k: 'mkt_total', nome: 'Total investido em marketing', f: 'brl', forte: 1, info: 'Soma das linhas acima. É uma visão de gestão: o dinheiro já está nas saídas (e o produto, na linha de produção), então não soma de novo no caixa.' },
       { k: 'mkt_pct', nome: '% do faturamento', f: 'pct', sub: 1, tot: 'nenhum', info: 'Total investido em marketing ÷ faturamento do mês.' },
     ] : []),
@@ -526,7 +568,7 @@
       const E = d.entradas, anunc = d.saidas.find((s) => s.id === 'anuncios');
       if (atual > 0.5) {
         const k = alvo / atual;
-        for (const key of ['caixas_m', 'caixas_org', 'org_receita']) if (E[key]) E[key][m] = v(E[key], m) * k;
+        for (const key of ['caixas_m', 'caixas_org', 'org_receita', 'pdv_receita']) if (E[key]) E[key][m] = v(E[key], m) * k;
         if (anunc && anunc.valores) anunc.valores[m] = v(anunc.valores, m) * k;
       } else {
         // mês zerado: põe tudo como venda orgânica no site
