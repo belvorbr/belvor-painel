@@ -508,3 +508,6 @@ body.bv-proj-travado { overflow: hidden; }
 .bv-lote-filtro .bv-proj-in { width: 18em; text-align: left; }
 .bv-lote-tab tr.bv-lote-grupo th { font-family: var(--bv-sub); font-size: 0.72em; letter-spacing: 0.12em; text-transform: uppercase; padding-top: 14px; color: var(--color-fg-muted, #999); font-weight: 400; }
 .bv-lote-tab td, .bv-lote-tab th { vertical-align: top; }
+.bv-lote-tab .bv-lote-item { min-width: 16em; max-width: 24em; white-space: normal; }
+.bv-lote-fonte { display: block; font-size: 0.72em; line-height: 1.35; color: var(--color-fg-muted, #888); white-space: normal; margin-top: 2px; }
+.bv-lote-tab .bv-lote-prazo { min-width: 11em; max-width: 16em; white-space: normal; font-size: 0.88em; }

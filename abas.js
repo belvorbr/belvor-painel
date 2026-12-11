@@ -39,6 +39,7 @@
     estoque_mes: ['Estoque', 'Consumo de embalagens por mês'],
     estoque_produto: ['Estoque', 'Estoque de produto acabado (contagem)'],
     producao_plano: ['Estoque', 'Produções programadas'],
+    estoque_insumos: ['Estoque', 'Estoque de insumos na Favo de Mel (contagem)'],
     projecao_saidas_contas: ['Financeiro', 'Contas pagas por linha da projeção'],
     plano_bonif: ['Marketing', 'Plano de produtos para bonificação por área'],
     bonif_sabor_mes: ['Marketing', 'Bonificações que já saíram por setor e sabor'],

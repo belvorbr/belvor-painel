@@ -381,10 +381,22 @@
       for (const s of d.saidas) {
         const tipo = s.calc === true ? 'pdv' : s.calc;
         const realS = ehReal(d, m) && s.valores && s.valores[m] !== undefined;
-        const x = tipo && !realS ? auto[tipo] || 0 : v(s.valores, m);
+        let x = tipo && !realS ? auto[tipo] || 0 : v(s.valores, m);
+        // Meta Ads: até R$ 5 mil do mês vão no cartão da InfinitPay e são pagos no dia 10 do mês seguinte;
+        // o resto do investimento sai no próprio mês. A meta de investimento (que puxa as vendas) não muda.
+        let adsDet = null;
+        if (s.id === 'anuncios' && !realS && usaFornecedores(d)) {
+          const cart = P.ads_cartao !== undefined ? Number(P.ads_cartao) : 5000, iA = M.indexOf(m), mP = iA > 0 ? M[iA - 1] : null;
+          const gasto = -v(s.valores, m), noCartao = Math.min(cart, gasto);
+          const cartaoAnt = !mP ? 0 : ehReal(d, mP) ? cart : Math.min(cart, -v(s.valores, mP));
+          x = -(gasto - noCartao) - cartaoAnt;
+          adsDet = [['Investimento planejado no mês', -gasto, 'brl'], ['− parte no cartão InfinitPay (paga no dia 10 do mês seguinte)', noCartao, 'brl'],
+            [`Fatura do cartão de ${mP ? rotMes(mP) : '—'} paga no dia 10`, -cartaoAnt, 'brl']];
+        }
         put('s:' + s.id, m, x); saidas += x;
         const k = 's:' + s.id;
         if (realS) D(k, m, 'Realizado: contas a pagar do Bling pagas no mês (data de pagamento; em aberto, pelo vencimento), somadas pela categoria.', [], { contas: s.id });
+        else if (adsDet) D(k, m, 'Saída de caixa do Meta Ads: o que passa de R$ 5 mil sai no mês; os R$ 5 mil do cartão InfinitPay saem no dia 10 do mês seguinte.', adsDet);
         else if (!tipo) D(k, m, 'Valor digitado na projeção para o mês.', [['Valor digitado', x, 'brl']]);
         else if (tipo === 'producao' && pagProd) D(k, m, 'Soma das parcelas que vencem no mês, de cada fornecedor e de cada produção (a produção é feita ' + antec + ' mês antes da venda).', (pagProd.__det[m] || []));
         else if (tipo === 'producao') D(k, m, antec ? 'Custo de produção do que vai ser vendido e bonificado no mês seguinte.' : 'Custo de produção do que é vendido e bonificado no mês.', [['Custo de produção (unidades × custo por unidade)', x, 'brl']]);
@@ -399,7 +411,7 @@
       // investimento total em marketing (memória: o dinheiro já está nas saídas e, o produto, na produção)
       if (porDestino) {
         const s = (id) => -((r['s:' + id] || {})[m] || 0);
-        const mk = { mkt_audiovisual: s('conteudo'), mkt_designer: s('designer'), mkt_ads: s('anuncios'),
+        const mk = { mkt_audiovisual: s('conteudo'), mkt_designer: s('designer'), mkt_ads: ehReal(d, m) ? s('anuncios') : -(anunc ? v(anunc.valores, m) : 0),
           mkt_infl: -(cpvInfl + envioInfl), mkt_amostras: -cpvCuritiba + (d.saidas.some((o) => o.id === 'frete_bonif') ? s('frete_bonif') : -freteCuritiba), mkt_eventos: s('eventos'), mkt_trade: s('trade') };
         mk.mkt_total = Object.values(mk).reduce((a, x) => a + x, 0);
         mk.mkt_pct = fat > 0.5 ? mk.mkt_total / fat : null;
@@ -579,7 +591,7 @@
     ...d.saidas.map((s) => ({ s, k: 's:' + s.id, nome: s.nome, f: 'brl', nota: 's:' + s.id,
       info: (s.calc ? INFO_CALC[s.calc === true ? 'pdv' : s.calc]
         : s.id === 'emprestimo' ? 'Devolução dos empréstimos do Enricco (R$ 10.000 em 16/09, R$ 2.126 em 29/09 e R$ 5.000 em 02/10, total R$ 17.126), devolvidos inteiros em 20/12. No Bling está agendada só a amortização de R$ 10.000; falta lançar os outros R$ 7.126. Sai do caixa, mas não entra no lucro por competência: não é custo da operação. Os empréstimos entraram na linha de aportes.'
-        : s.id === 'anuncios' ? 'Investimento em anúncios no mês. Também puxa as vendas do site: anúncios × ROAS ÷ preço. Nos meses realizados, o que foi pago ao Facebook no mês (recargas e fatura do cartão), que não é igual ao gasto do Meta no mês: parte do gasto de outubro foi paga em novembro.' : 'Valor digitado mês a mês.')
+        : s.id === 'anuncios' ? 'Saída de caixa do Meta Ads. O investimento do mês puxa as vendas do site (investimento × ROAS ÷ preço); até R$ 5 mil vão no cartão da InfinitPay e são pagos no dia 10 do mês seguinte, o resto sai no próprio mês. Na edição, digite o investimento do mês. Nos meses realizados, o que foi pago ao Facebook no mês (recargas e fatura do cartão), que não é igual ao gasto do Meta no mês: parte do gasto de outubro foi paga em novembro.' : 'Valor digitado mês a mês.')
         + (d.realizados && d.realizados.length && s.calc !== 'embalagens' ? ' Meses realizados: exatamente o que saiu do caixa no mês, pelas contas a pagar do Bling (data de pagamento; conta em aberto, pelo vencimento), somadas pela categoria da conta.' : '') })),
     { k: 'saidas', nome: 'Total saídas', f: 'brl', forte: 1, info: 'Soma de todas as saídas acima.' },
     { sec: '4. Resultado e saldo de caixa', cor: 'var(--bv-perf)' },
@@ -642,7 +654,8 @@
         [nome, f, infoTxt] = ENT[L.e]; vals = d.entradas[L.e] || {}; editavel = ed;
         attrs = (m) => `data-e="${L.e}" data-m="${m}"`;
       } else if (L.s && !L.s.calc) {
-        nome = L.nome; f = 'brl'; vals = res[L.k] || {}; editavel = ed;
+        // anúncios: na edição digita-se o investimento do mês; fora dela aparece a saída de caixa (com o cartão)
+        nome = L.nome; f = 'brl'; vals = (ed && L.s.id === 'anuncios' ? L.s.valores : res[L.k]) || {}; editavel = ed;
         attrs = (m) => `data-s="${esc(L.s.id)}" data-m="${m}"`;
       } else if (L.k === 'fat') {
         // faturamento do mês editável: ao mudar, vendas, anúncios e produção se ajustam na mesma proporção
@@ -1371,64 +1384,82 @@
         <td class="bv-num">${prox1 ? nf1.format(fim / prox1) : '·'}</td></tr>`;
     }).join('');
     // insumos e pagamentos do lote programado
-    let lote = '';
-    if (prox) {
-      const un = pl.lotes[prox], tot = Object.values(un).reduce((a, x) => a + x, 0), compra = somaDias(prox, -F.dias_insumos_antes);
-      const perda = perdaDe(dN.param), fp = 1 + perda, pct = nf0.format(perda * 100) + '%';
+    // lotes: o próximo programado e o primeiro sugerido depois dele; o estoque de insumos passa de um lote para o outro
+    const perda = perdaDe(dN.param), fp = 1 + perda, pct = nf0.format(perda * 100) + '%';
+    const si = dash.data('estoque_insumos'), estIns = {}, contIns = {};
+    if (si.status === 'ok') for (const x of si.data) if (x.insumo) { estIns[x.insumo] = (estIns[x.insumo] || 0) + (Number(x.quantidade) || 0); contIns[x.insumo] = String(x.contado_em).slice(0, 10); }
+    const estEmb = {}; for (const it of ESTOQUE || []) estEmb[it.id] = Math.max(0, Number(it.saldo) || 0);
+    const lotesPlan = [];
+    if (prox) lotesPlan.push({ data: prox, un: pl.lotes[prox], tipo: 'programado' });
+    const mSug = M.find((m) => pl.sug[m] && pl.un[m] > 0 && (!prox || m > prox.slice(0, 7)));
+    if (mSug) { const q = Math.round(pl.un[mSug] / 4); lotesPlan.push({ data: mSug + '-15', un: { 'CCP-UN': q, 'CBU-UN': q, 'BSC-UN': q, 'BMG-UN': q }, tipo: 'sugerido' }); }
+    const prazoTxt = (forn) => {
+      const parte = /happy/i.test(forn) ? F.partes.find((p) => p[0] === 'recheio') : /doremus/i.test(forn) ? F.partes.find((p) => p[0] === 'caseinato') : null;
+      return parte ? parte[4] : [0];
+    };
+    const fmtP = (p) => 'R$ ' + (p < 1 ? p.toLocaleString('pt-BR', { minimumFractionDigits: 3, maximumFractionDigits: 4 }) : nf2.format(p));
+    const montarLote = (L) => {
+      const un = L.un, tot = Object.values(un).reduce((a, x) => a + x, 0), compra = somaDias(L.data, -F.dias_insumos_antes);
       const brownies = (un['BMG-UN'] || 0) + (un['BSC-UN'] || 0);
-      const itens = []; // { grupo, nome, forn, qtd, unid, preco, precoUn, fonte, custo, pagar, pag }
+      const itens = [];
       if (sr.status === 'ok') {
         for (const x of sr.data) {
+          if (x.fornecido_por === 'fabrica') continue; // água, maltitol, óleo etc.: a Favo de Mel compra e cobra nos R$ 2,20
           const g = Object.entries(un).reduce((a, [cod, q]) => a + (Number(x['g_' + cod]) || 0) * q, 0);
-          const kg = (g / 1000) * fp, preco = Number(x.preco_kg) || 0, fab = x.fornecido_por === 'fabrica';
-          if (kg < 0.0005 || /^água$/i.test(x.insumo)) continue;
-          const parte = /happy/i.test(x.fornecedor || '') ? F.partes.find((p) => p[0] === 'recheio') : /doremus/i.test(x.fornecedor || '') ? F.partes.find((p) => p[0] === 'caseinato') : null;
-          itens.push({ grupo: fab ? 'Insumos da fábrica (dentro da industrialização)' : 'Insumos comprados pela Bëlvor', nome: x.insumo, forn: x.fornecedor || '', qtd: kg, unid: 'kg',
-            preco, precoUn: 'kg', fonte: x.fonte || '', custo: fab ? 0 : kg * preco, pagar: fab ? 0 : kg * preco,
-            pag: fab ? 'incluído na industrialização' : parte ? parte[4].map((dd) => dataBR(somaDias(compra, dd))).join(', ') : 'à vista na compra (' + dataBR(compra) + ')' });
+          const nec = (g / 1000) * fp; if (nec < 0.0005) continue;
+          const tem = estIns[x.insumo] || 0, usa = Math.min(tem, nec), comprar = nec - usa, preco = Number(x.preco_kg) || 0;
+          estIns[x.insumo] = tem - usa;
+          const dias = prazoTxt(x.fornecedor || '');
+          itens.push({ grupo: 'Insumos comprados pela Bëlvor', nome: x.insumo, forn: x.fornecedor || '', fonte: x.fonte || '', unid: 'kg', nec, tem, comprar, preco, precoUn: 'kg',
+            custo: nec * preco, pagar: comprar * preco,
+            prazo: comprar < 0.0005 ? 'nada a comprar' : dias.map((dd) => (dd ? dd + ' dias' : 'à vista')).join(' / ') + ' · ' + dias.map((dd) => dataBR(somaDias(compra, dd))).join(', ') });
         }
       }
       const fabUn = (F.partes.find((p) => p[0] === 'fabrica') || [0, 0, 2.2])[2];
-      itens.push({ grupo: 'Industrialização', nome: 'Industrialização (mão de obra e insumos da fábrica)', forn: 'Favo de Mel', qtd: tot, unid: 'un', preco: fabUn, precoUn: 'un', fonte: 'NF da Favo de Mel: R$ 2,20 por unidade produzida',
-        custo: tot * fabUn, pagar: tot * fabUn, pag: dataBR(somaDias(prox, 30)) + ' e ' + dataBR(somaDias(prox, 60)) + ' (50% cada)' });
-      // embalagens: saem do estoque (já pagas) mas entram no CPV
+      itens.push({ grupo: 'Industrialização', nome: 'Industrialização (mão de obra e insumos da fábrica)', forn: 'Favo de Mel', fonte: 'NF da Favo de Mel: R$ 2,20 por unidade produzida', unid: 'un', nec: tot, tem: null, comprar: tot, preco: fabUn, precoUn: 'un',
+        custo: tot * fabUn, pagar: tot * fabUn, prazo: '30 / 60 dias · ' + dataBR(somaDias(L.data, 30)) + ', ' + dataBR(somaDias(L.data, 60)) });
       const est = (id) => (ESTOQUE || []).find((x) => x.id === id) || {};
-      const emb = (id, nome, qtd, nota) => { const it = est(id), cuE = Number(it.custo_un) || 0;
-        itens.push({ grupo: 'Embalagem primária (sai do estoque)', nome, forn: it.fornecedor || '', qtd, unid: 'un', preco: cuE, precoUn: 'un',
-          fonte: (it.comprado ? nf0.format(Number(it.comprado)) + ' un por ' + BV.brl(Number(it.valor_compra) || 0) : '') + (nota ? ' · ' + nota : ''), custo: qtd * cuE, pagar: 0, pag: 'já paga (estoque de ' + nf0.format(Number(it.saldo) || 0) + ')' }); };
-      emb('flowpack', 'Flowpack (bobina impressa)', tot * fp, '1 por unidade + ' + pct);
-      emb('berco', 'Blister (berço)', tot * fp, '1 por unidade + ' + pct);
-      emb('forminha', 'Forma de papel para brownie', brownies * 2 * fp, 'só brownie, 2 por unidade (metade em cada forma) + ' + pct);
-      // embalagem de canal: pelo destino previsto das unidades no mês seguinte ao lote (projeção nova)
-      const mV = M[M.indexOf(prox.slice(0, 7)) + 1] || prox.slice(0, 7), g = (k) => Number((r[k] || {})[mV] || 0);
+      const emb = (id, nome, nec, grupo, nota) => {
+        const it = est(id), cuE = Number(it.custo_un) || 0, tem = grupo.startsWith('Embalagem primária') ? estEmb[id] || 0 : Math.max(0, Number(it.saldo) || 0);
+        const usa = Math.min(tem, nec), comprar = nec - usa; if (grupo.startsWith('Embalagem primária')) estEmb[id] = tem - usa;
+        const dias = it.pagamento_dias && it.pagamento_dias.length ? it.pagamento_dias : [0];
+        itens.push({ grupo, nome, forn: it.fornecedor || '', fonte: (it.comprado ? nf0.format(Number(it.comprado)) + ' un por ' + BV.brl(Number(it.valor_compra) || 0) : '') + (nota ? ' · ' + nota : ''), unid: 'un',
+          nec, tem, comprar, preco: cuE, precoUn: 'un', custo: nec * cuE, pagar: comprar * cuE,
+          prazo: comprar < 0.5 ? 'do estoque (já pago)' : 'recompra: ' + dias.map((dd) => (Number(dd) ? dd + ' dias' : 'à vista')).join(' / ') });
+      };
+      emb('flowpack', 'Flowpack (bobina impressa)', tot * fp, 'Embalagem primária', '1 por unidade + ' + pct);
+      emb('berco', 'Blister (berço)', tot * fp, 'Embalagem primária', '1 por unidade + ' + pct);
+      emb('forminha', 'Forma de papel para brownie', brownies * 2 * fp, 'Embalagem primária', 'só brownie, 2 por unidade + ' + pct);
+      const mV = M[M.indexOf(L.data.slice(0, 7)) + 1] || L.data.slice(0, 7), g = (k) => Number((r[k] || {})[mV] || 0);
       const totV = g('un_ecom') + g('un_pdv') + g('un_bonif_tot') || 1;
       const shDisp = (g('un_pdv') + (g('un_bonif_tot') - g('un_infl'))) / totV, shCx = (g('un_ecom') + g('un_infl')) / totV;
-      const canal = (id, nome, qtd, nota) => { const it = est(id), cuE = Number(it.custo_un) || 0;
-        itens.push({ grupo: 'Embalagem de canal (sai na venda, estimada)', nome, forn: it.fornecedor || '', qtd, unid: 'un', preco: cuE, precoUn: 'un',
-          fonte: nota, custo: qtd * cuE, pagar: 0, pag: 'já paga (estoque de ' + nf0.format(Number(it.saldo) || 0) + ')' }); };
-      canal('display', 'Display PDV (12 un)', (tot * shDisp / 12) * fp, nf0.format(shDisp * 100) + '% das unidades vão para PDV, eventos e Curitiba em ' + rotMes(mV) + ' · 1 a cada 12 + ' + pct);
-      canal('master', 'Caixa master (4 displays)', (tot * shDisp / 48) * fp, 'PDVs e envios a Curitiba · 1 a cada 48 unidades + ' + pct);
-      canal('caixa_ecom', 'Caixa de envio e-commerce', (tot * shCx / 12) * fp, nf0.format(shCx * 100) + '% vão para o site e influenciadores · 1 a cada 12 + ' + pct);
+      const grupoCanal = 'Embalagem de canal (sai na venda, estimada)';
+      emb('display', 'Display PDV (12 un)', (tot * shDisp / 12) * fp, grupoCanal, nf0.format(shDisp * 100) + '% das unidades para PDV, eventos e Curitiba em ' + rotMes(mV) + ' · 1 a cada 12 + ' + pct);
+      emb('master', 'Caixa master (4 displays)', (tot * shDisp / 48) * fp, grupoCanal, 'PDVs e envios a Curitiba · 1 a cada 48 + ' + pct);
+      emb('caixa_ecom', 'Caixa de envio e-commerce', (tot * shCx / 12) * fp, grupoCanal, nf0.format(shCx * 100) + '% para o site e influenciadores · 1 a cada 12 + ' + pct);
       const totCusto = itens.reduce((a, x) => a + x.custo, 0), totPagar = itens.reduce((a, x) => a + x.pagar, 0);
       let grupoAnt = '';
+      const fq = (x, q) => (q === null ? '·' : x.unid === 'kg' ? nf2.format(q) + ' kg' : nf0.format(q) + ' un');
       const rows = itens.map((x) => {
-        const cab = x.grupo !== grupoAnt ? `<tr class="bv-lote-grupo" data-grupo="${esc(x.grupo)}"><th colspan="6" scope="colgroup">${esc(x.grupo)}</th></tr>` : '';
+        const cab = x.grupo !== grupoAnt ? `<tr class="bv-lote-grupo" data-grupo="${esc(x.grupo)}"><th colspan="9" scope="colgroup">${esc(x.grupo)}</th></tr>` : '';
         grupoAnt = x.grupo;
-        const precoTxt = x.preco ? 'R$ ' + (x.preco < 1 ? x.preco.toLocaleString('pt-BR', { minimumFractionDigits: 3, maximumFractionDigits: 4 }) : nf2.format(x.preco)) + '/' + x.precoUn : '·';
         return cab + `<tr data-nome="${esc((x.nome + ' ' + x.forn).toLowerCase())}" data-custo="${x.custo}" data-pagar="${x.pagar}" data-grupo="${esc(x.grupo)}">
-          <td>${esc(x.nome)}<span class="bv-est-forn">${esc(x.forn)}</span></td>
-          <td class="bv-num">${x.unid === 'kg' ? nf2.format(x.qtd) + ' kg' : nf0.format(x.qtd) + ' un'}</td>
-          <td class="bv-num">${precoTxt}${x.fonte ? `<span class="bv-est-forn">${esc(x.fonte)}</span>` : ''}</td>
-          <td class="bv-num">${x.custo ? BV.brl0(x.custo) : '·'}</td><td class="bv-num">${x.pagar ? BV.brl0(x.pagar) : '·'}</td><td>${esc(x.pag)}</td></tr>`;
+          <td class="bv-lote-item">${esc(x.nome)}<span class="bv-est-forn">${esc(x.forn)}</span>${x.fonte ? `<span class="bv-lote-fonte">${esc(x.fonte)}</span>` : ''}</td>
+          <td class="bv-num">${fq(x, x.nec)}</td><td class="bv-num">${fq(x, x.tem)}</td><td class="bv-num"><b>${x.comprar < (x.unid === 'kg' ? 0.005 : 0.5) ? '–' : fq(x, x.comprar)}</b></td>
+          <td class="bv-num">${x.preco ? fmtP(x.preco) + '/' + x.precoUn : '·'}</td><td class="bv-num">${x.custo ? fmtP(x.custo / (tot || 1)) : '·'}</td>
+          <td class="bv-num">${x.custo ? BV.brl0(x.custo) : '·'}</td><td class="bv-num">${x.pagar > 0.5 ? BV.brl0(x.pagar) : '–'}</td><td class="bv-lote-prazo">${esc(x.prazo)}</td></tr>`;
       }).join('');
-      lote = `<h4 class="bv-h4">Lote de ${dataBR(prox)}: ${nf0.format(tot)} unidades, tudo o que entra no CPV ${info('Insumos: gramas por unidade da ficha técnica (receita ÷ rendimento) × unidades programadas de cada sabor + ' + pct + ' de perda. Preço por kg pago nas compras (a origem aparece embaixo do preço). Insumos da fábrica vêm da Favo de Mel e estão nos R$ 2,20 por unidade. Embalagens: custo por unidade da compra (valor ÷ quantidade); as primárias saem do estoque no lote, as de canal quando o produto é vendido. Pagamentos: insumos comprados ' + F.dias_insumos_antes + ' dias antes da produção, com o prazo de cada fornecedor; fábrica em 30 e 60 dias da produção.', 'Lote programado')}</h4>
-        <p class="bv-note">${Object.entries(un).map(([cod, q]) => `${esc(SABOR_COD[cod] || cod)}: ${nf0.format(q)}`).join(' · ')}. Perda considerada: ${pct}. Compra dos insumos até ${dataBR(compra)}${compra < hoje ? ' (já passou: confira se os insumos já foram comprados)' : ''}.</p>
-        <label class="bv-lote-filtro">Filtrar item <input type="search" class="bv-proj-in" data-lote-filtro placeholder="ex.: recheio, caseinato, display" value="${esc(filtroLote)}"></label>
-        <div class="bv-tw"><table class="bv-table bv-lote-tab"><thead><tr><th>Item</th><th class="bv-num">Consumo (com perda)</th><th class="bv-num">Preço pago</th><th class="bv-num">Custo no CPV</th><th class="bv-num">A pagar</th><th>Pagamento</th></tr></thead>
+      return `<h4 class="bv-h4">${L.tipo === 'programado' ? 'Lote programado' : 'Próximo lote sugerido'} de ${L.tipo === 'programado' ? dataBR(L.data) : rotMes(L.data.slice(0, 7))}: ${nf0.format(tot)} unidades ${info('Necessidade: gramas por unidade da ficha técnica × unidades de cada sabor + ' + pct + ' de perda. Em estoque: contagem na Favo de Mel' + (Object.keys(contIns).length ? ' de ' + dataBR(Object.values(contIns).sort().pop()) : '') + (L.tipo === 'sugerido' ? ', já sem o que o lote anterior usa' : '') + '. A comprar = necessidade − estoque. Custo por kg pago nas notas; custo por unidade = custo do item no lote ÷ unidades do lote. Insumos que a Favo de Mel compra (água, maltitol, óleo, cacau etc.) estão nos R$ 2,20 da industrialização. Prazo: insumos comprados ' + F.dias_insumos_antes + ' dias antes da produção, com o prazo de cada fornecedor; fábrica em 30 e 60 dias da produção.', 'Lote')}</h4>
+        <p class="bv-note">${Object.entries(un).map(([cod, q]) => `${esc(SABOR_COD[cod] || cod)}: ${nf0.format(q)}`).join(' · ')}. Perda: ${pct}. ${L.tipo === 'sugerido' ? 'Data estimada no meio do mês; 1/4 para cada sabor. ' : ''}Compra dos insumos até ${dataBR(compra)}${compra < hoje ? ' (já passou: confira se já foram comprados)' : ''}.</p>
+        <div class="bv-tw"><table class="bv-table bv-lote-tab"><thead><tr><th>Item</th><th class="bv-num">Necessidade (com perda)</th><th class="bv-num">Em estoque</th><th class="bv-num">A comprar</th><th class="bv-num">Custo por kg/un</th><th class="bv-num">Custo por unidade</th><th class="bv-num">Custo no CPV</th><th class="bv-num">A pagar</th><th>Prazo de pagamento</th></tr></thead>
           <tbody>${rows}</tbody>
-          <tfoot><tr class="bv-tot"><th scope="row" data-lote-rot>Total do lote</th><td></td><td class="bv-num" data-lote-un></td><td class="bv-num" data-lote-custo>${BV.brl0(totCusto)}</td><td class="bv-num" data-lote-pagar>${BV.brl0(totPagar)}</td><td data-lote-cpv>${BV.brl(totCusto / (tot || 1))} de CPV por unidade</td></tr></tfoot></table></div>
-        <p class="bv-note">Custo no CPV: tudo o que forma o custo das ${nf0.format(tot)} unidades, inclusive embalagens já pagas que saem do estoque. A pagar: o que ainda vai sair do caixa por causa deste lote. Quando você mandar o estoque de insumos, desconto o que já tem.</p>`;
-      lote = lote.replace('data-lote-un></td>', `data-lote-un data-tot="${tot}"></td>`);
+          <tfoot><tr class="bv-tot"><th scope="row" data-lote-rot>Total do lote</th><td></td><td></td><td></td><td></td><td class="bv-num" data-lote-cpv data-tot="${tot}">${fmtP(totCusto / (tot || 1))}</td><td class="bv-num" data-lote-custo>${BV.brl0(totCusto)}</td><td class="bv-num" data-lote-pagar>${BV.brl0(totPagar)}</td><td></td></tr></tfoot></table></div>`;
+    };
+    let lote = '';
+    if (lotesPlan.length) {
+      lote = `<label class="bv-lote-filtro">Filtrar item <input type="search" class="bv-proj-in" data-lote-filtro placeholder="ex.: recheio, caseinato, display" value="${esc(filtroLote)}"></label>`
+        + lotesPlan.map(montarLote).join('')
+        + `<p class="bv-note">Custo no CPV: tudo o que forma o custo das unidades, inclusive embalagens já pagas que saem do estoque. A pagar: só o que precisa ser comprado. ${si.status === 'ok' ? 'Estoque de insumos pela última contagem na Favo de Mel.' : 'Sem contagem de insumos: tudo aparece como a comprar.'} O spray desmoldante está zerado na contagem e não entra na ficha técnica: compre à parte.</p>`;
     }
     el.innerHTML = `
       <div class="bv-kpis">
@@ -1444,18 +1475,20 @@
   }
   // filtro da tabela do lote: esconde as linhas que não batem e refaz os totais só com o que ficou visível
   const aplicarFiltroLote = (el) => {
-    const q = filtroLote.trim().toLowerCase(), tab = el.querySelector('.bv-lote-tab'); if (!tab) return;
-    let custo = 0, pagar = 0; const gruposVis = new Set();
-    tab.querySelectorAll('tbody tr[data-nome]').forEach((tr) => {
-      const ok = !q || tr.dataset.nome.includes(q); tr.hidden = !ok;
-      if (ok) { custo += Number(tr.dataset.custo) || 0; pagar += Number(tr.dataset.pagar) || 0; gruposVis.add(tr.dataset.grupo); }
+    const q = filtroLote.trim().toLowerCase();
+    el.querySelectorAll('.bv-lote-tab').forEach((tab) => {
+      let custo = 0, pagar = 0; const gruposVis = new Set();
+      tab.querySelectorAll('tbody tr[data-nome]').forEach((tr) => {
+        const ok = !q || tr.dataset.nome.includes(q); tr.hidden = !ok;
+        if (ok) { custo += Number(tr.dataset.custo) || 0; pagar += Number(tr.dataset.pagar) || 0; gruposVis.add(tr.dataset.grupo); }
+      });
+      tab.querySelectorAll('tbody tr.bv-lote-grupo').forEach((tr) => { tr.hidden = !gruposVis.has(tr.dataset.grupo); });
+      const cpv = tab.querySelector('[data-lote-cpv]'), tot = Number(cpv.dataset.tot) || 1;
+      tab.querySelector('[data-lote-rot]').textContent = q ? 'Total filtrado' : 'Total do lote';
+      tab.querySelector('[data-lote-custo]').textContent = BV.brl0(custo);
+      tab.querySelector('[data-lote-pagar]').textContent = BV.brl0(pagar);
+      cpv.textContent = 'R$ ' + nf2.format(custo / tot);
     });
-    tab.querySelectorAll('tbody tr.bv-lote-grupo').forEach((tr) => { tr.hidden = !gruposVis.has(tr.dataset.grupo); });
-    const tot = Number((tab.querySelector('[data-lote-un]') || {}).dataset?.tot) || 1;
-    tab.querySelector('[data-lote-rot]').textContent = q ? 'Total filtrado' : 'Total do lote';
-    tab.querySelector('[data-lote-custo]').textContent = BV.brl0(custo);
-    tab.querySelector('[data-lote-pagar]').textContent = BV.brl0(pagar);
-    tab.querySelector('[data-lote-cpv]').textContent = BV.brl(custo / tot) + (q ? ' por unidade (só os itens filtrados)' : ' de CPV por unidade');
   };
   dash.draw('producao-plano', (el) => {
     if (el.contains(document.activeElement) && document.activeElement.matches('input')) return;
