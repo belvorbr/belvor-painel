@@ -471,3 +471,10 @@ body.bv-proj-travado { overflow: hidden; }
 .bv-input.bv-data { width: auto; color-scheme: dark; }
 
 .bv-proj-pct { font-size: 10px; font-weight: 600; }
+
+.bv-mkt-ajustar { font-weight: 600; }
+.bv-mkt-ajustar[aria-pressed="true"] { background: var(--bv-org); color: #0d0d0d; }
+.bv-mkt-dica { color: var(--bv-org); }
+.bv-mkt-verba small { color: var(--color-fg-muted); font-size: 11px; margin-left: 6px; }
+.bv-mkt-verba .bv-proj-in { width: 7em; }
+.bv-mkt-ano td.bv-mkt-sel, .bv-mkt-ano th.bv-mkt-sel { background: color-mix(in srgb, var(--bv-perf) 14%, transparent); }

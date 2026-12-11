@@ -238,6 +238,12 @@
       }
       const das = ou(m, 'das', -aliq * (P.das_auto ? fat : bruta));
       const liquido = resultado + das;
+      // resultado por competência: troca a compra de produção (antecipada ou real do mês) pelo CPV do que foi vendido e
+      // bonificado no mês, e o recebido pelo faturado; sem aportes. Mostra se a operação dá lucro, sem o efeito do caixa.
+      const prodCaixa = (r['s:producao'] || {})[m] || 0;
+      const resComp = bruta + (saidas - prodCaixa + prodMes) + das;
+      put('res_comp', m, resComp); put('res_comp_pct', m, fat > 0.5 ? resComp / fat : null);
+      put('efeito_caixa', m, liquido - v(E.aportes, m) - resComp);
       fatHist[m] = fat; fatAcum += fat;
       put('saldo_ini', m, saldo);
       saldo = saldo + liquido + v(E.reserva, m);
@@ -319,7 +325,7 @@
       { k: 'por_sabor', nome: 'Por sabor (÷ 4)', f: 'un', sub: 1, info: 'Total bonificado dividido igualmente entre os 4 sabores.' },
       { k: 'custo_infl', nome: 'Custo influenciadores (CPV + envio)', f: 'brl', sub: 1, info: 'Unidades para influenciadores × CPV da caixa de e-commerce + caixas × frete por envio (da Cadência em Barueri direto ao creator).' },
       { k: 'custo_curitiba', nome: 'Custo eventos, amostras e parcerias (CPV + frete a Curitiba)', f: 'brl', sub: 1, info: 'Unidades × CPV do PDV (fábrica + display + caixa master) + unidades × frete Barueri → Curitiba por unidade.' },
-      { k: 'custo_bonif', nome: 'Custo total das bonificações', f: 'brl', forte: 1, info: 'Soma das duas linhas acima. O CPV já está dentro da linha Produção e embalagens e os fretes na linha Frete das bonificações, nas saídas; aqui é para ver quanto a bonificação custa no mês.' },
+      { k: 'custo_bonif', nome: 'Custo total das bonificações (já incluído nas saídas)', f: 'brl', forte: 1, info: 'Soma das duas linhas acima. O CPV já está dentro da linha Produção e embalagens e os fretes na linha Frete das bonificações, nas saídas; aqui é para ver quanto a bonificação custa no mês.' },
     ] : []),
     ...(d.entradas.meta_infl ? [
       { sec: 'Investimento em marketing (total)', cor: 'var(--bv-perf)' },
@@ -330,7 +336,7 @@
       { k: 'mkt_amostras', nome: 'Produtos de amostra (eventos, PDV e parcerias)', f: 'brl', sub: 1, info: 'Unidades de eventos, amostras para PDV e parcerias × CPV do PDV + frete Barueri → Curitiba.' },
       { k: 'mkt_eventos', nome: 'Eventos e PR (taxas, estrutura)', f: 'brl', sub: 1, info: 'Linha Eventos, amostras e PR das saídas: participação em eventos, fretes de PR e outros gastos de evento.' },
       { k: 'mkt_trade', nome: 'Trade marketing nos PDVs', f: 'brl', sub: 1, info: 'Linha Trade marketing das saídas: material de ponto de venda e degustação com promotora, de acordo com o número de PDVs.' },
-      { k: 'mkt_total', nome: 'Total investido em marketing', f: 'brl', forte: 1, info: 'Soma das linhas acima. É uma visão de gestão: o dinheiro já está nas saídas (e o produto, na linha de produção), então não soma de novo no caixa.' },
+      { k: 'mkt_total', nome: 'Total investido em marketing (já incluído nas saídas)', f: 'brl', forte: 1, info: 'Soma das linhas acima. É uma visão de gestão: o dinheiro já está nas saídas (e o produto, na linha de produção), então não soma de novo no caixa.' },
       { k: 'mkt_pct', nome: '% do faturamento', f: 'pct', sub: 1, tot: 'nenhum', info: 'Total investido em marketing ÷ faturamento do mês.' },
     ] : []),
     { sec: '3. Saídas: fornecedores e custos fixos', saidas: 1, cor: 'var(--bv-proj-saida)' },
@@ -349,6 +355,11 @@
     d.param.das_auto ? { k: 'aliq_auto', nome: 'Alíquota efetiva do DAS', f: 'pct', tot: 'nenhum', info: 'Alíquota efetiva do Simples Nacional (Anexo II) pela receita dos 12 meses anteriores; no primeiro ano, média dos meses desde o início da atividade × 12. Sobe sozinha conforme o faturamento cresce.' } : { e: 'aliquota_das', tot: 'nenhum' },
     { k: 'das', nome: 'DAS Simples Nacional', f: 'brl', info: d.param.das_auto ? '− alíquota efetiva × faturamento do mês. Nos meses realizados, o DAS do painel (real ou estimado).' : '− alíquota do mês × total receita bruta.' },
     { k: 'liquido', nome: 'Resultado líquido (após impostos)', f: 'brl', forte: 1, info: 'Resultado do mês + DAS.' },
+    ...(d.param.prazo_ecom_dias !== undefined ? [
+      { k: 'res_comp', nome: 'Lucro por competência (DRE)', f: 'brl', forte: 1, info: 'Resultado da operação no mês, sem efeito de caixa: faturamento − comissão e taxas − CPV do que foi vendido e bonificado no mês − demais saídas − DAS. Sem aportes. Se este número é positivo e o resultado de caixa é negativo, o que falta é capital de giro.' },
+      { k: 'res_comp_pct', nome: 'Margem líquida', f: 'pct', sub: 1, tot: 'nenhum', info: 'Lucro por competência ÷ faturamento.' },
+      { k: 'efeito_caixa', nome: 'Efeito de caixa (produção antes, PDV a prazo)', f: 'brl', sub: 1, info: 'Diferença entre o resultado de caixa (sem aportes) e o lucro por competência: produção paga um mês antes da venda e vendas ao PDV recebidas em 30 a 60 dias. Cresce quando as vendas crescem rápido.' },
+    ] : []),
     { e: 'reserva' },
     { k: 'saldo_fim', nome: 'Saldo final de caixa', f: 'brl', forte: 2, tot: 'fim', info: 'Saldo inicial + resultado líquido + reserva de emergência.' },
   ];
@@ -757,7 +768,8 @@
   const SABORES = ['Cookie Choco Peanut', 'Cookie Bueníssimo', 'Brownie Salted Caramel', 'Brownie Milk Gianduia'];
   const SAB_CURTO = { 'Cookie Choco Peanut': 'Choco Peanut', 'Cookie Bueníssimo': 'Bueníssimo', 'Brownie Salted Caramel': 'Salted Caramel', 'Brownie Milk Gianduia': 'Milk Gianduia', Outros: 'Outros' };
   const mesHoje = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }).slice(0, 7);
-  let mktMes = null, mktDados = null, mktMsg = '';
+  let mktMes = null, mktDados = null, mktMsg = '', mktEditando = false;
+  const SAIDA_MKT = { conteudo: 'Audiovisual (Polaris)', designer: 'Designer', anuncios: 'Verba de ads (Meta)', eventos: 'Eventos e PR' };
   try { mktMes = localStorage.getItem('bv_mkt_mes'); } catch (e) { /* sem armazenamento */ }
   const podeEditarMkt = () => !!(window.bvSupabase && window.bvEu && (window.bvEu.papeis || []).some((p) => ['admin', 'financeiro', 'influencia', 'performance'].includes(p)));
 
@@ -766,10 +778,12 @@
 
   async function salvarCampo(mes, campo, valor) {
     mktMsg = 'Salvando…'; dash.redesenhar && dash.redesenhar();
-    const { error } = await window.bvSupabase.rpc('projecao_bonif_salvar', { p_mes: mes, p_campo: campo, p_valor: valor });
+    const { error } = await window.bvSupabase.rpc('projecao_mkt_salvar', { p_mes: mes, p_campo: campo, p_valor: valor });
     if (error) { mktMsg = 'Não salvou: ' + (window.bvTraduz ? window.bvTraduz(error) : error.message); }
     else {
-      (mktDados.entradas[campo] = mktDados.entradas[campo] || {})[mes] = valor;
+      const sd = SAIDA_MKT[campo] && (mktDados.saidas || []).find((x) => x.id === campo);
+      if (sd) (sd.valores = sd.valores || {})[mes] = -Math.abs(valor);
+      else (mktDados.entradas[campo] = mktDados.entradas[campo] || {})[mes] = valor;
       mktMsg = 'Salvo. A aba Projeção mostra a mudança na próxima vez que a página for carregada.';
     }
     const el = document.querySelector('[data-draw="plano-bonif"]'); if (el) desenharMkt(el);
@@ -781,7 +795,9 @@
     if (!mktMes || !linhas.some((o) => o.m === mktMes)) mktMes = linhas.some((o) => o.m === hoje) ? hoje : linhas[0].m;
     const o = linhas.find((x) => x.m === mktMes);
     const passado = o.m < hoje, atual = o.m === hoje;
-    const edita = podeEditarMkt() && !o.real && !passado;
+    const podeMes = podeEditarMkt() && !o.real && !passado, edita = podeMes && mktEditando;
+    const res = mktDados.saidas ? calcular(mktDados) : null;
+    const adsMes = res && res.mkt_ads ? res.mkt_ads[o.m] || 0 : o.anuncios;
 
     // realizado do mês
     const sr = dash.data('bonif_destino_mes'), sm = dash.data('marketing_mes'), ss = dash.data('bonif_sabor_mes'), sc = dash.data('canais_mes');
@@ -795,14 +811,14 @@
 
     // KPIs: real nos meses que já passaram, plano nos próximos (no mês atual, os dois)
     const kpi = (rot, val, sub, txt) => `<div class="bv-kpi"><span class="bv-kpi-label">${rot} ${info(txt, rot)}</span><span class="bv-kpi-val">${val}</span><span class="bv-kpi-sub">${sub}</span></div>`;
-    const planoInv = o.custo + o.anuncios;
+    const planoInv = res && res.mkt_total ? res.mkt_total[o.m] || 0 : o.custo + o.anuncios;
     const realInv = inv ? Number(inv.investimento_total) || 0 : null;
     const kpis = [
       kpi(passado || o.real ? 'Investido em marketing' : atual ? 'Investido até agora' : 'Investimento previsto',
         passado || o.real || atual ? BV.brl0(realInv || 0) : BV.brl0(planoInv),
-        passado || o.real ? (planoInv ? `plano: ${BV.brl0(planoInv)}` : '') : atual ? `plano do mês: ${BV.brl0(planoInv)}` : 'Meta Ads + bonificações da projeção',
+        passado || o.real ? (planoInv ? `plano: ${BV.brl0(planoInv)}` : '') : atual ? `plano do mês: ${BV.brl0(planoInv)}` : 'verba total de marketing do plano',
         'Meses passados: Meta Ads (gasto real pela API) + bonificações (produto + envio) + outros gastos de marketing do Bling, como no gráfico abaixo. Meses futuros: anúncios da projeção + custo das bonificações do plano (CPV e fretes).'),
-      kpi('Meta Ads', passado || o.real || atual ? BV.brl0(inv ? Number(inv.meta_ads) || 0 : 0) : BV.brl0(o.anuncios), passado || o.real || atual ? `plano: ${BV.brl0(o.anuncios)}` : 'investimento da projeção',
+      kpi('Meta Ads', passado || o.real || atual ? BV.brl0(inv ? Number(inv.meta_ads) || 0 : 0) : BV.brl0(adsMes), passado || o.real || atual ? `plano: ${BV.brl0(adsMes)}` : 'investimento da projeção',
         'Gasto no Meta Ads: real pela API nos meses que já começaram; nos futuros, o valor da linha Anúncios da projeção.'),
       kpi('Bonificações', passado || o.real || atual ? BV.brl0(inv ? Number(inv.bonificacoes) || 0 : 0) : BV.brl0(o.custo), passado || o.real || atual ? `plano: ${BV.brl0(o.custo)}` : 'CPV + fretes do plano',
         'Custo dos produtos bonificados: real (produto + envio, menos o que voltou de Curitiba) nos meses que já começaram; nos futuros, unidades do plano × CPV + fretes.'),
@@ -811,7 +827,7 @@
     ].join('');
 
     // tabela por setor
-    const inp = (campo, val, rot) => `<input class="bv-proj-in" inputmode="decimal" data-mkt-campo="${campo}" value="${campo === 'infl_retorno' ? nf2.format(val) : nf0.format(Math.round(val)).replace(/\./g, '')}" aria-label="${esc(rot)}">`;
+    const inp = (campo, val, rot) => `<input class="bv-proj-in" inputmode="decimal" data-mkt-campo="${campo}" value="${campo === 'infl_retorno' || campo === 'roas' ? nf2.format(val) : nf0.format(Math.round(Math.abs(val))).replace(/\./g, '')}" aria-label="${esc(rot)}">`;
     const setores = AREAS.map(([k, nome, cor, txt]) => {
       const plano = o[k], real = k === 'eventos' ? feito.eventos : k === 'amostras' ? null : feito[k];
       const pct = real != null && plano > 0 && feito.temDado ? real / plano : null;
@@ -842,12 +858,42 @@
     const saborReal = temRealSabor ? tabSabor(`Já saiu por sabor · ${rotMes(o.m)}${atual ? ' (até hoje)' : ''}`, (k, s) => (porSabor[k] || {})[s] || 0,
       'Pelos itens dos pedidos da loja Marketing e das notas de bonificação. Caixa mista conta 3 de cada sabor. Eventos inclui as amostras para PDV, que também vão para Curitiba, já sem o que voltou para venda.') : '';
 
+    // verba de marketing do mês (mesma conta do bloco Investimento em marketing da Projeção)
+    const VERBA = [
+      ['mkt_audiovisual', 'Audiovisual (Polaris)', 'conteudo', 'Produção de conteúdo e audiovisual no mês.'],
+      ['mkt_designer', 'Designer', 'designer', 'Plano de créditos: 25 créditos por R$ 1.000 até 100 créditos por R$ 3.000 por mês.'],
+      ['mkt_ads', 'Verba de ads (Meta)', 'anuncios', 'Investimento no Meta. Com o ROAS do mês, define quanto a loja Shopify vende: verba × ROAS. Mudar a verba muda o faturamento da projeção.'],
+      ['mkt_infl', 'Influenciadores (produtos + frete)', null, 'Unidades para influenciadores (tabela por setor abaixo) × CPV da caixa de e-commerce + envios × frete médio.'],
+      ['mkt_amostras', 'Produtos de amostra (eventos, PDV, parcerias)', null, 'Unidades de eventos, amostras e parcerias (tabela por setor abaixo) × CPV do PDV + frete a Curitiba.'],
+      ['mkt_eventos', 'Eventos e PR', 'eventos', 'Taxas de participação em eventos, estrutura e PR.'],
+      ['mkt_trade', 'Trade marketing nos PDVs', null, 'Kit de material por PDV novo + verba por PDV ativo (degustação com promotora). Cresce com o número de PDVs.'],
+    ];
+    const vm = (k, m) => (res && res[k] ? res[k][m] || 0 : 0);
+    const roasMes = v(mktDados.entradas.roas || {}, o.m);
+    const verbaMes = res ? `
+      <h4 class="bv-h4">Verba de marketing · ${rotMes(o.m)}</h4>
+      <div class="bv-tw"><table class="bv-table bv-mkt-verba"><thead><tr><th>Item</th><th class="bv-num">Valor no mês</th><th class="bv-num">% da verba</th></tr></thead><tbody>
+        ${VERBA.map(([k, nome, campo, txt]) => `<tr><th scope="row">${esc(nome)} ${info(txt, nome)}${k === 'mkt_ads' ? ` <small>ROAS ${edita ? inp('roas', roasMes, 'ROAS do mês') : nf2.format(roasMes) + '×'} · vende ${BV.brl0(vm('mkt_ads', o.m) * roasMes)} na Shopify</small>` : ''}</th>
+          <td class="bv-num">${edita && campo ? inp(campo, vm(k, o.m), nome) : BV.brl0(vm(k, o.m))}</td><td class="bv-num">${vm('mkt_total', o.m) ? nf0.format((vm(k, o.m) / vm('mkt_total', o.m)) * 100) + '%' : '–'}</td></tr>`).join('')}
+        <tr class="bv-tot"><th scope="row">Verba total de marketing</th><td class="bv-num">${BV.brl0(vm('mkt_total', o.m))}</td><td class="bv-num">100%</td></tr>
+        <tr><th scope="row">% do faturamento ${info('Verba total de marketing ÷ faturamento planejado do mês.', '% do faturamento')}</th><td class="bv-num">${res.mkt_pct && res.mkt_pct[o.m] != null ? nf1.format(res.mkt_pct[o.m] * 100) + '%' : '–'}</td><td class="bv-num">faturamento ${BV.brl0(vm('fat', o.m))}</td></tr>
+      </tbody></table></div>
+      <h4 class="bv-h4">Verba de marketing mês a mês</h4>
+      <div class="bv-tw"><table class="bv-table bv-mkt-ano"><thead><tr><th>Item</th>${linhas.map((x) => `<th class="bv-num${x.m === o.m ? ' bv-mkt-sel' : ''}">${rotMes(x.m)}</th>`).join('')}</tr></thead><tbody>
+        ${VERBA.map(([k, nome]) => `<tr><th scope="row">${esc(nome)}</th>${linhas.map((x) => `<td class="bv-num${x.m === o.m ? ' bv-mkt-sel' : ''}">${nf0.format(vm(k, x.m))}</td>`).join('')}</tr>`).join('')}
+        <tr class="bv-tot"><th scope="row">Total</th>${linhas.map((x) => `<td class="bv-num${x.m === o.m ? ' bv-mkt-sel' : ''}">${nf0.format(vm('mkt_total', x.m))}</td>`).join('')}</tr>
+        <tr><th scope="row">% do faturamento</th>${linhas.map((x) => `<td class="bv-num${x.m === o.m ? ' bv-mkt-sel' : ''}">${res.mkt_pct && res.mkt_pct[x.m] != null ? nf0.format(res.mkt_pct[x.m] * 100) + '%' : '–'}</td>`).join('')}</tr>
+      </tbody></table></div>` : '';
+
     const opcoes = linhas.map((x) => `<option value="${x.m}"${x.m === o.m ? ' selected' : ''}>${rotMes(x.m)}${x.real || x.m < hoje ? ' · realizado' : x.m === hoje ? ' · mês atual' : ' · projeção'}</option>`).join('');
     el.innerHTML = `
-      <div class="bv-row"><h3 class="bv-h3">Bonificações e investimento por mês</h3>
-        <label class="bv-mkt-mes">Mês <select class="dash-select" data-mkt-mes>${opcoes}</select></label></div>
+      <div class="bv-row"><h3 class="bv-h3">Verba de marketing e bonificações por mês</h3>
+        <div class="bv-ctrls"><label class="bv-mkt-mes">Mês <select class="dash-select" data-mkt-mes>${opcoes}</select></label>
+        ${podeMes ? `<button type="button" class="dash-button bv-mkt-ajustar" data-mkt-editar aria-pressed="${mktEditando}">${mktEditando ? '✓ Concluir ajustes' : '✎ Ajustar metas'}</button>` : ''}</div></div>
       ${mktMsg ? `<p class="bv-proj-msg" role="status">${esc(mktMsg)}</p>` : ''}
+      ${edita ? '<p class="bv-note bv-mkt-dica">Ajustando as metas de ' + rotMes(o.m) + ': mude os campos claros e saia da célula para salvar. Vale também para a aba Projeção.</p>' : ''}
       <div class="bv-kpis">${kpis}</div>
+      ${verbaMes}
       <div class="bv-mkt-infl">
         <span>Meta MKT influência: ${edita ? inp('meta_infl', o.meta, 'Meta MKT influência') : `<b>${BV.brl0(o.meta)}</b>`}</span>
         <span>Venda com cupom por unidade enviada: ${edita && !o.manual ? inp('infl_retorno', o.ret, 'Venda por unidade enviada') : `<b>${o.real ? '–' : 'R$ ' + nf2.format(o.ret)}</b>`} ${info('Qualidade das ativações: quanto cada unidade enviada a influenciadores volta em vendas com cupom. Unidades para influenciadores = meta ÷ este valor, a não ser que você digite as unidades direto na tabela.', 'venda por unidade enviada')}</span>
@@ -863,7 +909,7 @@
       <h4 class="bv-h4">Unidades por setor, mês a mês</h4>
       <ul class="bv-legend">${AREAS.map(([, nome, cor]) => `<li><span class="bv-sw" style="background:${cor}"></span>${esc(nome)}</li>`).join('')}</ul>
       <div class="bv-chart bv-plano-graf"></div>
-      <p class="bv-note">Mesmos números da aba Projeção (versão nova). ${edita ? 'Os campos claros salvam assim que você sai da célula.' : podeEditarMkt() ? 'Meses realizados ou que já passaram não podem ser alterados.' : 'Para alterar, entre no site do painel com perfil de marketing, financeiro ou admin.'}</p>`;
+      <p class="bv-note">Mesmos números da aba Projeção (versão nova). ${edita ? 'Os campos claros salvam assim que você sai da célula.' : podeMes ? 'Clique em Ajustar metas para mudar a verba e as unidades deste mês.' : podeEditarMkt() ? 'Meses realizados ou que já passaram não podem ser alterados.' : 'Para alterar, entre no site do painel com perfil de marketing, financeiro ou admin.'}</p>`;
     try { graficoBonif(el.querySelector('.bv-plano-graf'), linhas, o.m); } catch (e) { console.error('grafico plano bonif', e); }
   }
 
@@ -888,6 +934,7 @@
         }
       });
       el.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && ev.target.matches('input')) { ev.preventDefault(); ev.target.blur(); } });
+      el.addEventListener('click', (ev) => { if (ev.target.closest('[data-mkt-editar]')) { mktEditando = !mktEditando; mktMsg = ''; desenharMkt(el); } });
     }
     desenharMkt(el);
   });
