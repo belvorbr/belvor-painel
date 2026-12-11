@@ -166,17 +166,22 @@
   const nEst = (x) => (x === null || x === undefined || x === '' ? null : Number(x));
   // pagamentos da produção por mês: para cada mês de venda, a produção é feita "antec" meses antes
   function pagamentosProducao(d, r0, antec, semEmbalagem) {
-    const P = d.param, M = d.meses, F = fornDe(P), cu = Number(P.custo_unidade) || 1, out = {};
-    const add = (i, x) => { if (i >= 0 && i < M.length) out[M[i]] = (out[M[i]] || 0) + x; };
+    const P = d.param, M = d.meses, F = fornDe(P), cu = Number(P.custo_unidade) || 1, out = {}, det = {};
+    Object.defineProperty(out, '__det', { value: det });
+    const add = (i, x, rot) => { if (i >= 0 && i < M.length) { out[M[i]] = (out[M[i]] || 0) + x; (det[M[i]] = det[M[i]] || []).push([rot, x, 'brl']); } };
     const somaPartes = F.partes.reduce((a, p) => a + p[2], 0);
+    const mesIdx = (i) => (i >= 0 ? M[i] : mesAnt(M[0], -i));
     for (let p = -antec; p < M.length; p++) {
       const s = Math.min(M.length - 1, p + antec); if (s < 0) continue;
       const custo = (r0.prod_bruta || {})[M[s]] || 0; if (!custo) continue;
-      for (const [, , valor, ref, dias] of F.partes) {
+      const un = (r0.un_prod || {})[M[s]] || 0;
+      const lote = `produção de ${rotMes(mesIdx(p))} (${nf0.format(un)} un para ${rotMes(M[s])})`;
+      for (const [, nome, valor, ref, dias] of F.partes) {
         const dia0 = 15 - (ref === 'compra' ? F.dias_insumos_antes : 0);
-        for (const dd of dias) add(p + Math.floor((dia0 + dd) / 30), (custo * (valor / cu)) / dias.length);
+        dias.forEach((dd, j) => add(p + Math.floor((dia0 + dd) / 30), (custo * (valor / cu)) / dias.length,
+          `${nome} · ${lote} · R$ ${nf2.format(valor)}/un · parcela ${j + 1}/${dias.length} em ${dd ? dd + ' dias' : 'à vista'} da ${ref === 'producao' ? 'produção' : 'compra'}`));
       }
-      if (!semEmbalagem) add(p, custo * Math.max(0, 1 - somaPartes / cu));
+      if (!semEmbalagem) add(p, custo * Math.max(0, 1 - somaPartes / cu), `Embalagens · ${lote} · R$ ${nf2.format(Math.max(0, cu - somaPartes))}/un`);
     }
     return out;
   }
@@ -194,7 +199,7 @@
       if (base === 'caixa_ecom') return (g('un_ecom', i) + g('un_infl_cx', i)) / 12;
       return 0;
     };
-    const linhas = {}, pag = {}, resumo = [];
+    const linhas = {}, pag = {}, resumo = [], pagDet = {};
     const put = (k, i, x) => { (linhas[k] = linhas[k] || {})[M[i]] = x; };
     const fracHoje = Math.max(0, 1 - (+hoje.slice(8, 10) - 1) / 30);
     for (const it of ESTOQUE) {
@@ -211,10 +216,12 @@
           const qtd = Math.max(lote, Math.ceil(uso(i + L + 1) - proj));
           chega[i + L] = (chega[i + L] || 0) + qtd; put('cmp:' + it.id, i, qtd);
           pedidos.push({ mes: M[i], chega: M[Math.min(M.length - 1, i + L)], qtd, valor: qtd * custoUn, atrasado: i === c && saldo - uso(i) * fracHoje < 0 });
-          for (const dd of it.pagamento_dias && it.pagamento_dias.length ? it.pagamento_dias : [0]) {
-            const k = i + Math.floor((15 + Number(dd)) / 30), n = (it.pagamento_dias || [0]).length || 1;
-            if (k < M.length) pag[M[k]] = (pag[M[k]] || 0) - (qtd * custoUn) / n;
-          }
+          const parc = it.pagamento_dias && it.pagamento_dias.length ? it.pagamento_dias : [0];
+          parc.forEach((dd, j) => {
+            const k = i + Math.floor((15 + Number(dd)) / 30), val = -(qtd * custoUn) / parc.length;
+            if (k < M.length) { pag[M[k]] = (pag[M[k]] || 0) + val;
+              (pagDet[M[k]] = pagDet[M[k]] || []).push([`${it.nome} · pedido de ${rotMes(M[i])}: ${nf0.format(qtd)} un × R$ ${(custoUn < 1 ? custoUn.toLocaleString('pt-BR', { maximumFractionDigits: 4 }) : nf2.format(custoUn))} · parcela ${j + 1}/${parc.length} ${Number(dd) ? 'em ' + dd + ' dias' : 'à vista'}`, val, 'brl']); }
+          });
         }
         saldo += (chega[i] || 0) - uso(i) * (i === c ? fracHoje : 1);
         if (saldo < 0 && acaba === null) acaba = M[i];
@@ -224,7 +231,7 @@
       }
       resumo.push({ id: it.id, pedidos, acaba, acabaSem, usoProx: uso(c + 1) });
     }
-    return { linhas, pag, resumo, inicio: M[c] };
+    return { linhas, pag, pagDet, resumo, inicio: M[c] };
   }
   function calcular(d, prodBase) {
     const P = d.param, E = d.entradas, M = d.meses, R = d.real || {};
@@ -240,6 +247,9 @@
     const pagProd = forn ? pagamentosProducao(d, r0, antec, !!emb) : null;
     const r = {}; const put = (k, m, x) => { (r[k] = r[k] || {})[m] = x; };
     if (emb) for (const [k, o] of Object.entries(emb.linhas)) r[k] = o;
+    // memória de cálculo de cada célula: fórmula em texto + parcelas com número (aberta ao clicar no valor)
+    const det = {}; Object.defineProperty(r, '__det', { value: det });
+    const D = interno ? () => {} : (k, m, f, p, extra) => { (det[k] = det[k] || {})[m] = { f, p: p || [], ...(extra || {}) }; };
     // prazo de recebimento: parte das vendas do mês só entra no caixa no mês seguinte
     const usaPrazo = P.prazo_ecom_dias !== undefined;
     const fracProx = (dias) => Math.min(1, Math.max(0, (Number(dias) || 0) / 30));
@@ -311,14 +321,27 @@
       let saidas = 0;
       for (const s of d.saidas) {
         const tipo = s.calc === true ? 'pdv' : s.calc;
-        const x = tipo && !(ehReal(d, m) && s.valores && s.valores[m] !== undefined) ? auto[tipo] || 0 : v(s.valores, m);
+        const realS = ehReal(d, m) && s.valores && s.valores[m] !== undefined;
+        const x = tipo && !realS ? auto[tipo] || 0 : v(s.valores, m);
         put('s:' + s.id, m, x); saidas += x;
+        const k = 's:' + s.id;
+        if (realS) D(k, m, 'Realizado: contas a pagar do Bling pagas no mês (data de pagamento; em aberto, pelo vencimento), somadas pela categoria.', [], { contas: s.id });
+        else if (!tipo) D(k, m, 'Valor digitado na projeção para o mês.', [['Valor digitado', x, 'brl']]);
+        else if (tipo === 'producao' && pagProd) D(k, m, 'Soma das parcelas que vencem no mês, de cada fornecedor e de cada produção (a produção é feita ' + antec + ' mês antes da venda).', (pagProd.__det[m] || []));
+        else if (tipo === 'producao') D(k, m, antec ? 'Custo de produção do que vai ser vendido e bonificado no mês seguinte.' : 'Custo de produção do que é vendido e bonificado no mês.', [['Custo de produção (unidades × custo por unidade)', x, 'brl']]);
+        else if (tipo === 'embalagens') D(k, m, emb ? 'Parcelas das recompras de embalagem que vencem no mês (aba Estoque).' : 'Sem dados de estoque: embalagem dentro da produção.', emb ? (emb.pagDet[m] || []) : []);
+        else if (tipo === 'frete') D(k, m, '− faturamento × frete e logística variável (%).', [['Faturamento', fat, 'brl'], ['× frete e logística (%)', P.frete_pct || 0, 'pct']]);
+        else if (tipo === 'frete_bonif') D(k, m, '− unidades de eventos, amostras e parcerias × frete por unidade.', [['Unidades para Curitiba', unCuritiba, 'un'], ['× frete por unidade', P.frete_curitiba_un || 0, 'dec2']]);
+        else if (tipo === 'envio_infl') D(k, m, '− envios a influenciadores (caixas de 12) × frete por envio.', [['Unidades para influenciadores', unInfl, 'un'], ['÷ 12 = envios', unInfl / 12, 'dec'], ['× frete por envio', P.frete_envio_infl || 0, 'dec2']]);
+        else if (tipo === 'comissao_rep') D(k, m, '− (receita de lojas + redes) × % vendido por representantes × comissão.', [['Lojas + redes', recLojas + recRedes, 'brl'], ['× vendido por representantes', Math.min(1, v(E.rep_pct, m)), 'pct'], ['× comissão', P.comissao_rep || 0, 'pct']]);
+        else if (tipo === 'trade') D(k, m, '− PDVs novos × kit + PDVs ativos × verba mensal.', [['PDVs novos no mês', Math.max(0, nPdv - (nPdvAnt ?? nPdv)), 'dec'], ['× kit por PDV novo', P.trade_pdv_novo || 0, 'dec2'], ['PDVs ativos', nPdv, 'dec'], ['× verba por PDV ativo', P.trade_pdv_ativo || 0, 'dec2']]);
+        else D(k, m, INFO_CALC[tipo] || '', [['Valor calculado', x, 'brl']]);
       }
       // investimento total em marketing (memória: o dinheiro já está nas saídas e, o produto, na produção)
       if (porDestino) {
         const s = (id) => -((r['s:' + id] || {})[m] || 0);
         const mk = { mkt_audiovisual: s('conteudo'), mkt_designer: s('designer'), mkt_ads: s('anuncios'),
-          mkt_infl: -(cpvInfl + envioInfl), mkt_amostras: -(cpvCuritiba + freteCuritiba), mkt_eventos: s('eventos'), mkt_trade: s('trade') };
+          mkt_infl: -(cpvInfl + envioInfl), mkt_amostras: -cpvCuritiba + (d.saidas.some((o) => o.id === 'frete_bonif') ? s('frete_bonif') : -freteCuritiba), mkt_eventos: s('eventos'), mkt_trade: s('trade') };
         mk.mkt_total = Object.values(mk).reduce((a, x) => a + x, 0);
         mk.mkt_pct = fat > 0.5 ? mk.mkt_total / fat : null;
         Object.entries(mk).forEach(([k, x]) => put(k, m, x));
@@ -333,6 +356,16 @@
         const fp = fracProx(P.prazo_pdv_dias ?? P.prazo_ecom_dias);
         recebido = recEcom * (1 - f7) + ecomAnt * f7 + pdv7 * (1 - fp) + pdv7Ant * fp + pdv30Ant + pdv60Ant2;
         aReceber = recEcom * f7 + pdv7 * fp + pdv30 + pdv60 + pdv60Ant;
+        D('recebido', m, 'O que entra no caixa no mês, pelos prazos de cada canal.', [
+          [`E-commerce do mês (${nf0.format((1 - f7) * 100)}% entra no mês; prazo de ${P.prazo_ecom_dias} dias)`, recEcom * (1 - f7), 'brl'],
+          [`E-commerce do mês anterior (${nf0.format(f7 * 100)}% que ficou para este mês)`, ecomAnt * f7, 'brl'],
+          [`PDV a 7 dias do mês (${nf0.format((1 - p30) * 100)}% das lojas)`, pdv7 * (1 - fp), 'brl'],
+          ['PDV a 7 dias do mês anterior (o que ficou para este mês)', pdv7Ant * fp, 'brl'],
+          ['PDV a 30 dias vendido no mês anterior (lojas a prazo, distribuidor e metade das redes)', pdv30Ant, 'brl'],
+          ['Grandes redes: segunda metade, vendida 2 meses antes (60 dias)', pdv60Ant2, 'brl']]);
+        D('a_receber', m, 'Vendas já feitas que ainda vão entrar no caixa nos próximos meses.', [
+          ['E-commerce do mês ainda no prazo', recEcom * f7, 'brl'], ['PDV a 7 dias ainda no prazo', pdv7 * fp, 'brl'],
+          ['PDV a 30 dias do mês', pdv30, 'brl'], ['Redes a 60 dias do mês', pdv60, 'brl'], ['Redes a 60 dias do mês anterior', pdv60Ant, 'brl']]);
         ecomAnt = recEcom; pdv7Ant = pdv7; pdv30Ant = pdv30; pdv60Ant2 = pdv60Ant; pdv60Ant = pdv60;
         put('recebido', m, recebido); put('a_receber', m, aReceber);
       }
@@ -355,6 +388,57 @@
       const resComp = bruta + (saidas - prodCaixa + prodMes) + das;
       put('res_comp', m, resComp); put('res_comp_pct', m, fat > 0.5 ? resComp / fat : null);
       put('efeito_caixa', m, liquido - v(E.aportes, m) - resComp);
+      if (!interno) {
+        const rl = (k) => ehReal(d, m) && R[m] && R[m][k] !== undefined;
+        const REALTXT = 'Realizado: número do mês fechado, vindo dos pedidos do Bling.';
+        D('un_ecom', m, rl('un_ecom') ? REALTXT + ' Unidades vendidas fora do PDV (Shopify e vendas orgânicas).'
+          : E.org_receita ? '(Anúncios × ROAS + venda orgânica) ÷ preço médio e-commerce.' : 'Anúncios × ROAS ÷ preço + caixas orgânicas × 12.',
+          rl('un_ecom') ? [['Unidades', unEcom, 'un']] : [['Anúncios do mês', -(anunc ? v(anunc.valores, m) : 0), 'brl'], ['× ROAS', v(E.roas, m), 'x'], ['= vendas Shopify', doAnuncio, 'brl'],
+            ...(E.org_receita ? [['+ venda orgânica', v(E.org_receita, m), 'brl']] : [['+ caixas orgânicas × 12', v(E.caixas_org, m) * 12, 'un']]), ['÷ preço e-commerce', P.preco_ecom, 'dec2']]);
+        D('un_pdv', m, rl('un_pdv') ? REALTXT + ' Unidades dos pedidos da loja PDV.' : 'Receita de cada tipo de cliente ÷ o preço dele.',
+          rl('un_pdv') ? [['Unidades', unPdv, 'un']] : porCanalPdv ? [['Lojas ÷ R$ ' + nf2.format(P.preco_pdv), recLojas / (P.preco_pdv || 1), 'un'], ['Grandes redes ÷ R$ ' + nf2.format(P.preco_redes || P.preco_pdv), recRedes / (P.preco_redes || P.preco_pdv || 1), 'un'], ['Distribuidor ÷ R$ ' + nf2.format(P.preco_dist || P.preco_pdv), recDist / (P.preco_dist || P.preco_pdv || 1), 'un']]
+            : [['Caixas master', cx, 'dec'], ['× displays por caixa', P.displays_por_caixa, 'dec'], ['× unidades por display', P.un_por_display, 'dec']]);
+        D('un_total', m, 'Unidades do site + unidades PDV.', [['E-commerce', unEcom, 'un'], ['PDV', unPdv, 'un']]);
+        if (porCanalPdv) {
+          D('rec_lojas', m, 'Meta de receita PDV × (1 − % redes − % distribuidor).', [['Receita PDV do mês', pdvMeta, 'brl'], ['− grandes redes', -recRedes, 'brl'], ['− distribuidor', -recDist, 'brl']]);
+          D('rec_redes', m, 'Meta de receita PDV × % grandes redes.', [['Receita PDV do mês', pdvMeta, 'brl'], ['× grandes redes', shRedes, 'pct']]);
+          D('rec_dist', m, 'Meta de receita PDV × % distribuidor.', [['Receita PDV do mês', pdvMeta, 'brl'], ['× distribuidor', shDist, 'pct']]);
+          D('caixas_m_calc', m, 'Unidades PDV ÷ 48 (4 displays de 12).', [['Unidades PDV pelos preços', unPdvCanais, 'un'], ['÷ 48', 48, 'dec']]);
+        }
+        D('n_pdv', m, 'Unidades de lojas e redes ÷ 48 × PDVs por caixa master.', [['Caixas master de lojas e redes', porCanalPdv ? (recLojas / (P.preco_pdv || 1) + recRedes / (P.preco_redes || P.preco_pdv || 1)) / 48 : cx, 'dec'], ['× PDVs por caixa', P.pdv_por_caixa, 'dec']]);
+        D('preco_medio_pdv', m, 'Receita PDV ÷ unidades PDV.', [['Receita PDV', recPdv, 'brl'], ['÷ unidades PDV', unPdv, 'un']]);
+        if (E.org_receita) D('rec_shop', m, 'Receita e-commerce − venda orgânica.', [['Receita e-commerce', recEcom, 'brl'], ['− venda orgânica', -v(E.org_receita, m), 'brl']]);
+        D('rec_ecom', m, rl('rec_ecom') ? REALTXT + ' Pedidos do Shopify e de vendas orgânicas, valor cheio.' : 'Unidades e-commerce × preço × (1 − desconto).',
+          rl('rec_ecom') ? [['Receita realizada', recEcom, 'brl']] : [['Unidades e-commerce', unEcom, 'un'], ['× preço', P.preco_ecom, 'dec2'], ['× (1 − desconto)', 1 - v(E.desconto_ecom, m), 'pct']]);
+        D('cupom', m, rl('cupom') ? REALTXT : '− receita e-commerce × vendas com cupom × custo do cupom.', rl('cupom') ? [['Cupom realizado', cupom, 'brl']] : [['Receita e-commerce', recEcom, 'brl'], ['× vendas com cupom', P.cupom_alcance || 0, 'pct'], ['× custo do cupom', P.cupom_pct || 0, 'pct']]);
+        D('comissao', m, rl('comissao') ? REALTXT + ' Comissões de influenciadores pagas no mês.' : '− (receita e-commerce + cupom) × comissão.', rl('comissao') ? [['Comissão realizada', comissao, 'brl']] : [['Receita e-commerce + cupom', recEcom + cupom, 'brl'], ['× comissão', P.comissao || 0, 'pct']]);
+        D('gateway', m, rl('gateway') ? REALTXT + ' Taxas da Vindi no mês.' : '− (receita e-commerce + cupom) × taxa do gateway.', rl('gateway') ? [['Taxas realizadas', gateway, 'brl']] : [['Receita e-commerce + cupom', recEcom + cupom, 'brl'], ['× taxa do gateway', P.gateway || 0, 'pct']]);
+        D('rec_pdv', m, rl('rec_pdv') ? REALTXT + ' Pedidos da loja PDV.' : porCanalPdv ? 'Meta de receita PDV do mês (premissa).' : 'Unidades PDV × preço.', porCanalPdv ? [['Lojas', recLojas, 'brl'], ['Grandes redes', recRedes, 'brl'], ['Distribuidor', recDist, 'brl']] : [['Receita PDV', recPdv, 'brl']]);
+        D('fat', m, 'Receita e-commerce + receita PDV (pedidos do mês, antes de taxas).', [['E-commerce', recEcom, 'brl'], ['PDV', recPdv, 'brl']]);
+        D('fat_acum', m, 'Faturamento acumulado até o mês anterior + faturamento do mês.', [['Até o mês anterior', fatAcum, 'brl'], ['+ mês', fat, 'brl']]);
+        D('bruta', m, 'Faturamento − cupom − comissão − taxa do gateway.', [['E-commerce', recEcom, 'brl'], ['Cupom', cupom, 'brl'], ['Comissão', comissao, 'brl'], ['Gateway', gateway, 'brl'], ['PDV', recPdv, 'brl']]);
+        D('saidas', m, 'Soma de todas as saídas do mês.', d.saidas.map((s) => [s.nome, (r['s:' + s.id] || {})[m] || 0, 'brl']).filter((x) => Math.abs(x[1]) > 0.004));
+        D('resultado', m, usaPrazo ? 'Recebido no mês − cupom, comissão e gateway + aportes + saídas.' : 'Receita bruta + aportes + saídas.',
+          usaPrazo ? [['Recebido no mês', recebido, 'brl'], ['Cupom, comissão e gateway', bruta - fat, 'brl'], ['Aportes', v(E.aportes, m), 'brl'], ['Total saídas', saidas, 'brl']]
+            : [['Receita bruta', bruta, 'brl'], ['Aportes', v(E.aportes, m), 'brl'], ['Total saídas', saidas, 'brl']]);
+        if (P.das_auto) {
+          const inicio = P.inicio_atividade || M[0], n = Math.min(12, mesesEntre(inicio, m));
+          const ant = Array.from({ length: n }, (_, i) => mesAnt(m, i + 1)).map((x) => fatHist[x] || 0), soma = ant.reduce((s, x) => s + x, 0);
+          const rbt12 = n === 0 ? fat * 12 : n < 12 ? (soma / n) * 12 : soma;
+          D('aliq_auto', m, 'Alíquota efetiva do Simples (Anexo II) = (RBT12 × alíquota nominal − parcela a deduzir) ÷ RBT12.', [
+            [n < 12 ? `Faturamento dos ${n} meses anteriores` : 'Faturamento dos 12 meses anteriores', soma, 'brl'],
+            ...(n < 12 ? [[`÷ ${n} × 12 = RBT12`, rbt12, 'brl']] : [['= RBT12', rbt12, 'brl']]), ['Alíquota efetiva', aliq, 'pct']]);
+        }
+        D('das', m, rl('das') ? REALTXT + ' DAS do mês (lançado no Bling ou estimado pelo painel).' : '− alíquota × faturamento.', rl('das') ? [['DAS', das, 'brl']] : [[P.das_auto ? 'Faturamento' : 'Receita bruta', P.das_auto ? fat : bruta, 'brl'], ['× alíquota', aliq, 'pct']]);
+        D('liquido', m, 'Resultado do mês + DAS.', [['Resultado do mês', resultado, 'brl'], ['DAS', das, 'brl']]);
+        D('res_comp', m, 'Lucro sem efeito de caixa: receita bruta − CPV do que foi vendido e bonificado − demais saídas − DAS. Fora: compras de produção e embalagem (trocadas pelo CPV), devolução de empréstimo e aportes.', [
+          ['Receita bruta (após cupom, comissão e gateway)', bruta, 'brl'], ['CPV do mês (unidades vendidas e bonificadas × custo)', prodMes, 'brl'],
+          ['Demais saídas', saidas - prodCaixa, 'brl'], ['DAS', das, 'brl']]);
+        D('res_comp_pct', m, 'Lucro por competência ÷ faturamento.', [['Lucro por competência', resComp, 'brl'], ['÷ faturamento', fat, 'brl']]);
+        D('efeito_caixa', m, 'Resultado de caixa sem aportes − lucro por competência.', [['Resultado líquido de caixa', liquido, 'brl'], ['− aportes', -v(E.aportes, m), 'brl'], ['− lucro por competência', -resComp, 'brl']]);
+        D('saldo_ini', m, M.indexOf(m) ? 'Saldo final do mês anterior.' : 'Saldo inicial das premissas (caixa no começo do primeiro mês).', [['Saldo inicial', saldo, 'brl']]);
+        D('saldo_fim', m, 'Saldo inicial + resultado líquido + reserva.', [['Saldo inicial', saldo, 'brl'], ['Resultado líquido', liquido, 'brl'], ['Reserva', v(E.reserva, m), 'brl']]);
+      }
       fatHist[m] = fat; fatAcum += fat;
       put('saldo_ini', m, saldo);
       saldo = saldo + liquido + v(E.reserva, m);
@@ -369,6 +453,8 @@
       if (!i) return;
       const g = (k) => { const a = r[k][M[i - 1]], b = r[k][m]; return a > 0.5 ? b / a - 1 : null; };
       put('cresc_ecom', m, g('rec_ecom')); put('cresc_pdv', m, g('rec_pdv')); put('cresc_fat', m, g('fat'));
+      for (const [k, b, nome] of [['cresc_ecom', 'rec_ecom', 'Receita e-commerce'], ['cresc_pdv', 'rec_pdv', 'Receita PDV'], ['cresc_fat', 'fat', 'Faturamento']])
+        D(k, m, nome + ' do mês ÷ do mês anterior − 1.', [[nome + ' de ' + rotMes(M[i - 1]), r[b][M[i - 1]], 'brl'], [nome + ' de ' + rotMes(m), r[b][m], 'brl']]);
     });
     return r;
   }
@@ -424,45 +510,11 @@
     { k: 'bruta', nome: 'Total receita bruta', f: 'brl', forte: 1, info: 'Receita e-commerce + receita PDV, já descontados cupom, comissão e gateway (como na planilha).' },
     { sec: '2. Aportes', cor: 'var(--bv-org)' },
     { e: 'aportes', nota: 'aportes' },
-    ...(d.entradas.meta_infl ? [
-      { sec: 'Bonificações: produtos para influência e eventos', cor: 'var(--bv-infl)' },
-      { e: 'meta_infl', nota: 'meta_infl' },
-      { e: 'infl_retorno', sub: 1, tot: 'nenhum', nota: 'infl_retorno' },
-      { k: 'un_infl', nome: 'Unidades para influenciadores', f: 'un', sub: 1, info: 'Meta MKT influência ÷ venda com cupom por unidade enviada (premissa). Nos meses realizados, as unidades enviadas a influenciadores.' },
-      { k: 'cx_infl', nome: 'Em caixas de 12', f: 'dec', sub: 1, info: 'Unidades para influenciadores ÷ 12.' },
-      { e: 'bonif_eventos', sub: 1 },
-      { e: 'bonif_amostras', sub: 1 },
-      { e: 'bonif_outros', sub: 1 },
-      { k: 'un_bonif_tot', nome: 'Total de produtos bonificados (un)', f: 'un', forte: 1, info: 'Influenciadores + eventos + amostras + parcerias: quantas unidades separar no mês para bonificação. Entra na compra de produção.' },
-      { k: 'por_sabor', nome: 'Por sabor (÷ 4)', f: 'un', sub: 1, info: 'Total bonificado dividido igualmente entre os 4 sabores.' },
-      { k: 'custo_infl', nome: 'Custo influenciadores (CPV + envio)', f: 'brl', sub: 1, info: 'Unidades para influenciadores × CPV da caixa de e-commerce + caixas × frete por envio (da Cadência em Barueri direto ao creator).' },
-      { k: 'custo_curitiba', nome: 'Custo eventos, amostras e parcerias (CPV + frete a Curitiba)', f: 'brl', sub: 1, info: 'Unidades × CPV do PDV (fábrica + display + caixa master) + unidades × frete Barueri → Curitiba por unidade.' },
-      { k: 'custo_bonif', nome: 'Custo total das bonificações (já incluído nas saídas)', f: 'brl', forte: 1, info: 'Soma das duas linhas acima. O CPV já está dentro da linha Produção e embalagens e os fretes na linha Frete das bonificações, nas saídas; aqui é para ver quanto a bonificação custa no mês.' },
-    ] : []),
-    ...(d.entradas.meta_infl ? [
-      { sec: 'Investimento em marketing (total)', cor: 'var(--bv-perf)' },
-      { k: 'mkt_audiovisual', nome: 'Audiovisual (Polaris)', f: 'brl', sub: 1, info: 'Linha Conteúdo e audiovisual das saídas.' },
-      { k: 'mkt_designer', nome: 'Designer', f: 'brl', sub: 1, info: 'Plano de créditos do designer: de 25 créditos por R$ 1.000 até 100 créditos por R$ 3.000 por mês. Linha Designer das saídas.' },
-      { k: 'mkt_ads', nome: 'Verba de ads (Meta)', f: 'brl', sub: 1, info: 'Linha Anúncios das saídas: vendas Shopify planejadas ÷ ROAS do mês.' },
-      { k: 'mkt_infl', nome: 'Influenciadores (produtos + frete)', f: 'brl', sub: 1, info: 'Unidades para influenciadores × CPV da caixa de e-commerce + número de envios × frete médio por envio.' },
-      { k: 'mkt_amostras', nome: 'Produtos de amostra (eventos, PDV e parcerias)', f: 'brl', sub: 1, info: 'Unidades de eventos, amostras para PDV e parcerias × CPV do PDV + frete Barueri → Curitiba.' },
-      { k: 'mkt_eventos', nome: 'Eventos e PR (taxas, estrutura)', f: 'brl', sub: 1, info: 'Linha Eventos, amostras e PR das saídas: participação em eventos, fretes de PR e outros gastos de evento.' },
-      { k: 'mkt_trade', nome: 'Trade marketing nos PDVs', f: 'brl', sub: 1, info: 'Linha Trade marketing das saídas: material de ponto de venda e degustação com promotora, de acordo com o número de PDVs.' },
-      { k: 'mkt_total', nome: 'Total investido em marketing (já incluído nas saídas)', f: 'brl', forte: 1, info: 'Soma das linhas acima. É uma visão de gestão: o dinheiro já está nas saídas (e o produto, na linha de produção), então não soma de novo no caixa.' },
-      { k: 'mkt_pct', nome: '% do faturamento', f: 'pct', sub: 1, tot: 'nenhum', info: 'Total investido em marketing ÷ faturamento do mês.' },
-    ] : []),
-    ...(usaFornecedores(d) && ESTOQUE && ESTOQUE.length ? [
-      { sec: 'Estoque de embalagens (unidades)', cor: 'var(--bv-org)' },
-      ...ESTOQUE.flatMap((it) => [
-        { k: 'est:' + it.id, nome: 'Saldo · ' + it.nome, f: 'un', sub: 1, tot: 'fim', info: 'Estoque no fim do mês: saldo de hoje (aba Estoque) − consumo projetado + recompras que chegam. ' + ({ producao: 'Consome 1 por unidade produzida (produção do mês seguinte).', display: 'Consome 1 a cada 12 unidades vendidas no PDV ou enviadas a eventos e amostras.', master: 'Consome 1 a cada 4 displays.', caixa_ecom: 'Consome 1 a cada 12 unidades do site e de influenciadores.' }[it.base] || '') },
-        { k: 'cmp:' + it.id, nome: 'Pedir · ' + it.nome, f: 'un', sub: 1, info: 'Quantidade a pedir no mês para não faltar: pede quando o estoque projetado no fim do prazo de entrega (' + (it.prazo_entrega_dias || 30) + ' dias) não cobre mais 1 mês de consumo. Lote de recompra: ' + nf0.format(Number(it.lote_compra) || 0) + '.' },
-      ]),
-    ] : []),
     { sec: '3. Saídas: fornecedores e custos fixos', saidas: 1, cor: 'var(--bv-proj-saida)' },
     { e: 'un_bonif', sub: 1 },
     ...d.saidas.map((s) => ({ s, k: 's:' + s.id, nome: s.nome, f: 'brl', nota: 's:' + s.id,
       info: (s.calc ? INFO_CALC[s.calc === true ? 'pdv' : s.calc]
-        : s.id === 'emprestimo' ? 'Devolução dos empréstimos do Enricco (R$ 10.000 em 16/09, R$ 2.126 em 29/09 e R$ 5.000 em 02/10, todos com retorno combinado para dezembro). No Bling está agendada só a amortização de R$ 10.000 em 20/12. Sai do caixa, mas não entra no lucro por competência: não é custo da operação. Os empréstimos entraram na linha de aportes.'
+        : s.id === 'emprestimo' ? 'Devolução dos empréstimos do Enricco (R$ 10.000 em 16/09, R$ 2.126 em 29/09 e R$ 5.000 em 02/10, total R$ 17.126), devolvidos inteiros em 20/12. No Bling está agendada só a amortização de R$ 10.000; falta lançar os outros R$ 7.126. Sai do caixa, mas não entra no lucro por competência: não é custo da operação. Os empréstimos entraram na linha de aportes.'
         : s.id === 'anuncios' ? 'Investimento em anúncios no mês. Também puxa as vendas do site: anúncios × ROAS ÷ preço. Nos meses realizados, o que foi pago ao Facebook no mês (recargas e fatura do cartão), que não é igual ao gasto do Meta no mês: parte do gasto de outubro foi paga em novembro.' : 'Valor digitado mês a mês.')
         + (d.realizados && d.realizados.length && s.calc !== 'embalagens' ? ' Meses realizados: exatamente o que saiu do caixa no mês, pelas contas a pagar do Bling (data de pagamento; conta em aberto, pelo vencimento), somadas pela categoria da conta.' : '') })),
     { k: 'saidas', nome: 'Total saídas', f: 'brl', forte: 1, info: 'Soma de todas as saídas acima.' },
@@ -541,8 +593,10 @@
         : `${esc(nome)} ${info(infoTxt, nome)}${nota}`;
       const chave = ['fat', 'resultado', 'liquido', 'saldo_fim'].includes(L.k);
       h += `<tr class="${cls}${chave ? ' bv-proj-chave' : ''}" style="--g:${cor}"><th scope="row" class="bv-proj-item">${rot}</th>`;
+      const chaveDet = L.e ? 'e:' + L.e : L.k;
       for (const m of M) {
         let c = celula(Number(vals[m] || 0), f, editavel && !ehReal(d, m), attrs(m), ehReal(d, m));
+        if (!c.includes('bv-proj-ed')) c = c.replace('<td class="bv-num', `<td data-det="${esc(chaveDet)}|${m}" tabindex="0" title="Clique para ver a conta" class="bv-num bv-proj-clic`);
         if (chave && L.k !== 'fat' && Number(vals[m] || 0) > 0.004) c = c.replace('class="bv-num', 'class="bv-num bv-proj-pos');
         h += c;
       }
@@ -805,6 +859,60 @@
     }
     base = linha; d = preparar(clone(linha.dados));
     redesenhar();
+  });
+  // memória de cálculo: clicar num valor abre o painel com a conta que formou o número
+  let painelDet = null;
+  const fmtDet = (x, f) => (f === 'txt' ? esc(x) : x === null || x === undefined || !isFinite(x) ? '–'
+    : f === 'brl' ? 'R$ ' + nf2.format(x) : f === 'pct' ? nf2.format(x * 100) + '%' : f === 'x' ? nf2.format(x) + '×' : f === 'un' ? nf0.format(x) : f === 'dec' ? nf1.format(x) : nf2.format(x));
+  function abrirDetalhe(chave, m) {
+    if (!d) return;
+    const res = calcular(d);
+    let nome = chave, f = 'brl', txt = '', partes = [], contas = null, valor = null;
+    if (chave.startsWith('e:')) {
+      const e = chave.slice(2), def = ENT[e] || [e, 'brl', ''];
+      nome = def[0]; f = def[1]; valor = v(d.entradas[e], m) * (SINAL[e] || 1);
+      txt = (ehReal(d, m) ? 'Realizado no mês. ' : 'Premissa digitada na projeção. ') + def[2];
+      partes = [['Valor', valor, f]];
+    } else {
+      const L = LINHAS(d).find((x) => x.k === chave) || {};
+      nome = L.nome || chave; f = L.f || 'brl'; valor = (res[chave] || {})[m];
+      const dt = ((res.__det || {})[chave] || {})[m];
+      if (dt) { txt = dt.f; partes = dt.p; contas = dt.contas || null; } else txt = L.info || '';
+    }
+    if (!painelDet) {
+      painelDet = document.createElement('aside'); painelDet.className = 'bv-proj-det'; painelDet.setAttribute('role', 'dialog'); painelDet.setAttribute('aria-label', 'Memória de cálculo');
+      document.body.append(painelDet);
+      painelDet.addEventListener('click', (ev) => { if (ev.target.closest('[data-det-fechar]')) fecharDetalhe(); });
+    }
+    let lista = '';
+    if (contas) {
+      const sc = dash.data('projecao_saidas_contas');
+      if (sc.status === 'ok') {
+        const cs = sc.data.filter((c) => c.mes === m && c.linha === contas);
+        lista = cs.length ? `<table class="bv-table bv-proj-det-tab"><thead><tr><th>Data</th><th>Conta no Bling</th><th class="bv-num">Valor</th></tr></thead><tbody>${cs.map((c) =>
+          `<tr><td>${BV.data(c.data)}</td><td>${esc(c.contato || '')}<span class="bv-est-forn">${esc(c.historico || '')}${c.em_aberto ? ' · em aberto' : ''} · ${esc(c.categoria || 'sem categoria')}</span></td><td class="bv-num">${fmtDet(-Number(c.valor), 'brl')}</td></tr>`).join('')}</tbody></table>`
+          : '<p class="bv-note">Nenhuma conta do Bling nesta linha no mês.</p>';
+      } else lista = `<p class="bv-note">${sc.status === 'loading' ? 'Carregando as contas do Bling…' : 'As contas do Bling não foram liberadas para o seu perfil.'}</p>`;
+    }
+    const corpo = partes.length ? `<table class="bv-table bv-proj-det-tab"><tbody>${partes.map(([rot, x, ff]) => `<tr><td>${esc(rot)}</td><td class="bv-num">${fmtDet(x, ff || 'brl')}</td></tr>`).join('')}
+      <tr class="bv-tot"><th scope="row">= ${esc(nome)}</th><td class="bv-num">${fmtDet(valor, f === 'pct' || f === 'x' || f === 'un' || f === 'dec' || f === 'dec2' ? f : 'brl')}</td></tr></tbody></table>` : '';
+    painelDet.innerHTML = `<div class="bv-proj-det-cab"><div><span class="bv-eyebrow">${rotMes(m)}${ehReal(d, m) ? ' · realizado' : ''}</span><h3 class="bv-h4">${esc(nome)}</h3></div>
+      <button type="button" class="bv-proj-det-x" data-det-fechar aria-label="Fechar">×</button></div>
+      <p class="bv-proj-det-f">${esc(txt)}</p>${corpo}${lista}
+      ${!partes.length && !lista ? `<p class="bv-note">Valor do mês: <b>${fmtDet(valor, f)}</b></p>` : ''}`;
+    painelDet.hidden = false;
+    painelDet.querySelector('[data-det-fechar]').focus();
+  }
+  function fecharDetalhe() { if (painelDet) painelDet.hidden = true; document.querySelectorAll('.bv-proj-clic.bv-sel').forEach((x) => x.classList.remove('bv-sel')); }
+  document.addEventListener('click', (ev) => {
+    const td = ev.target.closest && ev.target.closest('#projecao td[data-det]');
+    if (!td || ev.target.closest('.bv-info, input')) return;
+    document.querySelectorAll('.bv-proj-clic.bv-sel').forEach((x) => x.classList.remove('bv-sel')); td.classList.add('bv-sel');
+    const [k, m] = td.dataset.det.split('|'); abrirDetalhe(k, m);
+  });
+  document.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Escape' && painelDet && !painelDet.hidden) { fecharDetalhe(); return; }
+    if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches && ev.target.matches('#projecao td[data-det]')) { ev.preventDefault(); ev.target.click(); }
   });
   // balão do ⓘ solto na página: a tabela tem coluna fixa e rolagem própria, que escondiam o balão
   let balao = null;
