@@ -311,7 +311,7 @@
     { e: 'pdv_30d_pct', sub: 1, tot: 'nenhum' },
     { k: 'bruta', nome: 'Total receita bruta', f: 'brl', forte: 1, info: 'Receita e-commerce + receita PDV, já descontados cupom, comissão e gateway (como na planilha).' },
     { sec: '2. Aportes', cor: 'var(--bv-org)' },
-    { e: 'aportes' },
+    { e: 'aportes', nota: 'aportes' },
     ...(d.entradas.meta_infl ? [
       { sec: 'Bonificações: produtos para influência e eventos', cor: 'var(--bv-infl)' },
       { e: 'meta_infl', nota: 'meta_infl' },
