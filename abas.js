@@ -1,24 +1,27 @@
 /* Abas macro (Central, Metas, Financeiro, Setores, Marketing, Usuários) e sub-abas do Financeiro */
 (() => {
-  const FIN = ['dre', 'cpv', 'caixa'];
-  let ultimaFin = 'dre';
+  // abas com sub-abas: Financeiro (DRE, fluxo de caixa) e Estoque e CPV (estoque, CPV e ficha técnica)
+  const SUBABAS = { financeiro: ['dre', 'caixa'], estoque_cpv: ['estoque', 'cpv'] };
+  const ultima = { financeiro: 'dre', estoque_cpv: 'estoque' };
+  const grupoDe = (nome) => Object.keys(SUBABAS).find((g) => SUBABAS[g].includes(nome));
   const pode = (el) => !el || !el.classList.contains('bv-sem-acesso');
   window.bvAbrir = (nome) => {
-    if (nome === 'financeiro') nome = ultimaFin;
+    if (SUBABAS[nome]) nome = ultima[nome];
     const sec = document.querySelector(`[data-sec="${nome}"]`);
-    const tab = document.querySelector(`.bv-tab[data-tab="${FIN.includes(nome) ? 'financeiro' : nome}"]`);
+    const tab = document.querySelector(`.bv-tab[data-tab="${grupoDe(nome) || nome}"]`);
     if (!sec || (tab && !pode(tab)) || (nome !== 'analise' && !tab)) {
       const primeira = [...document.querySelectorAll('.bv-tab')].find(pode);
       nome = primeira ? primeira.dataset.tab : 'metas';
-      if (nome === 'financeiro') nome = ultimaFin;
+      if (SUBABAS[nome]) nome = ultima[nome];
     }
-    if (FIN.includes(nome)) ultimaFin = nome;
+    const macro = grupoDe(nome) || nome;
+    if (SUBABAS[macro]) ultima[macro] = nome;
     document.querySelectorAll('[data-sec]').forEach((s) => { s.hidden = s.dataset.sec !== nome; });
-    const macro = FIN.includes(nome) ? 'financeiro' : nome;
     document.querySelectorAll('.bv-tab').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === macro)));
     const sub = document.getElementById('bv-subtabs');
-    sub.hidden = macro !== 'financeiro';
-    sub.querySelectorAll('.bv-subtab').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.sub === nome)));
+    sub.hidden = !SUBABAS[macro];
+    sub.setAttribute('aria-label', macro === 'estoque_cpv' ? 'Estoque e CPV' : 'Financeiro');
+    sub.querySelectorAll('.bv-subtab').forEach((b) => { b.hidden = b.dataset.grupo !== macro; b.setAttribute('aria-selected', String(b.dataset.sub === nome)); });
     dash.setLink(nome);
     dash.redesenhar();
   };
@@ -32,6 +35,8 @@
      então a lista sempre bate com o que a pessoa consegue ler de verdade. */
   const DADOS = {
     projecao: ['Financeiro', 'Projeção (premissas e saídas editáveis)'],
+    estoque: ['Estoque', 'Estoque de embalagens (saldo, consumo, recompra)'],
+    estoque_mes: ['Estoque', 'Consumo de embalagens por mês'],
     plano_bonif: ['Marketing', 'Plano de produtos para bonificação por área'],
     bonif_sabor_mes: ['Marketing', 'Bonificações que já saíram por setor e sabor'],
     vendas_dia: ['Vendas', 'Vendas por dia (site e PDV)'],
@@ -71,7 +76,7 @@
     lotes_prod: ['Custos de produto', 'Lotes de produção e valor de industrialização'],
     sync: ['Sistema', 'Horário da última atualização dos dados'],
   };
-  const GRUPOS = ['Vendas', 'PDV', 'Performance', 'Influência', 'Marketing', 'Financeiro', 'Custos de produto', 'Sistema'];
+  const GRUPOS = ['Vendas', 'PDV', 'Performance', 'Influência', 'Marketing', 'Financeiro', 'Custos de produto', 'Estoque', 'Sistema'];
   const abasDoPerfil = () => [...document.querySelectorAll('.bv-tab[data-papeis]')].map((b) => ({
     nome: b.dataset.tab === 'financeiro' ? 'Financeiro (DRE, CPV e Fluxo de caixa)' : b.dataset.tab === 'usuarios' ? 'Usuários (criar e mudar acessos)' : b.textContent.trim(),
     papeis: b.dataset.papeis.split(',').map((p) => p.trim()),

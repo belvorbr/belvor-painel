@@ -7,9 +7,9 @@
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gloock&family=Lexend+Peta:wght@400;500&family=Libre+Franklin:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="brand-fonts.css?v=202612110914">
-<link rel="stylesheet" href="painel.css?v=202612110914">
-<link rel="stylesheet" href="site.css?v=202612110914">
+<link rel="stylesheet" href="brand-fonts.css?v=202612110934">
+<link rel="stylesheet" href="painel.css?v=202612110934">
+<link rel="stylesheet" href="site.css?v=202612110934">
 </head>
 <body>
 <header class="topo"><img src="simbolo-branco.png" alt="" class="simbolo"><img src="logo-branco.svg" alt="Bëlvor" class="logo"></header>
@@ -76,14 +76,16 @@
     <button class="bv-tab" role="tab" data-tab="central" data-papeis="admin,financeiro,visao,performance,influencia,comercial" aria-selected="true">Central</button>
     <button class="bv-tab" role="tab" data-tab="metas" data-papeis="admin,financeiro,visao,performance,influencia,comercial" aria-selected="false">Metas</button>
     <button class="bv-tab" role="tab" data-tab="financeiro" data-papeis="admin,financeiro" aria-selected="false">Financeiro</button>
+    <button class="bv-tab" role="tab" data-tab="estoque_cpv" data-papeis="admin,financeiro" aria-selected="false">Estoque e CPV</button>
     <button class="bv-tab" role="tab" data-tab="marketing" data-papeis="admin,financeiro,visao,performance,influencia" aria-selected="false">Marketing</button>
     <button class="bv-tab" role="tab" data-tab="projecao" data-papeis="admin,financeiro" aria-selected="false">Projeção</button>
     <button class="bv-tab" role="tab" data-tab="usuarios" data-papeis="admin" aria-selected="false">Usuários</button>
   </nav>
   <nav class="bv-subtabs" id="bv-subtabs" aria-label="Financeiro" hidden>
-    <button class="bv-subtab" type="button" data-sub="dre">DRE</button>
-    <button class="bv-subtab" type="button" data-sub="cpv">CPV</button>
-    <button class="bv-subtab" type="button" data-sub="caixa">Fluxo de caixa</button>
+    <button class="bv-subtab" type="button" data-grupo="financeiro" data-sub="dre">DRE</button>
+    <button class="bv-subtab" type="button" data-grupo="financeiro" data-sub="caixa">Fluxo de caixa</button>
+    <button class="bv-subtab" type="button" data-grupo="estoque_cpv" data-sub="estoque">Estoque de embalagens</button>
+    <button class="bv-subtab" type="button" data-grupo="estoque_cpv" data-sub="cpv">CPV e ficha técnica</button>
   </nav>
 
   <!-- ============ CENTRAL ============ -->
@@ -445,6 +447,20 @@
     <p class="bv-note" data-draw="an-nota"></p>
   </section>
 
+  <!-- ============ ESTOQUE ============ -->
+  <section class="bv-sec" id="estoque" data-sec="estoque" hidden>
+    <div class="bv-central-tit">
+      <span class="bv-eyebrow">Estoque e ficha técnica</span>
+      <h2 class="bv-h2">Estoque de embalagens</h2>
+      <p class="bv-note">Flowpack, berço, forminha, displays, caixas master e caixas de envio: quanto foi comprado, quanto já saiu, quanto sobra hoje e quando pedir de novo pelo ritmo da projeção nova. A ficha técnica (receita e custo de cada sabor) está na aba CPV e ficha técnica.</p>
+    </div>
+    <div class="bv-card" id="estoque-embalagens">
+      <div data-draw="estoque" data-source="estoque"><p class="bv-note">Carregando o estoque…</p></div>
+      <div hidden data-source="estoque_mes"></div>
+      <div hidden data-source="plano_bonif"></div>
+    </div>
+  </section>
+
   <!-- ============ USUÁRIOS (admin) ============ -->
   <section class="bv-sec" id="usuarios" data-sec="usuarios" hidden>
     <h2 class="bv-h2">Usuários e perfis</h2>
@@ -498,7 +514,7 @@
     </div>
 
     <div class="bv-card" id="cpv-receitas">
-      <span class="bv-eyebrow">Insumos da receita · gramas e custo por unidade</span>
+      <span class="bv-eyebrow">Ficha técnica · insumos da receita, gramas e custo por unidade</span>
       <div class="bv-tw">
         <table class="bv-table" data-draw="cpv-receita-tab" data-source="cpv_receita" data-row-key="insumo"></table>
       </div>
@@ -776,19 +792,20 @@
   <section class="bv-sec" id="projecao" data-sec="projecao" hidden>
     <div id="projecao-conteudo" data-draw="projecao" data-source="projecao"><p class="bv-note">Carregando a projeção…</p></div>
     <div hidden data-source="projecao_real"></div>
+    <div hidden data-source="estoque"></div>
   </section>
 </div>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="runtime.js?v=202612110914"></script>
-<script src="painel-1.js?v=202612110914"></script>
-<script src="painel-2.js?v=202612110914"></script>
-<script src="painel-3.js?v=202612110914"></script>
-<script src="painel-4.js?v=202612110914"></script>
-<script src="painel-5.js?v=202612110914"></script>
-<script src="painel-6.js?v=202612110914"></script>
-<script src="abas.js?v=202612110914"></script>
+<script src="runtime.js?v=202612110934"></script>
+<script src="painel-1.js?v=202612110934"></script>
+<script src="painel-2.js?v=202612110934"></script>
+<script src="painel-3.js?v=202612110934"></script>
+<script src="painel-4.js?v=202612110934"></script>
+<script src="painel-5.js?v=202612110934"></script>
+<script src="painel-6.js?v=202612110934"></script>
+<script src="abas.js?v=202612110934"></script>
 </body>
 </html>

@@ -478,3 +478,15 @@ body.bv-proj-travado { overflow: hidden; }
 .bv-mkt-verba small { color: var(--color-fg-muted); font-size: 11px; margin-left: 6px; }
 .bv-mkt-verba .bv-proj-in { width: 7em; }
 .bv-mkt-ano td.bv-mkt-sel, .bv-mkt-ano th.bv-mkt-sel { background: color-mix(in srgb, var(--bv-perf) 14%, transparent); }
+
+/* ---------- Estoque de embalagens ---------- */
+.bv-est-tab th[scope="row"] { min-width: 13em; }
+.bv-est-nome { display: block; }
+.bv-est-forn { display: block; font-size: 0.78em; color: var(--color-fg-muted, #777); font-weight: 400; white-space: nowrap; }
+.bv-est-tab td, .bv-est-tab th { vertical-align: top; }
+.bv-est-in { width: 6em; }
+.bv-est-bling { color: var(--color-fg-muted, #777); }
+.bv-est-tab tr.bv-est-agora th[scope="row"] { box-shadow: inset 3px 0 0 var(--color-fg); }
+.bv-est-tab tr.bv-est-breve th[scope="row"] { box-shadow: inset 3px 0 0 var(--color-border-line); }
+.bv-est-pedir { display: block; font-size: 0.75em; font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; }
+.bv-est-grade td.bv-est-neg { font-weight: 700; text-decoration: underline; }
