@@ -78,6 +78,8 @@
     ['cupom_alcance', 'Vendas com cupom de influenciador (%)', 'pct', 'Quanto da receita e-commerce usa cupom. Na planilha: 85%, porque nem todos compram com cupom.'],
     ['cupom_pct', 'Custo do cupom (% da venda com cupom)', 'pct', 'Desconto do cupom mais a perda do canal. Na planilha: 8% (cupom de 5% e 3% de perda de canal).'],
     ['comissao', 'Comissão (% da receita e-commerce após cupom)', 'pct', 'Comissão dos influenciadores sobre a receita e-commerce já sem o cupom.'],
+    ['cupom_desc_infl', 'Desconto do cupom de creators (%)', 'pct', 'Desconto que o comprador ganha no cupom de creators da Inbazz. Nos pedidos de nov e dez foi 5% do valor dos produtos.'],
+    ['comissao_infl', 'Comissão dos creators (% da venda com cupom)', 'pct', 'Comissão paga ao creator na Inbazz sobre a venda com o cupom dele. Começou em 10% e desde 19/11 está em 5%.'],
     ['gateway', 'Taxa do gateway (% da receita e-commerce após cupom)', 'pct', 'Taxa média do meio de pagamento sobre a receita e-commerce já sem o cupom.'],
     ['displays_por_caixa', 'Displays por caixa master', 'dec', 'Quantos displays vêm em cada caixa master enviada aos PDVs.'],
     ['un_por_display', 'Unidades por display', 'dec', 'Unidades de brownie e cookie em cada display.'],
@@ -96,7 +98,7 @@
     ['cpv_ecom','CPV da caixa de e-commerce (R$/un)', 'dec2', 'Custo por unidade enviada em caixa de e-commerce (fábrica + caixa de envio), da aba CPV. Usado nos envios a influenciadores.'],
     ['cpv_pdv', 'CPV do PDV (R$/un)', 'dec2', 'Custo por unidade em display (fábrica + display + caixa master), da aba CPV. Usado em eventos, amostras e parcerias.'],
     ['frete_curitiba_un', 'Frete Barueri → Curitiba (R$/un)', 'dec2', 'Frete da Cadência (Barueri) até Curitiba por unidade: R$ 746,97 em 3 remessas (Luziana out, Reunidas nov e dez) ÷ 3.216 unidades = R$ 0,23.'],
-    ['frete_envio_infl', 'Frete por envio a influenciador (R$/caixa)', 'dec2', 'Frete de cada caixa enviada da Cadência ao creator (Mandaê). Em nov o frete médio por pedido foi cerca de R$ 9,65.'],
+    ['frete_envio_infl', 'Frete por envio a influenciador (R$/caixa)', 'dec2', 'Frete de cada caixa enviada da Cadência ao creator (Mandaê). Frete e taxa variável da Cadência ÷ pedidos enviados, em janela de 3 meses (out a dez): R$ 13,78 por envio. O fee fixo da Cadência já está na linha própria.'],
     ['infl_venda_por_un', 'Venda com cupom por unidade enviada a influenciador (R$)', 'dec2', 'Não é custo: é o retorno. Quanto cada unidade enviada a creators volta em vendas com cupom. O plano de dez/26 usa R$ 8,33 (R$ 3.000 com 360 unidades). O realizado até agora foi cerca de R$ 2,30 (900 unidades em out e nov e R$ 2.029 em cupons). Ajuste conforme o histórico crescer.'],
     ['frete_pct','Frete e logística variável (% do faturamento)', 'pct', 'Frete de envio ao cliente (Mandaê) e fee variável da Cadência, como % do faturamento. Em out e nov ficou perto de 7%.'],
     ['meta_faturamento', 'Meta de faturamento acumulado (R$)', 'brl', 'Quanto a projeção quer faturar somando os meses desde o primeiro até o mês da meta (na nova, set/27: o primeiro ano). Aparece no resumo do topo e na barra abaixo do gráfico.'],
@@ -110,7 +112,7 @@
     dist_pct: ['Distribuidor (% da receita PDV)', 'pct', 'Parte da receita PDV vendida a distribuidores, em teste a partir de julho.'],
     rep_pct: ['Vendido por representantes (% de lojas e redes)', 'pct', 'Parte das vendas a lojas e redes feita por representantes comerciais, que ganham comissão. Entrada em abril.'],
     pdv_30d_pct: ['PDV vendido a 30 dias (%)', 'pct', 'Parte das vendas ao PDV com pagamento em 30 dias; o resto é a 7 dias. Hoje a maioria é a 7 dias; com a escala a partir de março, a maioria passa a 30.'],
-    infl_retorno: ['Venda com cupom por unidade enviada (R$)', 'dec2', 'Qualidade das ativações: quanto cada unidade enviada a influenciadores volta em vendas com cupom. Não é custo. Quanto maior, menos produto é preciso enviar para bater a meta. Nov realizado: R$ 5,59 (R$ 1.810 com 324 unidades); out e nov juntos: R$ 2,30.'],
+    infl_retorno: ['Venda com cupom por unidade enviada (R$)', 'dec2', 'Qualidade das ativações: quanto cada unidade enviada a influenciadores volta em vendas com cupom. Não é custo. Quanto maior, menos produto é preciso enviar para bater a meta. Medido por creator da Inbazz (vendas com o cupom dele ÷ unidades que ele recebeu): creators que receberam em out: R$ 1,47 por unidade (228 un, R$ 334); em nov: R$ 8,79 (204 un, R$ 1.793, 5 de 9 vendendo); média: R$ 4,66. O plano começa em R$ 6,00 em jan e sobe R$ 0,50 por mês, com a conversão melhorando.'],
     meta_infl: ['Meta MKT influência (R$)', 'brl', 'Vendas com cupom de creators cadastrados na Inbazz no mês. Já estão dentro das vendas Shopify; aqui servem para calcular quantos produtos enviar. Nos meses realizados, o que foi vendido com cupom.'],
     bonif_eventos: ['Eventos e degustação (un)', 'un', 'Unidades para degustação em eventos (caixas fechadas de 48) e envios a Curitiba, já sem o que volta para venda. Nos meses realizados, o usado em Curitiba.'],
     bonif_amostras: ['Amostras para PDV (un)', 'un', 'Amostras para prospectar novos PDVs no mês anterior à entrada: 1 de cada sabor por ponto visitado, cerca de 2 pontos visitados por PDV novo (8 unidades por PDV novo).'],
@@ -336,9 +338,15 @@
       // venda orgânica: em R$ (org_receita) ou, na planilha antiga, em caixas de 12
       const doAnuncio = -(anunc ? v(anunc.valores, m) : 0) * v(E.roas, m);
       const unEcom = ou(m, 'un_ecom', E.org_receita ? (doAnuncio + v(E.org_receita, m)) / P.preco_ecom : doAnuncio / P.preco_ecom + v(E.caixas_org, m) * 12);
-      const recEcom = ou(m, 'rec_ecom', unEcom * P.preco_ecom * (1 - v(E.desconto_ecom, m)));
-      const cupom = ou(m, 'cupom', -(recEcom * (P.cupom_alcance || 0)) * (P.cupom_pct || 0));
-      const comissao = ou(m, 'comissao', -(recEcom + cupom) * (P.comissao || 0));
+      // cupom de creators pela meta de vendas com cupom (Inbazz): o comprador ganha o desconto e o creator a comissão,
+      // os dois sobre a venda com cupom. A venda pelo ROAS já vem sem o desconto; o desconto volta para o faturamento
+      // (preço cheio) e sai na linha do cupom, para não contar duas vezes.
+      const pelaMeta = !!E.meta_infl && P.cupom_desc_infl !== undefined;
+      const metaCupom = pelaMeta ? v(E.meta_infl, m) : 0, dI = Number(P.cupom_desc_infl || 0);
+      const descInfl = pelaMeta && dI < 1 ? metaCupom * dI / (1 - dI) : 0;
+      const recEcom = ou(m, 'rec_ecom', unEcom * P.preco_ecom * (1 - v(E.desconto_ecom, m)) + descInfl);
+      const cupom = ou(m, 'cupom', pelaMeta ? -descInfl : -(recEcom * (P.cupom_alcance || 0)) * (P.cupom_pct || 0));
+      const comissao = ou(m, 'comissao', pelaMeta ? -metaCupom * (P.comissao_infl || 0) : -(recEcom + cupom) * (P.comissao || 0));
       const gateway = ou(m, 'gateway', -(recEcom + cupom) * (P.gateway || 0));
       const recPdv = porCanalPdv ? pdvMeta : ou(m, 'rec_pdv', unPdv * P.preco_pdv * P.pdv_15d + unPdvAnt * P.preco_pdv * (P.pdv_30d || 0));
       const fat = recEcom + recPdv;
@@ -484,9 +492,12 @@
         D('preco_medio_pdv', m, 'Receita PDV ÷ unidades PDV.', [['Receita PDV', recPdv, 'brl'], ['÷ unidades PDV', unPdv, 'un']]);
         if (E.org_receita) D('rec_shop', m, 'Receita e-commerce − venda orgânica.', [['Receita e-commerce', recEcom, 'brl'], ['− venda orgânica', -v(E.org_receita, m), 'brl']]);
         D('rec_ecom', m, rl('rec_ecom') ? REALTXT + ' Pedidos do Shopify e de vendas orgânicas, valor cheio.' : 'Unidades e-commerce × preço × (1 − desconto).',
-          rl('rec_ecom') ? [['Receita realizada', recEcom, 'brl']] : [['Unidades e-commerce', unEcom, 'un'], ['× preço', P.preco_ecom, 'dec2'], ['× (1 − desconto)', 1 - v(E.desconto_ecom, m), 'pct']]);
-        D('cupom', m, rl('cupom') ? REALTXT : '− receita e-commerce × vendas com cupom × custo do cupom.', rl('cupom') ? [['Cupom realizado', cupom, 'brl']] : [['Receita e-commerce', recEcom, 'brl'], ['× vendas com cupom', P.cupom_alcance || 0, 'pct'], ['× custo do cupom', P.cupom_pct || 0, 'pct']]);
-        D('comissao', m, rl('comissao') ? REALTXT + ' Comissões de influenciadores pagas no mês.' : '− (receita e-commerce + cupom) × comissão.', rl('comissao') ? [['Comissão realizada', comissao, 'brl']] : [['Receita e-commerce + cupom', recEcom + cupom, 'brl'], ['× comissão', P.comissao || 0, 'pct']]);
+          rl('rec_ecom') ? [['Receita realizada', recEcom, 'brl']] : [['Unidades e-commerce', unEcom, 'un'], ['× preço', P.preco_ecom, 'dec2'], ['× (1 − desconto)', 1 - v(E.desconto_ecom, m), 'pct'], ...(pelaMeta ? [['+ desconto do cupom de creators (volta ao preço cheio)', descInfl, 'brl']] : [])]);
+        if (pelaMeta && !rl('cupom')) D('cupom', m, '− desconto do cupom de creators: meta de vendas com cupom × desconto ÷ (1 − desconto). A meta é o valor já com desconto; o desconto é calculado sobre o preço cheio.',
+          [['Meta de vendas com cupom (Inbazz)', metaCupom, 'brl'], ['Desconto do cupom', dI, 'pct'], ['= desconto dado', -descInfl, 'brl']]);
+        else D('cupom', m, rl('cupom') ? REALTXT + ' Nos meses realizados a receita já vem do Bling sem o desconto, então o cupom fica em zero aqui.' : '− receita e-commerce × vendas com cupom × custo do cupom.', rl('cupom') ? [['Cupom realizado', cupom, 'brl']] : [['Receita e-commerce', recEcom, 'brl'], ['× vendas com cupom', P.cupom_alcance || 0, 'pct'], ['× custo do cupom', P.cupom_pct || 0, 'pct']]);
+        if (pelaMeta && !rl('comissao')) D('comissao', m, '− meta de vendas com cupom × comissão dos creators na Inbazz.', [['Meta de vendas com cupom (Inbazz)', metaCupom, 'brl'], ['× comissão', P.comissao_infl || 0, 'pct']]);
+        else D('comissao', m, rl('comissao') ? REALTXT + ' Comissões de influenciadores pagas no mês.' : '− (receita e-commerce + cupom) × comissão.', rl('comissao') ? [['Comissão realizada', comissao, 'brl']] : [['Receita e-commerce + cupom', recEcom + cupom, 'brl'], ['× comissão', P.comissao || 0, 'pct']]);
         D('gateway', m, rl('gateway') ? REALTXT + ' Taxas da Vindi no mês.' : '− (receita e-commerce + cupom) × taxa do gateway.', rl('gateway') ? [['Taxas realizadas', gateway, 'brl']] : [['Receita e-commerce + cupom', recEcom + cupom, 'brl'], ['× taxa do gateway', P.gateway || 0, 'pct']]);
         D('rec_pdv', m, rl('rec_pdv') ? REALTXT + ' Pedidos da loja PDV.' : porCanalPdv ? 'Meta de receita PDV do mês (premissa).' : 'Unidades PDV × preço.', porCanalPdv ? [['Lojas', recLojas, 'brl'], ['Grandes redes', recRedes, 'brl'], ['Distribuidor', recDist, 'brl']] : [['Receita PDV', recPdv, 'brl']]);
         D('fat', m, 'Receita e-commerce + receita PDV (pedidos do mês, antes de taxas).', [['E-commerce', recEcom, 'brl'], ['PDV', recPdv, 'brl']]);
@@ -572,8 +583,8 @@
     ...(d.entradas.org_receita ? [{ k: 'rec_shop', nome: 'Vendas Shopify (anúncios × ROAS)', f: 'brl', sub: 1, info: 'Anúncios no Meta × ROAS: tudo o que a loja Shopify vende, com cupom de influência dentro. Nos meses realizados, os pedidos da loja Shopify.' }] : []),
     { e: 'desconto_ecom', sub: 1, tot: 'nenhum' },
     { k: 'rec_ecom', nome: 'Receita e-commerce (R$)', f: 'brl', nota: 'receita_ecom', info: 'Un e-commerce × preço e-commerce × (1 − desconto do mês).' },
-    { k: 'cupom', nome: 'Cupom influenciador', f: 'brl', nota: 'cupom', info: '− receita e-commerce × vendas com cupom (%) × custo do cupom (%).' },
-    { k: 'comissao', nome: 'Comissão', f: 'brl', info: '− (receita e-commerce + cupom) × comissão (%).' },
+    { k: 'cupom', nome: 'Cupom influenciador', f: 'brl', nota: 'cupom', info: d.param.cupom_desc_infl !== undefined ? 'Desconto que o comprador ganha no cupom de creators da Inbazz. Futuro: meta de vendas com cupom (aba Marketing) × desconto do cupom ÷ (1 − desconto). Meses realizados: zero, porque a receita do Bling já vem sem o desconto.' : '− receita e-commerce × vendas com cupom (%) × custo do cupom (%).' },
+    { k: 'comissao', nome: 'Comissão', f: 'brl', info: d.param.comissao_infl !== undefined ? 'Comissão dos creators na Inbazz. Futuro: meta de vendas com cupom × comissão. Meses realizados: comissões apuradas na Inbazz.' : '− (receita e-commerce + cupom) × comissão (%).' },
     { k: 'gateway', nome: 'Taxa gateway', f: 'brl', info: '− (receita e-commerce + cupom) × taxa do gateway (%).' },
     d.param.pdv_30d ? { k: 'rec_pdv', nome: 'Receita PDV recebida no mês', f: 'brl', info: 'Un PDV do mês × preço PDV × % em 15 dias + un PDV do mês anterior × preço PDV × % em 30 dias.' }
       : { k: 'rec_pdv', nome: 'Receita PDV (R$)', f: 'brl', info: 'Un PDV × preço PDV, no mês do pedido. Nos meses realizados, os pedidos da loja PDV do Bling.' },
@@ -590,7 +601,7 @@
     { e: 'un_bonif', sub: 1 },
     ...d.saidas.map((s) => ({ s, k: 's:' + s.id, nome: s.nome, f: 'brl', nota: 's:' + s.id,
       info: (s.calc ? INFO_CALC[s.calc === true ? 'pdv' : s.calc]
-        : s.id === 'emprestimo' ? 'Devolução dos empréstimos do Enricco (R$ 10.000 em 16/09, R$ 2.126 em 29/09 e R$ 5.000 em 02/10, total R$ 17.126), devolvidos inteiros em 20/12. No Bling está agendada só a amortização de R$ 10.000; falta lançar os outros R$ 7.126. Sai do caixa, mas não entra no lucro por competência: não é custo da operação. Os empréstimos entraram na linha de aportes.'
+        : s.id === 'emprestimo' ? 'Devolução dos empréstimos do Enricco (R$ 10.000 em 16/09, R$ 2.126 em 29/09 e R$ 5.000 em 02/10, total R$ 17.126), devolvidos em R$ 10.000 no dia 20/12 e R$ 7.126 no dia 07/01. Sai do caixa, mas não entra no lucro por competência: não é custo da operação. Os empréstimos entraram na linha de aportes.'
         : s.id === 'anuncios' ? 'Saída de caixa do Meta Ads. O investimento do mês puxa as vendas do site (investimento × ROAS ÷ preço); até R$ 5 mil vão no cartão da InfinitPay e são pagos no dia 10 do mês seguinte, o resto sai no próprio mês. Na edição, digite o investimento do mês. Nos meses realizados, o que foi pago ao Facebook no mês (recargas e fatura do cartão), que não é igual ao gasto do Meta no mês: parte do gasto de outubro foi paga em novembro.' : 'Valor digitado mês a mês.')
         + (d.realizados && d.realizados.length && s.calc !== 'embalagens' ? ' Meses realizados: exatamente o que saiu do caixa no mês, pelas contas a pagar do Bling (data de pagamento; conta em aberto, pelo vencimento), somadas pela categoria da conta.' : '') })),
     { k: 'saidas', nome: 'Total saídas', f: 'brl', forte: 1, info: 'Soma de todas as saídas acima.' },

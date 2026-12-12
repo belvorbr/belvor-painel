@@ -100,7 +100,7 @@ window.BV_GLOSSARIO = {
   'valor de tabela enviado': 'Quanto os produtos bonificados valeriam pelo preço de venda. É referência, não custo.',
   'valor de tabela': 'Quanto estes produtos valeriam pelo preço de venda. É referência, não custo.',
   'tab-bonif|produto': 'Unidades × CPV médio dos lotes.',
-  'envio': 'Frete e logística do mês ÷ pedidos enviados no mês (vendas e bonificações), mais embalagem por envio.',
+  'envio': 'Frete e logística ÷ pedidos enviados (vendas e bonificações), em janela de 3 meses (o mês e os 2 anteriores), mais embalagem por envio. A janela evita que a fatura da Cadência, que chega um mês depois, caia sobre poucos pedidos.',
   'tab-bonif|custo total': 'Produto + envio: quanto este envio custou.',
 
   // Inbazz e influência
