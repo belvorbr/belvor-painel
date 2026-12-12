@@ -7,9 +7,9 @@
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gloock&family=Lexend+Peta:wght@400;500&family=Libre+Franklin:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="brand-fonts.css?v=202612112223">
-<link rel="stylesheet" href="painel.css?v=202612112223">
-<link rel="stylesheet" href="site.css?v=202612112223">
+<link rel="stylesheet" href="brand-fonts.css?v=202612112230">
+<link rel="stylesheet" href="painel.css?v=202612112230">
+<link rel="stylesheet" href="site.css?v=202612112230">
 </head>
 <body>
 <header class="topo"><img src="simbolo-branco.png" alt="" class="simbolo"><img src="logo-branco.svg" alt="Bëlvor" class="logo"></header>
@@ -786,7 +786,7 @@
         <summary>Como o custo de cada envio é calculado</summary>
         <ul>
           <li><strong>Produto:</strong> unidades × CPV médio real dos lotes (aba CPV). As unidades vêm dos itens do pedido: uma "Caixa Mista 12un" conta 12, um "Display 12 un" conta 12, "2 Caixas" conta 24.</li>
-          <li><strong>Envio:</strong> frete e logística (Frete - Envio ao Cliente, Logística - Fee Variável e Fee Fixo) divididos pelo número de pedidos enviados, vendas e bonificações juntas, numa janela de 3 meses (o mês e os 2 anteriores). A Cadência fatura o mês anterior: olhando um mês só, a fatura de novembro caía sobre os poucos pedidos do começo de dezembro e o envio passava de R$ 60.</li>
+          <li><strong>Envio:</strong> frete e logística variável (Frete - Envio ao Cliente e Logística - Fee Variável) divididos pelo número de pedidos enviados, vendas e bonificações juntas, numa janela de 3 meses (o mês e os 2 anteriores). A Cadência fatura o mês anterior: olhando um mês só, a fatura de novembro caía sobre os poucos pedidos do começo de dezembro e o envio passava de R$ 60. O fee fixo de armazenagem da Cadência não entra no envio: não muda com as bonificações e fica nas despesas comerciais.</li>
           <li><strong>Embalagem:</strong> valor fixo por envio, hoje zero.</li>
           <li><strong>Valor de tabela:</strong> o que esses produtos valeriam vendidos pelo preço do pedido no Bling. Serve de referência, não é custo.</li>
           <li>Para mudar o custo por unidade, a embalagem ou fixar um frete por envio, edite a tabela <code>parametros</code> no Supabase.</li>
@@ -810,13 +810,13 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="runtime.js?v=202612112223"></script>
-<script src="painel-1.js?v=202612112223"></script>
-<script src="painel-2.js?v=202612112223"></script>
-<script src="painel-3.js?v=202612112223"></script>
-<script src="painel-4.js?v=202612112223"></script>
-<script src="painel-5.js?v=202612112223"></script>
-<script src="painel-6.js?v=202612112223"></script>
-<script src="abas.js?v=202612112223"></script>
+<script src="runtime.js?v=202612112230"></script>
+<script src="painel-1.js?v=202612112230"></script>
+<script src="painel-2.js?v=202612112230"></script>
+<script src="painel-3.js?v=202612112230"></script>
+<script src="painel-4.js?v=202612112230"></script>
+<script src="painel-5.js?v=202612112230"></script>
+<script src="painel-6.js?v=202612112230"></script>
+<script src="abas.js?v=202612112230"></script>
 </body>
 </html>
