@@ -851,7 +851,43 @@
           <button type="button" class="dash-button bv-proj-expandir" data-acao="expandir" aria-pressed="${expandido}">${expandido ? '✕ Fechar tela cheia' : '⤢ Expandir tabela'}</button></div>
         <div class="bv-tw bv-proj-tw"><table class="bv-table bv-proj-tab">${tabela()}</table></div>
         <p class="bv-note">Valores em reais, como na aba fProjecao da planilha. ${editando ? 'Digite nas células claras; saídas viram negativas sozinhas. O resto é calculado.' : 'Linhas com fundo claro são premissas digitadas; as demais são calculadas a partir delas.'} As linhas "realizado" mostram o que aconteceu nos meses que já têm dados no Bling e no Meta, com a diferença em relação ao projetado. Os totais de unidades e valores somam os meses do ano; o saldo final mostra o último mês do ano.</p></div>
+      ${usoAporte()}
       <div class="bv-card"><span class="bv-eyebrow">Premissas fixas (aba Parâmetros)</span><dl class="bv-proj-ps">${premissas()}</dl></div>`;
+  }
+
+  // aporte reservado para pagar as produções: tudo o que forma o CPV (fábrica, insumos e embalagens) sai dele, mês a mês
+  function usoAporte() {
+    const A = d && d.param && d.param.aporte_producao;
+    if (!A || !A.valor) return '';
+    const res = calcular(d), M = d.meses.filter((m) => m >= (A.desde || d.meses[0]));
+    if (!M.length) return '';
+    const GR = [['Industrialização (Favo de Mel)', 'Fábrica'], ['Recheios e coberturas (Happy Frost)', 'Recheios e coberturas'], ['Caseinato de cálcio (Doremus)', 'Caseinato'], ['Outros insumos e frete dos insumos', 'Outros insumos'], ['Bling', 'Já lançado no Bling']];
+    const grupoDe = (rot) => (rot.startsWith('Bling:') ? 'Bling' : rot.split(' · ')[0]);
+    let saldo = Number(A.valor), acabou = null;
+    const linhas = M.map((m) => {
+      const det = ((res.__det || {})['s:producao'] || {})[m], partes = det ? det.p : [];
+      const g = {}; for (const [rot, x] of partes) { const k = grupoDe(rot); (g[k] = g[k] || { v: 0, p: [] }).v += -x; g[k].p.push([rot.replace(/^Bling: /, ''), -x, 'brl']); }
+      const semGrupo = partes.length ? 0 : -((res['s:producao'] || {})[m] || 0);
+      const detE = ((res.__det || {})['s:embalagens'] || {})[m];
+      const emb = -((res['s:embalagens'] || {})[m] || 0);
+      const total = Object.values(g).reduce((a, x) => a + x.v, 0) + semGrupo + emb;
+      const ini = saldo, usado = Math.min(Math.max(saldo, 0), total); saldo -= usado;
+      if (saldo < 0.5 && !acabou && usado > 0) acabou = m;
+      return { m, g, emb, detE, total, ini, usado, saldo, semGrupo };
+    });
+    const cel = (x, calc) => `<td class="bv-num"${calc ? ` data-calc="${esc(JSON.stringify(calc))}"` : ''}>${Math.abs(x) < 0.5 ? '–' : BV.brl0(x)}</td>`;
+    const corpo = linhas.map((o) => `<tr><th scope="row">${rotMes(o.m)}</th>
+      ${GR.map(([k, nome]) => cel((o.g[k] || {}).v || 0, o.g[k] ? { t: nome, s: rotMes(o.m), v: o.g[k].v, f: 'Parcelas que vencem no mês, de cada produção (programada ou sugerida).', p: o.g[k].p } : null)).join('')}
+      ${cel(o.emb, o.detE ? { t: 'Embalagens', s: rotMes(o.m), v: o.emb, f: o.detE.f, p: o.detE.p.map(([a, b, c]) => [a, !c || c === 'brl' ? -b : b, c]) } : null)}
+      ${cel(o.total, { t: 'CPV pago no mês', s: rotMes(o.m), v: o.total, f: 'Fábrica + insumos + embalagens que saem do caixa no mês.', p: [...GR.filter(([k]) => o.g[k]).map(([k, nome]) => [nome, o.g[k].v, 'brl']), ['Embalagens', o.emb, 'brl']] })}
+      ${cel(o.usado, { t: 'Pago com o aporte', s: rotMes(o.m), v: o.usado, f: 'O menor entre o CPV pago no mês e o que sobra do aporte.', p: [['CPV pago no mês', o.total, 'brl'], ['Saldo do aporte no começo do mês', o.ini, 'brl']] })}
+      ${cel(o.total - o.usado, { t: 'Pago pelo caixa da operação', s: rotMes(o.m), v: o.total - o.usado, f: 'CPV pago no mês − parte paga com o aporte.', p: [['CPV pago no mês', o.total, 'brl'], ['− pago com o aporte', -o.usado, 'brl']] })}
+      ${cel(o.saldo, { t: 'Saldo do aporte', s: rotMes(o.m), v: o.saldo, f: 'Saldo do começo do mês − pago com o aporte.', p: [['Saldo no começo do mês', o.ini, 'brl'], ['− pago com o aporte', -o.usado, 'brl']] })}</tr>`).join('');
+    const tot = (f) => linhas.reduce((a, o) => a + f(o), 0);
+    return `<div class="bv-card"><span class="bv-eyebrow">Uso do aporte de ${BV.brl0(A.valor)} nas produções ${info('O aporte dos sócios de ' + rotMes(A.desde) + ' fica reservado para pagar tudo o que forma o CPV: industrialização da Favo de Mel, recheios e coberturas, caseinato, outros insumos e embalagens, pela data em que cada parcela vence. Quando o aporte acaba, o caixa da operação passa a pagar. O dinheiro do aporte já está na linha de aportes da tabela; aqui só se mostra para onde ele vai.', 'Uso do aporte')}</span>
+      <p class="bv-note">${acabou ? `O aporte paga as produções de ${rotMes(M[0])} até <b>${rotMes(acabou)}</b>. Depois, o caixa da operação paga.` : `Até ${rotMes(M[M.length - 1])} o aporte paga todas as produções e sobram <b>${BV.brl0(saldo)}</b>.`} CPV pago no período: ${BV.brl0(tot((o) => o.total))}.</p>
+      <div class="bv-tw"><table class="bv-table bv-aporte-tab"><thead><tr><th>Mês</th>${GR.map(([, n]) => `<th class="bv-num">${esc(n)}</th>`).join('')}<th class="bv-num">Embalagens</th><th class="bv-num">CPV pago no mês</th><th class="bv-num">Pago com o aporte</th><th class="bv-num">Pago pelo caixa</th><th class="bv-num">Saldo do aporte</th></tr></thead>
+      <tbody>${corpo}<tr class="bv-tot"><th scope="row">Total</th>${GR.map(([k]) => cel(tot((o) => (o.g[k] || {}).v || 0))).join('')}${cel(tot((o) => o.emb))}${cel(tot((o) => o.total))}${cel(tot((o) => o.usado))}${cel(tot((o) => o.total - o.usado))}<td class="bv-num">${BV.brl0(saldo)}</td></tr></tbody></table></div></div>`;
   }
 
   function aplicarInput(inp) {
