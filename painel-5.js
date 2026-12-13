@@ -489,6 +489,7 @@
       const fabUnP = (fornDe(P).partes.find((p) => p[0] === 'fabrica') || [0, 0, 0])[2];
       const fatorPerda = usaFornecedores(d) ? 1 + perdaDe(P) * Math.max(0, 1 - fabUnP / (Number(P.custo_unidade) || 1)) : 1;
       const cpvComp = prodMes * fatorPerda;
+      put('cpv_comp', m, -cpvComp); put('cpv_un', m, unEcom + unPdv + unBonif);
       const resComp = bruta + (saidas - prodCaixa + cpvComp) + das;
       put('res_comp', m, resComp); put('res_comp_pct', m, fat > 0.5 ? resComp / fat : null);
       put('efeito_caixa', m, liquido - v(E.aportes, m) - resComp);
@@ -646,7 +647,7 @@
   ];
 
   let base = null, d = null, sujo = false, editando = false, msg = '', salvando = false, real = null, realVisto = null, lista = [];
-  let atualId = null, expandido = false;
+  let atualId = null, expandido = false, aporteModo = 'competencia';
   // Esc fecha a tabela em tela cheia
   document.addEventListener('keydown', (ev) => {
     if (ev.key === 'Escape' && expandido) { expandido = false; document.body.classList.remove('bv-proj-travado'); redesenhar(); }
@@ -850,7 +851,7 @@
         <div class="bv-proj-tabtopo"><span class="bv-eyebrow">Tabela da projeção${expandido ? ' · ' + esc((base && base.nome) || '') : ''}</span>
           <button type="button" class="dash-button bv-proj-expandir" data-acao="expandir" aria-pressed="${expandido}">${expandido ? '✕ Fechar tela cheia' : '⤢ Expandir tabela'}</button></div>
         <div class="bv-tw bv-proj-tw"><table class="bv-table bv-proj-tab">${tabela()}</table></div>
-        <p class="bv-note">Valores em reais, como na aba fProjecao da planilha. ${editando ? 'Digite nas células claras; saídas viram negativas sozinhas. O resto é calculado.' : 'Linhas com fundo claro são premissas digitadas; as demais são calculadas a partir delas.'} As linhas "realizado" mostram o que aconteceu nos meses que já têm dados no Bling e no Meta, com a diferença em relação ao projetado. Os totais de unidades e valores somam os meses do ano; o saldo final mostra o último mês do ano.</p></div>
+        <p class="bv-note"><b>Esta tabela é de caixa:</b> entradas pela data em que o dinheiro entra (PDV a prazo, e-commerce em 7 dias) e saídas pela data de pagamento (produção paga antes da venda, parcelas de fornecedor). O resultado por competência está na linha "Lucro por competência (DRE)". Valores em reais. ${editando ? 'Digite nas células claras; saídas viram negativas sozinhas. O resto é calculado.' : 'Linhas com fundo claro são premissas digitadas; as demais são calculadas a partir delas.'} As linhas "realizado" mostram o que aconteceu nos meses que já têm dados no Bling e no Meta, com a diferença em relação ao projetado. Os totais de unidades e valores somam os meses do ano; o saldo final mostra o último mês do ano.</p></div>
       ${usoAporte()}
       <div class="bv-card"><span class="bv-eyebrow">Premissas fixas (aba Parâmetros)</span><dl class="bv-proj-ps">${premissas()}</dl></div>`;
   }
@@ -861,32 +862,54 @@
     if (!A || !A.valor) return '';
     const res = calcular(d), M = d.meses.filter((m) => m >= (A.desde || d.meses[0]));
     if (!M.length) return '';
-    const GR = [['Industrialização (Favo de Mel)', 'Fábrica'], ['Recheios e coberturas (Happy Frost)', 'Recheios e coberturas'], ['Caseinato de cálcio (Doremus)', 'Caseinato'], ['Outros insumos e frete dos insumos', 'Outros insumos'], ['Bling', 'Já lançado no Bling']];
+    const comp = aporteModo !== 'caixa';
+    const P = d.param, F = fornDe(P), cu = Number(P.custo_unidade) || 1, fp = 1 + perdaDe(P);
+    const GR = [['Industrialização (Favo de Mel)', 'Fábrica'], ['Recheios e coberturas (Happy Frost)', 'Recheios e coberturas'], ['Caseinato de cálcio (Doremus)', 'Caseinato'], ['Outros insumos e frete dos insumos', 'Outros insumos'], ...(comp ? [] : [['Bling', 'Já lançado no Bling']])];
     const grupoDe = (rot) => (rot.startsWith('Bling:') ? 'Bling' : rot.split(' · ')[0]);
+    // competência: o CPV do que é vendido e bonificado no mês, dividido entre fábrica, insumos e embalagens pelo custo de cada um por unidade
+    const somaPartes = F.partes.reduce((a, p) => a + p[2], 0);
+    const pesos = [...F.partes.map((p) => [p[1], p[2] * (p[3] === 'compra' ? fp : 1), p[2], p[3] === 'compra']), ['Embalagens', Math.max(0, cu - somaPartes) * fp, Math.max(0, cu - somaPartes), true]];
+    const somaPesos = pesos.reduce((a, x) => a + x[1], 0) || 1;
     let saldo = Number(A.valor), acabou = null;
     const linhas = M.map((m) => {
-      const det = ((res.__det || {})['s:producao'] || {})[m], partes = det ? det.p : [];
-      const g = {}; for (const [rot, x] of partes) { const k = grupoDe(rot); (g[k] = g[k] || { v: 0, p: [] }).v += -x; g[k].p.push([rot.replace(/^Bling: /, ''), -x, 'brl']); }
-      const semGrupo = partes.length ? 0 : -((res['s:producao'] || {})[m] || 0);
-      const detE = ((res.__det || {})['s:embalagens'] || {})[m];
-      const emb = -((res['s:embalagens'] || {})[m] || 0);
+      const g = {}; let emb = 0, detE = null, semGrupo = 0;
+      if (comp) {
+        const cpv = (res.cpv_comp || {})[m] || 0, un = (res.cpv_un || {})[m] || 0;
+        for (const [nome, w, base, perde] of pesos) {
+          const x = cpv * w / somaPesos;
+          const p = [['Unidades vendidas e bonificadas no mês', un, 'un'], ['CPV do mês', cpv, 'brl'], [`× peso de ${nome.split(' (')[0].toLowerCase()} no custo (R$ ${nf2.format(base)}/un${perde ? ' + ' + nf0.format((fp - 1) * 100) + '% de perda' : ''} ÷ R$ ${nf2.format(somaPesos)}/un)`, w / somaPesos, 'pct']];
+          if (nome === 'Embalagens') { emb = x; detE = { f: 'Parte das embalagens (flowpack, blister, forma, display, caixas) no CPV do mês.', p }; }
+          else g[nome] = { v: x, p };
+        }
+      } else {
+        const det = ((res.__det || {})['s:producao'] || {})[m], partes = det ? det.p : [];
+        for (const [rot, x] of partes) { const k = grupoDe(rot); (g[k] = g[k] || { v: 0, p: [] }).v += -x; g[k].p.push([rot.replace(/^Bling: /, ''), -x, 'brl']); }
+        semGrupo = partes.length ? 0 : -((res['s:producao'] || {})[m] || 0);
+        const dE = ((res.__det || {})['s:embalagens'] || {})[m];
+        detE = dE ? { f: dE.f, p: dE.p.map(([a, b, c]) => [a, !c || c === 'brl' ? -b : b, c]) } : null;
+        emb = -((res['s:embalagens'] || {})[m] || 0);
+      }
       const total = Object.values(g).reduce((a, x) => a + x.v, 0) + semGrupo + emb;
       const ini = saldo, usado = Math.min(Math.max(saldo, 0), total); saldo -= usado;
       if (saldo < 0.5 && !acabou && usado > 0) acabou = m;
-      return { m, g, emb, detE, total, ini, usado, saldo, semGrupo };
+      return { m, g, emb, detE, total, ini, usado, saldo };
     });
+    const rotTot = comp ? 'CPV do mês' : 'CPV pago no mês';
     const cel = (x, calc) => `<td class="bv-num"${calc ? ` data-calc="${esc(JSON.stringify(calc))}"` : ''}>${Math.abs(x) < 0.5 ? '–' : BV.brl0(x)}</td>`;
+    const fG = comp ? 'Parte deste item no CPV do mês (competência: o custo do que foi vendido e bonificado no mês).' : 'Parcelas que vencem no mês, de cada produção (programada ou sugerida).';
     const corpo = linhas.map((o) => `<tr><th scope="row">${rotMes(o.m)}</th>
-      ${GR.map(([k, nome]) => cel((o.g[k] || {}).v || 0, o.g[k] ? { t: nome, s: rotMes(o.m), v: o.g[k].v, f: 'Parcelas que vencem no mês, de cada produção (programada ou sugerida).', p: o.g[k].p } : null)).join('')}
-      ${cel(o.emb, o.detE ? { t: 'Embalagens', s: rotMes(o.m), v: o.emb, f: o.detE.f, p: o.detE.p.map(([a, b, c]) => [a, !c || c === 'brl' ? -b : b, c]) } : null)}
-      ${cel(o.total, { t: 'CPV pago no mês', s: rotMes(o.m), v: o.total, f: 'Fábrica + insumos + embalagens que saem do caixa no mês.', p: [...GR.filter(([k]) => o.g[k]).map(([k, nome]) => [nome, o.g[k].v, 'brl']), ['Embalagens', o.emb, 'brl']] })}
-      ${cel(o.usado, { t: 'Pago com o aporte', s: rotMes(o.m), v: o.usado, f: 'O menor entre o CPV pago no mês e o que sobra do aporte.', p: [['CPV pago no mês', o.total, 'brl'], ['Saldo do aporte no começo do mês', o.ini, 'brl']] })}
-      ${cel(o.total - o.usado, { t: 'Pago pelo caixa da operação', s: rotMes(o.m), v: o.total - o.usado, f: 'CPV pago no mês − parte paga com o aporte.', p: [['CPV pago no mês', o.total, 'brl'], ['− pago com o aporte', -o.usado, 'brl']] })}
-      ${cel(o.saldo, { t: 'Saldo do aporte', s: rotMes(o.m), v: o.saldo, f: 'Saldo do começo do mês − pago com o aporte.', p: [['Saldo no começo do mês', o.ini, 'brl'], ['− pago com o aporte', -o.usado, 'brl']] })}</tr>`).join('');
+      ${GR.map(([k, nome]) => cel((o.g[k] || {}).v || 0, o.g[k] ? { t: nome, s: rotMes(o.m), v: o.g[k].v, f: fG, p: o.g[k].p } : null)).join('')}
+      ${cel(o.emb, o.detE ? { t: 'Embalagens', s: rotMes(o.m), v: o.emb, f: o.detE.f, p: o.detE.p } : null)}
+      ${cel(o.total, { t: rotTot, s: rotMes(o.m), v: o.total, f: comp ? 'Unidades vendidas e bonificadas no mês × custo por unidade, com a perda de produção. É o CPV do lucro por competência.' : 'Fábrica + insumos + embalagens que saem do caixa no mês.', p: [...GR.filter(([k]) => o.g[k]).map(([k, nome]) => [nome, o.g[k].v, 'brl']), ['Embalagens', o.emb, 'brl']] })}
+      ${cel(o.usado, { t: 'Coberto pelo aporte', s: rotMes(o.m), v: o.usado, f: 'O menor entre o ' + rotTot + ' e o que sobra do aporte.', p: [[rotTot, o.total, 'brl'], ['Saldo do aporte no começo do mês', o.ini, 'brl']] })}
+      ${cel(o.total - o.usado, { t: 'Coberto pela operação', s: rotMes(o.m), v: o.total - o.usado, f: rotTot + ' − parte coberta pelo aporte.', p: [[rotTot, o.total, 'brl'], ['− coberto pelo aporte', -o.usado, 'brl']] })}
+      ${cel(o.saldo, { t: 'Saldo do aporte', s: rotMes(o.m), v: o.saldo, f: 'Saldo do começo do mês − coberto pelo aporte.', p: [['Saldo no começo do mês', o.ini, 'brl'], ['− coberto pelo aporte', -o.usado, 'brl']] })}</tr>`).join('');
     const tot = (f) => linhas.reduce((a, o) => a + f(o), 0);
-    return `<div class="bv-card"><span class="bv-eyebrow">Uso do aporte de ${BV.brl0(A.valor)} nas produções ${info('O aporte dos sócios de ' + rotMes(A.desde) + ' fica reservado para pagar tudo o que forma o CPV: industrialização da Favo de Mel, recheios e coberturas, caseinato, outros insumos e embalagens, pela data em que cada parcela vence. Quando o aporte acaba, o caixa da operação passa a pagar. O dinheiro do aporte já está na linha de aportes da tabela; aqui só se mostra para onde ele vai.', 'Uso do aporte')}</span>
-      <p class="bv-note">${acabou ? `O aporte paga as produções de ${rotMes(M[0])} até <b>${rotMes(acabou)}</b>. Depois, o caixa da operação paga.` : `Até ${rotMes(M[M.length - 1])} o aporte paga todas as produções e sobram <b>${BV.brl0(saldo)}</b>.`} CPV pago no período: ${BV.brl0(tot((o) => o.total))}.</p>
-      <div class="bv-tw"><table class="bv-table bv-aporte-tab"><thead><tr><th>Mês</th>${GR.map(([, n]) => `<th class="bv-num">${esc(n)}</th>`).join('')}<th class="bv-num">Embalagens</th><th class="bv-num">CPV pago no mês</th><th class="bv-num">Pago com o aporte</th><th class="bv-num">Pago pelo caixa</th><th class="bv-num">Saldo do aporte</th></tr></thead>
+    const bt = (modo, rot) => `<button type="button" class="dash-button" data-acao="aporte-modo" data-modo="${modo}" aria-pressed="${aporteModo === modo || (modo === 'competencia' && comp)}">${rot}</button>`;
+    return `<div class="bv-card"><div class="bv-row"><span class="bv-eyebrow">Aporte de ${BV.brl0(A.valor)} diluído no CPV ${info('O aporte dos sócios de ' + rotMes(A.desde) + ' fica reservado para tudo o que forma o CPV: industrialização da Favo de Mel, recheios e coberturas, caseinato, outros insumos e embalagens. Por competência, o aporte cobre o custo do que é vendido e bonificado em cada mês. Por caixa, cobre as parcelas que vencem em cada mês (a produção é paga antes da venda). O dinheiro do aporte já está na linha de aportes da tabela; aqui só se mostra para onde ele vai.', 'Aporte diluído no CPV')}</span>
+        <div class="bv-ctrls">${bt('competencia', 'Por competência')}${bt('caixa', 'Por caixa')}</div></div>
+      <p class="bv-note">${comp ? 'Competência: CPV do que é vendido e bonificado em cada mês.' : 'Caixa: parcelas de fábrica, insumos e embalagens que vencem em cada mês.'} ${acabou ? `O aporte cobre o CPV de ${rotMes(M[0])} até <b>${rotMes(acabou)}</b>; depois, a operação cobre.` : `Até ${rotMes(M[M.length - 1])} o aporte cobre todo o CPV e sobram <b>${BV.brl0(saldo)}</b>.`} ${comp ? "CPV" : "CPV pago"} no período: ${BV.brl0(tot((o) => o.total))}.</p>
+      <div class="bv-tw"><table class="bv-table bv-aporte-tab"><thead><tr><th>Mês</th>${GR.map(([, n]) => `<th class="bv-num">${esc(n)}</th>`).join('')}<th class="bv-num">Embalagens</th><th class="bv-num">${rotTot}</th><th class="bv-num">Coberto pelo aporte</th><th class="bv-num">Coberto pela operação</th><th class="bv-num">Saldo do aporte</th></tr></thead>
       <tbody>${corpo}<tr class="bv-tot"><th scope="row">Total</th>${GR.map(([k]) => cel(tot((o) => (o.g[k] || {}).v || 0))).join('')}${cel(tot((o) => o.emb))}${cel(tot((o) => o.total))}${cel(tot((o) => o.usado))}${cel(tot((o) => o.total - o.usado))}<td class="bv-num">${BV.brl0(saldo)}</td></tr></tbody></table></div></div>`;
   }
 
@@ -957,6 +980,7 @@
       else if (a === 'descartar') { d = preparar(clone(base.dados)); sujo = false; editando = false; msg = ''; redesenhar(); }
       else if (a === 'salvar') salvar();
       else if (a === 'expandir') { expandido = !expandido; document.body.classList.toggle('bv-proj-travado', expandido); redesenhar(); }
+      else if (a === 'aporte-modo') { aporteModo = b.dataset.modo; redesenhar(); }
       else if (a === 'mes') {
         const u = d.meses[d.meses.length - 1], dt = new Date(+u.slice(0, 4), +u.slice(5, 7), 1);
         const novo = dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0');
