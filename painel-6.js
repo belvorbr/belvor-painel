@@ -248,6 +248,13 @@ DRE_DES['dre-table'] = (el) => {
         });
         td.append(b);
       } else td.textContent = r.tipo === 'pct' ? BV.pct(v) : (v === 0 ? '–' : BV.brl(v));
+      // memória de cálculo dos subtotais (pop-up de valores, base.js)
+      const porCod = (c) => s.data.find((x) => x.codigo === c);
+      const rotM = m === 'total' ? 'Total geral' : BV.mesCurto(m);
+      if (r.soma && v !== null && v !== undefined) td.dataset.calc = JSON.stringify({ t: r.nome, s: rotM, v, fmt: 'brl', f: 'Soma das linhas da DRE abaixo (os custos já entram negativos).',
+        p: r.soma.map((c) => { const x = porCod(c); return [x ? x.nome : c, x ? x[m] || 0 : 0, 'brl']; }).filter((x) => x[1] !== 0) });
+      else if (r.codigo === 'margem_liquida' && v !== null) { const rb = porCod('receita_bruta'), ll = porCod('lucro_liquido');
+        td.dataset.calc = JSON.stringify({ t: r.nome, s: rotM, v, fmt: 'pct', f: 'Lucro líquido ÷ receita bruta.', p: [['Lucro líquido', ll ? ll[m] : null, 'brl'], ['÷ receita bruta', rb ? rb[m] : null, 'brl']] }); }
       if (r.tipo !== 'pct' && r.tipo !== 'linha') BV.sinal(td, v);
       if (r.tipo === 'pct' && v !== null) BV.sinal(td, v);
       if (m !== 'total' && m > atual) td.classList.add('bv-fut');

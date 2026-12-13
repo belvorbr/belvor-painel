@@ -511,3 +511,13 @@ body.bv-proj-travado { overflow: hidden; }
 .bv-lote-tab .bv-lote-item { min-width: 16em; max-width: 24em; white-space: normal; }
 .bv-lote-fonte { display: block; font-size: 0.72em; line-height: 1.35; color: var(--color-fg-muted, #888); white-space: normal; margin-top: 2px; }
 .bv-lote-tab .bv-lote-prazo { min-width: 11em; max-width: 16em; white-space: normal; font-size: 0.88em; }
+
+/* memória de cálculo: todo valor abre o painel com a base da conta */
+td.bv-num, td.bv-pos, td.bv-neg, .bv-kpi-val, .bv-pkpi-val, .bv-stat-val, [data-calc], [data-field] { cursor: pointer; }
+thead [data-field] { cursor: default; }
+.bv-calc-sel { outline: 1px solid currentColor; outline-offset: -1px; }
+.bv-calc-valor { font-size: 1.5em; font-weight: 600; margin: 4px 0 0; }
+.bv-calc-defs { margin: 0 0 14px; font-size: 0.9em; line-height: 1.45; }
+.bv-calc-defs dt { font-weight: 600; margin-top: 8px; }
+.bv-calc-defs dd { margin: 2px 0 0; color: var(--color-fg-muted, #999); }
+.bv-calc-fonte { margin-top: 10px; }

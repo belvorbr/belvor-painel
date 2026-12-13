@@ -427,6 +427,24 @@
         mk.mkt_total = Object.values(mk).reduce((a, x) => a + x, 0);
         mk.mkt_pct = fat > 0.5 ? mk.mkt_total / fat : null;
         Object.entries(mk).forEach(([k, x]) => put(k, m, x));
+        // memória de cálculo de cada item da verba (aba Marketing)
+        const copia = (k, id, txt) => { const o = (det['s:' + id] || {})[m]; D(k, m, o ? txt + ' ' + o.f : txt, o ? o.p.map(([a, b, c]) => [a, !c || c === 'brl' ? -b : b, c]) : [[txt, mk[k], 'brl']], o && o.contas ? { contas: o.contas } : null); };
+        copia('mkt_audiovisual', 'conteudo', 'Mesma saída da linha Conteúdo e audiovisual da Projeção.');
+        copia('mkt_designer', 'designer', 'Mesma saída da linha Designer (Gabriel Gaos) da Projeção.');
+        copia('mkt_eventos', 'eventos', 'Mesma saída da linha Eventos, amostras e PR da Projeção.');
+        copia('mkt_trade', 'trade', 'Mesma saída da linha Trade marketing da Projeção.');
+        if (ehReal(d, m)) copia('mkt_ads', 'anuncios', 'Gasto no Meta do mês.');
+        else D('mkt_ads', m, 'Verba de ads digitada na projeção (o investimento do mês, não a saída de caixa do cartão).', [['Verba de ads (Meta)', mk.mkt_ads, 'brl'], ['× ROAS do mês', v(E.roas, m), 'x'], ['= vendas esperadas na Shopify', mk.mkt_ads * v(E.roas, m), 'brl']]);
+        D('mkt_infl', m, 'Produto: unidades para influenciadores × CPV da caixa de e-commerce. Frete: envios (1 caixa de 12 por creator) × frete por envio. Unidades = meta de vendas com cupom ÷ venda por unidade enviada.', [
+          ['Meta de vendas com cupom', metaCupom, 'brl'], ['÷ venda com cupom por unidade enviada', v(E.infl_retorno, m) || P.infl_venda_por_un || 0, 'dec2'],
+          ['= unidades para influenciadores', unInfl, 'un'], ['× CPV da caixa de e-commerce', P.cpv_ecom || P.custo_unidade || 0, 'dec2'], ['= produto', -cpvInfl, 'brl'],
+          ['Envios (unidades ÷ 12)', unInfl / 12, 'dec'], ['× frete por envio', P.frete_envio_infl || 0, 'dec2'], ['= frete', -envioInfl, 'brl']]);
+        D('mkt_amostras', m, 'Produto: unidades de eventos, amostras e parcerias × CPV do PDV. Frete: linha Frete Cadência → Curitiba da Projeção.', [
+          ['Unidades de eventos, amostras e parcerias', unCuritiba, 'un'], ['× CPV do PDV', P.cpv_pdv || P.custo_unidade || 0, 'dec2'], ['= produto', -cpvCuritiba, 'brl'],
+          ['+ frete Cadência → Curitiba', mk.mkt_amostras + cpvCuritiba, 'brl']]);
+        D('mkt_total', m, 'Soma dos itens da verba de marketing do mês.', [['Audiovisual (Polaris)', mk.mkt_audiovisual, 'brl'], ['Designer', mk.mkt_designer, 'brl'], ['Verba de ads (Meta)', mk.mkt_ads, 'brl'],
+          ['Influenciadores (produtos + frete)', mk.mkt_infl, 'brl'], ['Produtos de amostra', mk.mkt_amostras, 'brl'], ['Eventos e PR', mk.mkt_eventos, 'brl'], ['Trade marketing', mk.mkt_trade, 'brl']]);
+        D('mkt_pct', m, 'Verba total de marketing ÷ faturamento do mês.', [['Verba total de marketing', mk.mkt_total, 'brl'], ['÷ faturamento', fat, 'brl']]);
       }
       // caixa: com prazos, troca o faturamento do mês pelo que de fato entra no mês
       let recebido = fat;
@@ -1194,19 +1212,22 @@
       ['mkt_trade', 'Trade marketing nos PDVs', null, 'Kit de material por PDV novo + verba por PDV ativo (degustação com promotora). Cresce com o número de PDVs.'],
     ];
     const vm = (k, m) => (res && res[k] ? res[k][m] || 0 : 0);
+    // memória de cálculo para o pop-up de valores (base.js)
+    const dc = (k, m, nome, f) => { const o = res && res.__det && res.__det[k] ? res.__det[k][m] : null; const val = res && res[k] ? res[k][m] : null;
+      return o ? ` data-calc="${esc(JSON.stringify({ t: nome, s: rotMes(m) + (ehReal(mktDados, m) ? ' · realizado' : ''), v: val, fmt: f || 'brl', f: o.f, p: o.p, m, contas: o.contas || null }))}"` : ''; };
     const roasMes = v(mktDados.entradas.roas || {}, o.m);
     const verbaMes = res ? `
       <h4 class="bv-h4">Verba de marketing · ${rotMes(o.m)}</h4>
       <div class="bv-tw"><table class="bv-table bv-mkt-verba"><thead><tr><th>Item</th><th class="bv-num">Valor no mês</th><th class="bv-num">% da verba</th></tr></thead><tbody>
         ${VERBA.map(([k, nome, campo, txt]) => `<tr><th scope="row">${esc(nome)} ${info(txt, nome)}${k === 'mkt_ads' ? ` <small>ROAS ${edita ? inp('roas', roasMes, 'ROAS do mês') : nf2.format(roasMes) + '×'} · vende ${BV.brl0(vm('mkt_ads', o.m) * roasMes)} na Shopify</small>` : ''}</th>
-          <td class="bv-num">${edita && campo ? inp(campo, vm(k, o.m), nome) : BV.brl0(vm(k, o.m))}</td><td class="bv-num">${vm('mkt_total', o.m) ? nf0.format((vm(k, o.m) / vm('mkt_total', o.m)) * 100) + '%' : '–'}</td></tr>`).join('')}
-        <tr class="bv-tot"><th scope="row">Verba total de marketing</th><td class="bv-num">${BV.brl0(vm('mkt_total', o.m))}</td><td class="bv-num">100%</td></tr>
-        <tr><th scope="row">% do faturamento ${info('Verba total de marketing ÷ faturamento planejado do mês.', '% do faturamento')}</th><td class="bv-num">${res.mkt_pct && res.mkt_pct[o.m] != null ? nf1.format(res.mkt_pct[o.m] * 100) + '%' : '–'}</td><td class="bv-num">faturamento ${BV.brl0(vm('fat', o.m))}</td></tr>
+          <td class="bv-num"${edita && campo ? "" : dc(k, o.m, nome)}>${edita && campo ? inp(campo, vm(k, o.m), nome) : BV.brl0(vm(k, o.m))}</td><td class="bv-num" data-calc="${esc(JSON.stringify({ t: nome + ' · % da verba', s: rotMes(o.m), v: vm('mkt_total', o.m) ? vm(k, o.m) / vm('mkt_total', o.m) : null, fmt: 'pct', f: 'Valor do item ÷ verba total de marketing do mês.', p: [[nome, vm(k, o.m), 'brl'], ['÷ verba total de marketing', vm('mkt_total', o.m), 'brl']] }))}">${vm('mkt_total', o.m) ? nf0.format((vm(k, o.m) / vm('mkt_total', o.m)) * 100) + '%' : '–'}</td></tr>`).join('')}
+        <tr class="bv-tot"><th scope="row">Verba total de marketing</th><td class="bv-num"${dc("mkt_total", o.m, "Verba total de marketing")}>${BV.brl0(vm('mkt_total', o.m))}</td><td class="bv-num">100%</td></tr>
+        <tr><th scope="row">% do faturamento ${info('Verba total de marketing ÷ faturamento planejado do mês.', '% do faturamento')}</th><td class="bv-num"${dc('mkt_pct', o.m, '% do faturamento', 'pct')}>${res.mkt_pct && res.mkt_pct[o.m] != null ? nf1.format(res.mkt_pct[o.m] * 100) + '%' : '–'}</td><td class="bv-num">faturamento ${BV.brl0(vm('fat', o.m))}</td></tr>
       </tbody></table></div>
       <h4 class="bv-h4">Verba de marketing mês a mês</h4>
       <div class="bv-tw"><table class="bv-table bv-mkt-ano"><thead><tr><th>Item</th>${linhas.map((x) => `<th class="bv-num${x.m === o.m ? ' bv-mkt-sel' : ''}">${rotMes(x.m)}</th>`).join('')}</tr></thead><tbody>
-        ${VERBA.map(([k, nome]) => `<tr><th scope="row">${esc(nome)}</th>${linhas.map((x) => `<td class="bv-num${x.m === o.m ? ' bv-mkt-sel' : ''}">${nf0.format(vm(k, x.m))}</td>`).join('')}</tr>`).join('')}
-        <tr class="bv-tot"><th scope="row">Total</th>${linhas.map((x) => `<td class="bv-num${x.m === o.m ? ' bv-mkt-sel' : ''}">${nf0.format(vm('mkt_total', x.m))}</td>`).join('')}</tr>
+        ${VERBA.map(([k, nome]) => `<tr><th scope="row">${esc(nome)}</th>${linhas.map((x) => `<td class="bv-num${x.m === o.m ? ' bv-mkt-sel' : ''}"${dc(k, x.m, nome)}>${nf0.format(vm(k, x.m))}</td>`).join('')}</tr>`).join('')}
+        <tr class="bv-tot"><th scope="row">Total</th>${linhas.map((x) => `<td class="bv-num${x.m === o.m ? ' bv-mkt-sel' : ''}"${dc('mkt_total', x.m, 'Verba total de marketing')}>${nf0.format(vm('mkt_total', x.m))}</td>`).join('')}</tr>
         <tr><th scope="row">% do faturamento</th>${linhas.map((x) => `<td class="bv-num${x.m === o.m ? ' bv-mkt-sel' : ''}">${res.mkt_pct && res.mkt_pct[x.m] != null ? nf0.format(res.mkt_pct[x.m] * 100) + '%' : '–'}</td>`).join('')}</tr>
       </tbody></table></div>` : '';
 

@@ -355,7 +355,7 @@ dash.calc('dre_tabela', {
       ['lucro_liquido', 'Lucro líquido', 'tot', ['receita_bruta', 'das', 'deducoes', 'cmv', 'variaveis', 'taxas_pagamento', 'marketing', 'bonificacoes', 'comerciais', 'administrativas', 'pessoal', 'sem_categoria', 'financeiro', 'impostos_lucro']],
     ];
     const rows = linhas.map(([codigo, nome, tipo, soma], ordem) => {
-      const row = { codigo, nome, tipo, ordem };
+      const row = { codigo, nome, tipo, ordem, soma: soma || null };
       let total = 0;
       for (const m of meses) {
         const x = (soma || [codigo]).reduce((s, c) => s + ((v[c] && v[c][m]) || 0), 0);
@@ -428,7 +428,7 @@ dash.calc('dre_tabela_caixa', {
       ['variacao_caixa', 'Variação de caixa no mês (geração + fora do resultado)', 'memo', [...op, 'financeiro', 'impostos_lucro', 'fora_entradas', 'fora_saidas']],
     ];
     return linhas.map(([codigo, nome, tipo, soma], ordem) => {
-      const row = { codigo, nome, tipo, ordem }; let total = 0;
+      const row = { codigo, nome, tipo, ordem, soma: soma || null }; let total = 0;
       for (const m of meses) { const x = (soma || [codigo]).reduce((s, c) => s + ((v[c] && v[c][m]) || 0), 0); row[m] = Math.round(x * 100) / 100; total += x; }
       row.total = Math.round(total * 100) / 100;
       return row;
@@ -842,4 +842,102 @@ dash.calc('marketing_resumo', {
         .on('pointerleave', () => { tip.style('display', 'none'); hl.style('opacity', 0); });
     },
   };
+})();
+
+/* ---------- Memória de cálculo: clicar em qualquer valor abre um painel com a base da conta ----------
+   Ordem do que aparece: (1) data-calc no elemento (JSON {t, s, v, fmt, f, p:[[rótulo, valor, fmt]], m, contas})
+   montado por quem desenhou o número; (2) se é linha de total, as linhas que somam; (3) o ⓘ da linha, da
+   coluna e do cartão; (4) de onde veio o dado (data-source / data-field / data-where). */
+(function () {
+  const esc = (t) => String(t == null ? '' : t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const BV = window.BV;
+  const fmtV = (x, f) => (x === null || x === undefined || (typeof x === 'number' && !isFinite(x)) ? '–' : typeof x !== 'number' ? esc(x)
+    : f === 'pct' ? BV.pct(x) : f === 'x' ? BV.dec(x) + '×' : f === 'un' ? BV.int(x) : f === 'dec' || f === 'dec2' ? BV.dec(x) : BV.brl(x));
+  const limpo = (el) => { if (!el) return ''; const c = el.cloneNode(true); c.querySelectorAll('.bv-info, .bv-info-pop, button, input, select').forEach((x) => x.remove()); return c.textContent.replace(/\s+/g, ' ').trim(); };
+  const infoDe = (el) => { const p = el && el.querySelector('.bv-info-pop'); return p ? p.textContent.replace(/\s+/g, ' ').trim() : ''; };
+  const ehValor = (el) => /\d/.test(el.textContent || '');
+  const SEL = 'td.bv-num, td.bv-pos, td.bv-neg, .bv-kpi-val, .bv-pkpi-val, .bv-stat-val, [data-calc], [data-field]';
+  let painel = null, selAtual = null;
+  const fechar = () => { if (painel) painel.hidden = true; if (selAtual) selAtual.classList.remove('bv-calc-sel'); selAtual = null; };
+  const colHeader = (td) => {
+    const tab = td.closest('table'); if (!tab || !tab.tHead) return null;
+    let idx = 0; for (const c of td.parentElement.children) { if (c === td) break; idx += c.colSpan || 1; }
+    const linha = tab.tHead.rows[tab.tHead.rows.length - 1]; let acc = 0;
+    for (const th of linha.children) { if (acc === idx) return th; acc += th.colSpan || 1; if (acc > idx) return th; }
+    return null;
+  };
+  function abrir(el) {
+    let calc = null;
+    if (el.dataset.calc) { try { calc = JSON.parse(el.dataset.calc); } catch (e) { calc = null; } }
+    const tr = el.closest('tr'), td = el.closest('td, th');
+    const rotCel = tr ? tr.querySelector('th, td') : null;
+    const rotLinha = rotCel && rotCel !== td ? limpo(rotCel) : '';
+    const th = td && td.tagName === 'TD' ? colHeader(td) : null;
+    const rotCol = th ? limpo(th) : '';
+    const card = el.closest('.bv-kpi, .bv-pkpi, .bv-stat, .bv-area-topo');
+    const rotCard = card ? limpo(card.querySelector('.bv-kpi-label, .bv-eyebrow, .bv-stat-rot')) : '';
+    const secao = el.closest('.bv-card, section');
+    const tituloSec = secao ? limpo(secao.querySelector('h3, h4, .bv-h3')) : '';
+    const titulo = calc && calc.t ? calc.t : rotLinha || rotCard || rotCol || tituloSec || 'Valor';
+    const sub = calc && calc.s ? calc.s : [rotLinha && rotCol ? rotCol : '', tituloSec && tituloSec !== titulo ? tituloSec : ''].filter(Boolean).join(' · ');
+    const valorTxt = calc && calc.v !== undefined ? fmtV(calc.v, calc.fmt) : esc(limpo(el) || el.textContent.trim());
+    let corpo = '';
+    if (calc && calc.f) corpo += `<p class="bv-proj-det-f">${esc(calc.f)}</p>`;
+    if (calc && calc.p && calc.p.length) corpo += `<table class="bv-table bv-proj-det-tab"><tbody>${calc.p.map(([r, x, f]) => `<tr><td>${esc(r)}</td><td class="bv-num">${fmtV(x, f || 'brl')}</td></tr>`).join('')}
+      <tr class="bv-tot"><th scope="row">= ${esc(titulo)}</th><td class="bv-num">${valorTxt}</td></tr></tbody></table>`;
+    // linha de total sem conta própria: as linhas da mesma coluna que formam o total
+    if (!(calc && calc.p && calc.p.length) && tr && td && td.tagName === 'TD' && (tr.classList.contains('bv-tot') || /^total\b/i.test(rotLinha))) {
+      const i = [...tr.children].indexOf(td), partes = [];
+      for (const r of (tr.parentElement ? tr.parentElement.rows : [])) {
+        if (r === tr || r.classList.contains('bv-tot') || r.classList.contains('bv-lote-grupo') || r.hidden || r.style.display === 'none') continue;
+        const c = r.children[i]; if (!c || !ehValor(c)) continue;
+        partes.push([limpo(r.children[0]), limpo(c)]);
+      }
+      if (partes.length) corpo += `<p class="bv-proj-det-f">Soma das linhas acima nesta coluna${rotCol ? ' (' + esc(rotCol) + ')' : ''}.</p><table class="bv-table bv-proj-det-tab"><tbody>${partes.map(([a, b]) => `<tr><td>${esc(a)}</td><td class="bv-num">${esc(b)}</td></tr>`).join('')}
+        <tr class="bv-tot"><th scope="row">= ${esc(titulo)}</th><td class="bv-num">${valorTxt}</td></tr></tbody></table>`;
+    }
+    // contas do Bling por trás do número
+    if (calc && calc.contas && calc.m) {
+      const sc = dash.data('projecao_saidas_contas');
+      if (sc.status === 'ok') {
+        const cs = sc.data.filter((c) => c.mes === calc.m && c.linha === calc.contas);
+        corpo += cs.length ? `<table class="bv-table bv-proj-det-tab"><thead><tr><th>Data</th><th>Conta no Bling</th><th class="bv-num">Valor</th></tr></thead><tbody>${cs.map((c) =>
+          `<tr><td>${BV.data(c.data)}</td><td>${esc(c.contato || '')}<span class="bv-est-forn">${esc(c.historico || '')}${c.em_aberto ? ' · em aberto' : ''} · ${esc(c.categoria || 'sem categoria')}</span></td><td class="bv-num">${BV.brl(Number(c.valor))}</td></tr>`).join('')}</tbody></table>`
+          : '<p class="bv-note">Nenhuma conta do Bling nesta linha no mês.</p>';
+      } else corpo += `<p class="bv-note">${sc.status === 'loading' ? 'Carregando as contas do Bling…' : 'As contas do Bling não foram liberadas para o seu perfil.'}</p>`;
+    }
+    // o que é cada coisa (ⓘ da linha, da coluna e do cartão)
+    const defs = [];
+    const add = (rot, txt) => { if (txt && !defs.some((x) => x[1] === txt) && !(calc && calc.f === txt)) defs.push([rot, txt]); };
+    add(rotLinha, infoDe(rotCel !== td ? rotCel : null));
+    add(rotCol, infoDe(th));
+    if (card) add(rotCard, infoDe(card));
+    if (defs.length) corpo += `<dl class="bv-calc-defs">${defs.map(([r, t]) => `${r ? `<dt>${esc(r)}</dt>` : ''}<dd>${esc(t)}</dd>`).join('')}</dl>`;
+    // de onde veio
+    const fonteEl = el.closest('[data-source]');
+    if (fonteEl && fonteEl.dataset.source) {
+      const nomes = window.BV_DADOS || {}, f = fonteEl.dataset.source;
+      corpo += `<p class="bv-note bv-calc-fonte">Dados: ${esc((nomes[f] && nomes[f][1]) || f)}${el.dataset.field ? ' · campo ' + esc(el.dataset.field) : ''}${el.dataset.where ? ' · ' + esc(el.dataset.where) : ''} (Supabase, sincronizado do Bling, Shopify, Inbazz e Meta).</p>`;
+    }
+    if (!corpo) corpo = '<p class="bv-proj-det-f">Sem memória de cálculo cadastrada para este número.</p>';
+    if (!painel) {
+      painel = document.createElement('aside'); painel.className = 'bv-proj-det bv-calc-det'; painel.setAttribute('role', 'dialog'); painel.setAttribute('aria-label', 'Como chegamos neste valor');
+      document.body.append(painel);
+      painel.addEventListener('click', (ev) => { if (ev.target.closest('[data-calc-fechar]')) fechar(); });
+    }
+    painel.innerHTML = `<div class="bv-proj-det-cab"><div>${sub ? `<span class="bv-eyebrow">${esc(sub)}</span>` : ''}<h3 class="bv-h4">${esc(titulo)}</h3><p class="bv-calc-valor">${valorTxt}</p></div>
+      <button type="button" class="bv-proj-det-x" data-calc-fechar aria-label="Fechar">×</button></div>${corpo}`;
+    painel.hidden = false;
+    if (selAtual) selAtual.classList.remove('bv-calc-sel'); selAtual = el; el.classList.add('bv-calc-sel');
+    painel.querySelector('[data-calc-fechar]').focus();
+  }
+  document.addEventListener('click', (ev) => {
+    const t = ev.target; if (!t.closest) return;
+    if (t.closest('button, a, input, select, textarea, label, .bv-info, [data-det], .bv-proj-det, .bv-tab, .bv-subtab, svg')) return;
+    const el = t.closest(SEL); if (!el || !ehValor(el)) return;
+    if (el.closest('thead')) return;
+    abrir(el);
+  });
+  document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && painel && !painel.hidden) fechar(); });
+  BV.abrirCalculo = abrir;
 })();

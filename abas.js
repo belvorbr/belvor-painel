@@ -80,6 +80,7 @@
     lotes_prod: ['Custos de produto', 'Lotes de produção e valor de industrialização'],
     sync: ['Sistema', 'Horário da última atualização dos dados'],
   };
+  window.BV_DADOS = DADOS;
   const GRUPOS = ['Vendas', 'PDV', 'Performance', 'Influência', 'Marketing', 'Financeiro', 'Custos de produto', 'Estoque', 'Sistema'];
   const abasDoPerfil = () => [...document.querySelectorAll('.bv-tab[data-papeis]')].map((b) => ({
     nome: b.dataset.tab === 'financeiro' ? 'Financeiro (DRE, CPV e Fluxo de caixa)' : b.dataset.tab === 'usuarios' ? 'Usuários (criar e mudar acessos)' : b.textContent.trim(),
