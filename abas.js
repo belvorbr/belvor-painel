@@ -78,10 +78,12 @@
     cpv_receita: ['Custos de produto', 'Receitas (ficha técnica) dos produtos'],
     cpv_sku: ['Custos de produto', 'Custo por SKU'],
     lotes_prod: ['Custos de produto', 'Lotes de produção e valor de industrialização'],
+    fichas_tecnicas: ['Produção', 'Fichas técnicas: insumos e quantidades de cada receita'],
+    fichas_preparo: ['Produção', 'Fichas técnicas: modo de preparo'],
     sync: ['Sistema', 'Horário da última atualização dos dados'],
   };
   window.BV_DADOS = DADOS;
-  const GRUPOS = ['Vendas', 'PDV', 'Performance', 'Influência', 'Marketing', 'Financeiro', 'Custos de produto', 'Estoque', 'Sistema'];
+  const GRUPOS = ['Vendas', 'PDV', 'Performance', 'Influência', 'Marketing', 'Financeiro', 'Custos de produto', 'Estoque', 'Produção', 'Sistema'];
   const abasDoPerfil = () => [...document.querySelectorAll('.bv-tab[data-papeis]')].map((b) => ({
     nome: b.dataset.tab === 'financeiro' ? 'Financeiro (DRE, CPV e Fluxo de caixa)' : b.dataset.tab === 'usuarios' ? 'Usuários (criar e mudar acessos)' : b.textContent.trim(),
     papeis: b.dataset.papeis.split(',').map((p) => p.trim()),

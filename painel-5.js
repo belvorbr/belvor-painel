@@ -1683,4 +1683,65 @@
         <tbody>${corpo}<tr class="bv-tot"><th scope="row">Total</th><td class="bv-num">${nf0.format(totUn)}</td><td class="bv-num">100%</td>${CANAIS.map(([c]) => `<td class="bv-num">${nf0.format(porCanal[c].un)}</td>`).join('')}<td class="bv-num">${BV.brl0(totRec)}</td><td class="bv-num">${pm(totRec, totUn)}</td></tr></tbody></table></div>
       <p class="bv-note">Pelos itens dos pedidos de venda do Bling no período escolhido no topo da Central. O desconto do pedido (cupom) é rateado entre os itens e o frete cobrado fica de fora: receita dos produtos + frete = faturamento. Caixa mista e kit degustação dividem as unidades e o valor igualmente entre os 4 sabores.</p>`;
   });
+
+  /* ---------- Fichas técnicas operacionais (perfil Produção, financeiro e admin) ---------- */
+  dash.loader('fichas_tecnicas', { description: 'Lê as fichas técnicas (insumos e quantidades de cada receita).', fn: ({ answer }) => bvLinhas(answer) });
+  dash.loader('fichas_preparo', { description: 'Lê o modo de preparo de cada ficha técnica.', fn: ({ answer }) => bvLinhas(answer) });
+  let fichaSel = null;
+  try { fichaSel = localStorage.getItem('bv-ficha'); } catch (e) { fichaSel = null; }
+  const dtBR = (iso) => (iso ? String(iso).slice(8, 10) + '/' + String(iso).slice(5, 7) + '/' + String(iso).slice(0, 4) : '');
+  const desenharFichas = (el) => {
+    const s = dash.data('fichas_tecnicas'), sp = dash.data('fichas_preparo');
+    if (s.status !== 'ok') {
+      el.innerHTML = '<p class="bv-note">' + (s.status === 'loading' ? 'Carregando as fichas técnicas…' : s.status === 'declined' ? 'As fichas técnicas não foram liberadas para o seu perfil. Peça ao admin o perfil Produção.' : 'Não foi possível carregar as fichas técnicas.') + '</p>';
+      return;
+    }
+    // a versão mais nova de cada sabor
+    const porCod = {};
+    for (const r of s.data) { const v = String(r.vigente_desde).slice(0, 10); if (!porCod[r.codigo] || v > porCod[r.codigo].v) porCod[r.codigo] = { v, linhas: [] }; }
+    for (const r of s.data) if (String(r.vigente_desde).slice(0, 10) === porCod[r.codigo].v) porCod[r.codigo].linhas.push(r);
+    const ORDEM = ['BMG-UN', 'BSC-UN', 'CBU-UN', 'CCP-UN'].filter((c) => porCod[c]);
+    if (!ORDEM.length) { el.innerHTML = '<p class="bv-note">Nenhuma ficha técnica cadastrada.</p>'; return; }
+    if (!porCod[fichaSel]) fichaSel = ORDEM[0];
+    const F = porCod[fichaSel], L = F.linhas.sort((a, b) => a.ordem - b.ordem), r0 = L[0];
+    const rend = Number(r0.rendimento_g), un = Number(r0.unidades), peso = Number(r0.peso_un_g);
+    const fmtQ = (q, m) => (Number(q) % 1 ? nf1.format(Number(q)) : nf0.format(Number(q))) + ' ' + (m === 'ml' ? 'ml' : 'g');
+    const linhas = L.map((x) => `<tr><td>${esc(x.nome_ficha)}${x.fornecido_por === 'fabrica' ? '<span class="bv-est-forn">Favo de Mel compra</span>' : x.fornecido_por === 'belvor' ? '<span class="bv-est-forn">Bëlvor compra</span>' : ''}</td>
+      <td class="bv-num" data-calc="${esc(JSON.stringify({ t: x.nome_ficha, s: SABOR_COD[fichaSel] || fichaSel, v: Number(x.quantidade), fmt: 'dec', f: 'Quantidade do insumo na receita (uma batelada), como na ficha técnica operacional.', p: [['Quantidade na receita', Number(x.quantidade), 'dec'], ['Rendimento da receita (g)', rend, 'dec']] }))}">${fmtQ(x.quantidade, x.medida)}</td>
+      <td class="bv-num" data-calc="${esc(JSON.stringify({ t: x.nome_ficha + ' por unidade', s: SABOR_COD[fichaSel] || fichaSel, v: Number(x.quantidade) / un, fmt: 'dec2', f: 'Quantidade na receita ÷ unidades que a receita rende.', p: [['Quantidade na receita', Number(x.quantidade), 'dec'], ['÷ unidades da receita', un, 'dec2']] }))}">${nf2.format(Number(x.quantidade) / un)} ${x.medida === 'ml' ? 'ml' : 'g'}</td>
+      <td class="bv-num">${nf1.format((Number(x.quantidade) / rend) * 100)}%</td></tr>`).join('');
+    const total = L.reduce((a, x) => a + Number(x.quantidade), 0);
+    const passos = sp.status === 'ok' ? sp.data.filter((p) => p.codigo === fichaSel && String(p.vigente_desde).slice(0, 10) === F.v).sort((a, b) => a.passo - b.passo) : [];
+    let n = 0;
+    const preparo = passos.length ? passos.map((p) => /^[A-ZÁÉÍÓÚÇÃÕÂÊ ]+ETAPA\b/.test(p.texto)
+      ? `<li class="bv-ficha-etapa">${esc(p.texto)}</li>` : `<li><span class="bv-ficha-n">${++n}</span> ${esc(p.texto).replace(/\(VALIDAR\)/g, '<mark class="bv-ficha-validar">validar</mark>')}</li>`).join('')
+      : `<li class="bv-note">${sp.status === 'loading' ? 'Carregando o modo de preparo…' : 'Sem modo de preparo cadastrado.'}</li>`;
+    el.innerHTML = `
+      <div class="bv-row"><div class="bv-ctrls bv-ficha-sabores" role="tablist" aria-label="Sabor">${ORDEM.map((c) => `<button type="button" class="dash-button" data-ficha="${c}" aria-pressed="${c === fichaSel}">${esc(SABOR_COD[c] || c)}</button>`).join('')}</div>
+        <button type="button" class="dash-button" data-ficha-imprimir>Imprimir ficha</button></div>
+      <h3 class="bv-h3">${esc(SABOR_COD[fichaSel] || r0.sku || fichaSel)}</h3>
+      <p class="bv-note">Vale a partir do lote de ${dtBR(F.v)} · ficha atualizada em ${dtBR(r0.atualizada_em)} · ${esc(r0.fonte || '')}</p>
+      <div class="bv-kpis">
+        <div class="bv-kpi"><span class="bv-kpi-label">Rendimento da receita</span><span class="bv-kpi-val" data-calc="${esc(JSON.stringify({ t: 'Rendimento da receita', v: rend, fmt: 'dec', f: 'Soma de todos os insumos da receita, em gramas (a água conta 1 g por ml).', p: [['Soma dos insumos', total, 'dec']] }))}">${nf0.format(rend)} g</span></div>
+        <div class="bv-kpi"><span class="bv-kpi-label">Peso por unidade</span><span class="bv-kpi-val">${nf0.format(peso)} g</span></div>
+        <div class="bv-kpi"><span class="bv-kpi-label">Unidades por receita</span><span class="bv-kpi-val" data-calc="${esc(JSON.stringify({ t: 'Unidades por receita', v: un, fmt: 'dec2', f: 'Rendimento ÷ peso de cada unidade.', p: [['Rendimento (g)', rend, 'dec'], ['÷ peso por unidade (g)', peso, 'dec']] }))}">${nf2.format(un)}</span></div>
+      </div>
+      <h4 class="bv-h4">Composição</h4>
+      <div class="bv-tw"><table class="bv-table bv-ficha-tab"><thead><tr><th>Insumo</th><th class="bv-num">Na receita</th><th class="bv-num">Por unidade</th><th class="bv-num">% da receita</th></tr></thead>
+        <tbody>${linhas}<tr class="bv-tot"><th scope="row">Total</th><td class="bv-num">${nf1.format(total)} g</td><td class="bv-num">${nf2.format(total / un)} g</td><td class="bv-num">100%</td></tr></tbody></table></div>
+      <h4 class="bv-h4">Modo de preparo</h4>
+      <ol class="bv-ficha-preparo">${preparo}</ol>
+      <p class="bv-note">Os passos marcados com "validar" ainda estão em teste na fábrica. Custos dos insumos ficam na aba Estoque e CPV, que só financeiro e admin veem.</p>`;
+  };
+  dash.draw('fichas', (el) => {
+    if (!el.dataset.ligado) {
+      el.dataset.ligado = '1';
+      el.addEventListener('click', (ev) => {
+        const b = ev.target.closest('[data-ficha]');
+        if (b) { fichaSel = b.dataset.ficha; try { localStorage.setItem('bv-ficha', fichaSel); } catch (e) { /* sem armazenamento */ } desenharFichas(el); return; }
+        if (ev.target.closest('[data-ficha-imprimir]')) window.print();
+      });
+    }
+    desenharFichas(el);
+  });
 })();

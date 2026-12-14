@@ -140,7 +140,7 @@
     if (ev === 'SIGNED_IN' && !iniciado) iniciar();
   });
 
-  const PAPEIS = { admin: 'Admin', financeiro: 'Financeiro', performance: 'Performance', influencia: 'MKT influência', comercial: 'Comercial', visao: 'Visão geral' };
+  const PAPEIS = { admin: 'Admin', financeiro: 'Financeiro', performance: 'Performance', influencia: 'MKT influência', comercial: 'Comercial', visao: 'Visão geral', producao: 'Produção (fichas técnicas)' };
   window.bvPapeisNomes = PAPEIS;
   async function iniciar() {
     if (recuperando) return;

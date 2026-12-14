@@ -521,3 +521,12 @@ thead [data-field] { cursor: default; }
 .bv-calc-defs dt { font-weight: 600; margin-top: 8px; }
 .bv-calc-defs dd { margin: 2px 0 0; color: var(--color-fg-muted, #999); }
 .bv-calc-fonte { margin-top: 10px; }
+
+/* fichas técnicas */
+.bv-ficha-sabores { flex-wrap: wrap; }
+.bv-ficha-preparo { list-style: none; padding: 0; margin: 0 0 12px; }
+.bv-ficha-preparo li { padding: 6px 0; border-bottom: 1px solid var(--color-border-line); line-height: 1.45; }
+.bv-ficha-preparo li.bv-ficha-etapa { font-weight: 600; letter-spacing: .04em; text-transform: uppercase; font-size: .82em; padding-top: 16px; border-bottom: none; color: var(--color-fg-muted, #999); }
+.bv-ficha-n { display: inline-block; min-width: 1.8em; font-variant-numeric: tabular-nums; color: var(--color-fg-muted, #999); }
+.bv-ficha-validar { background: none; color: inherit; border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; font-size: .8em; text-transform: uppercase; letter-spacing: .04em; }
+@media print { .bv-tabs, .bv-subtabs, .bv-ficha-sabores, [data-ficha-imprimir], header, .bv-proj-det { display: none !important; } .bv-sec:not(#fichas) { display: none !important; } }

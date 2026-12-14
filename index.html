@@ -7,9 +7,9 @@
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gloock&family=Lexend+Peta:wght@400;500&family=Libre+Franklin:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="brand-fonts.css?v=202612131907">
-<link rel="stylesheet" href="painel.css?v=202612131907">
-<link rel="stylesheet" href="site.css?v=202612131907">
+<link rel="stylesheet" href="brand-fonts.css?v=202612141011">
+<link rel="stylesheet" href="painel.css?v=202612141011">
+<link rel="stylesheet" href="site.css?v=202612141011">
 </head>
 <body>
 <header class="topo"><img src="simbolo-branco.png" alt="" class="simbolo"><img src="logo-branco.svg" alt="Bëlvor" class="logo"></header>
@@ -78,6 +78,7 @@
     <button class="bv-tab" role="tab" data-tab="financeiro" data-papeis="admin,financeiro" aria-selected="false">Financeiro</button>
     <button class="bv-tab" role="tab" data-tab="estoque_cpv" data-papeis="admin,financeiro" aria-selected="false">Estoque e CPV</button>
     <button class="bv-tab" role="tab" data-tab="marketing" data-papeis="admin,financeiro,visao,performance,influencia" aria-selected="false">Marketing</button>
+    <button class="bv-tab" role="tab" data-tab="fichas" data-papeis="admin,financeiro,producao" aria-selected="false">Fichas técnicas</button>
     <button class="bv-tab" role="tab" data-tab="projecao" data-papeis="admin,financeiro" aria-selected="false">Projeção</button>
     <button class="bv-tab" role="tab" data-tab="usuarios" data-papeis="admin" aria-selected="false">Usuários</button>
   </nav>
@@ -522,7 +523,7 @@
     </div>
 
     <div class="bv-card" id="cpv-receitas">
-      <span class="bv-eyebrow">Ficha técnica · insumos da receita, gramas e custo por unidade</span>
+      <span class="bv-eyebrow">Ficha técnica · insumos da receita, gramas e custo por unidade (ficha de 13/12/2026, vale a partir do lote de 21/12)</span>
       <div class="bv-tw">
         <table class="bv-table" data-draw="cpv-receita-tab" data-source="cpv_receita" data-row-key="insumo"></table>
       </div>
@@ -798,6 +799,13 @@
   </section>
 
   <!-- ============ PROJEÇÃO ============ -->
+  <!-- ============ FICHAS TÉCNICAS (perfil Produção) ============ -->
+  <section class="bv-sec" id="fichas" data-sec="fichas" hidden>
+    <h2 class="bv-h2">Fichas técnicas</h2>
+    <div class="bv-card"><div data-draw="fichas" data-source="fichas_tecnicas"><p class="bv-note">Carregando as fichas técnicas…</p></div>
+      <div hidden data-source="fichas_preparo"></div></div>
+  </section>
+
   <section class="bv-sec" id="projecao" data-sec="projecao" hidden>
     <div id="projecao-conteudo" data-draw="projecao" data-source="projecao"><p class="bv-note">Carregando a projeção…</p></div>
     <div hidden data-source="projecao_real"></div>
@@ -811,13 +819,13 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="runtime.js?v=202612131907"></script>
-<script src="painel-1.js?v=202612131907"></script>
-<script src="painel-2.js?v=202612131907"></script>
-<script src="painel-3.js?v=202612131907"></script>
-<script src="painel-4.js?v=202612131907"></script>
-<script src="painel-5.js?v=202612131907"></script>
-<script src="painel-6.js?v=202612131907"></script>
-<script src="abas.js?v=202612131907"></script>
+<script src="runtime.js?v=202612141011"></script>
+<script src="painel-1.js?v=202612141011"></script>
+<script src="painel-2.js?v=202612141011"></script>
+<script src="painel-3.js?v=202612141011"></script>
+<script src="painel-4.js?v=202612141011"></script>
+<script src="painel-5.js?v=202612141011"></script>
+<script src="painel-6.js?v=202612141011"></script>
+<script src="abas.js?v=202612141011"></script>
 </body>
 </html>
