@@ -83,6 +83,7 @@
     ['cupom_desc_infl', 'Desconto médio dos cupons de influência (%)', 'pct', 'Desconto médio que o comprador ganha nos cupons de influência: creators da Inbazz (5%) e cupons pessoais (LARABC 10%, MATHEUS15 15%, CAROL10 10% etc.). Em nov, R$ 494 de desconto sobre R$ 4.815 vendidos: 9,3% do preço cheio.'],
     ['cupom_interno_mes', 'Cupons internos e de campanha (R$ por mês)', 'brl', 'Desconto dos cupons que não são de influência: diretoria (40%), fundadores, leve 2 ou 3 caixas. Realizado: R$ 182 em out, R$ 829 em nov e R$ 220 até 11/12. Premissa: R$ 500 por mês.'],
     ['comissao_infl', 'Comissão dos creators (% da venda com cupom)', 'pct', 'Comissão paga ao creator na Inbazz sobre a venda com o cupom dele. Começou em 10% e desde 19/11 está em 5%. Aplicada sobre toda a meta, cupons pessoais inclusos, por segurança.'],
+    ['estoque_seguranca', 'Estoque de segurança (% da saída do mês seguinte)', 'pct', 'Reserva de produto acabado que sobra no fim de cada mês, a partir de jan/27, além da saída do mês seguinte. 64% = 1,65 (95% de chance de não faltar) × 39% de variação das saídas mensais (semanas de out a dez) × reposição em 1 mês. Cerca de 19 dias de venda.'],
     ['gateway', 'Taxa do gateway (% da receita e-commerce após cupom)', 'pct', 'Taxa média do meio de pagamento sobre a receita e-commerce já sem o cupom.'],
     ['displays_por_caixa', 'Displays por caixa master', 'dec', 'Quantos displays vêm em cada caixa master enviada aos PDVs.'],
     ['un_por_display', 'Unidades por display', 'dec', 'Unidades de brownie e cookie em cada display.'],
@@ -201,18 +202,22 @@
       if (p.codigo === 'BMG-UN' || p.codigo === 'BSC-UN') brownie[m] = (brownie[m] || 0) + (Number(p.unidades) || 0);
       ((lotes[dt] = lotes[dt] || {})[p.codigo] = Number(p.unidades) || 0);
     }
-    const un = {}, est = {}, sug = {}, demanda = {}; let S = est0;
+    // estoque de segurança: fração da saída do mês seguinte que fica de reserva no fim do mês (a partir de "desde")
+    const SSf = Number(d.param.estoque_seguranca) || 0, SSd = d.param.estoque_seguranca_desde || '';
+    const un = {}, est = {}, sug = {}, demanda = {}, seg = {}; let S = est0;
     for (let i = c; i < M.length; i++) {
       const di = dem(i) * (i === c ? fr : 1);
       let q;
       if (fixo[M[i]] !== undefined) q = fixo[M[i]];
       // a Favo de Mel produz em lotes de 4.800 unidades (1.200 por sabor): a sugestão arredonda para cima no múltiplo do lote
-      else { const falta = Math.max(0, Math.ceil(dem(i + 1) - (S - di))); q = falta > 0 ? Math.ceil(falta / LOTE_MIN) * LOTE_MIN : 0; sug[M[i]] = true; }
+      const ss = SSf > 0 && M[i] >= SSd ? Math.ceil(dem(i + 1) * SSf) : 0; seg[M[i]] = ss;
+      if (fixo[M[i]] !== undefined) { /* programada */ }
+      else { const falta = Math.max(0, Math.ceil(dem(i + 1) + ss - (S - di))); q = falta > 0 ? Math.ceil(falta / LOTE_MIN) * LOTE_MIN : 0; sug[M[i]] = true; }
       un[M[i]] = q; demanda[M[i]] = di; S = S + q - di; est[M[i]] = S;
     }
     // dias até o estoque de hoje acabar, no ritmo do mês atual
     const porDia = dem(c) / 30, diasCobre = porDia > 0 ? est0 / porDia : null;
-    return { un, est, sug, demanda, lotes, brownie, inicio: M[c], c, est0, dataCont, diasCobre, porDia };
+    return { un, est, sug, demanda, seg, lotes, brownie, inicio: M[c], c, est0, dataCont, diasCobre, porDia };
   }
   // pagamentos da produção por mês: para cada mês de venda, a produção é feita "antec" meses antes
   function pagamentosProducao(d, r0, antec, semEmbalagem, plano) {
@@ -332,6 +337,10 @@
     const ou = (m, k, x) => (ehReal(d, m) && R[m] && R[m][k] !== undefined ? Number(R[m][k]) : x);
     const anunc = d.saidas.find((s) => s.id === 'anuncios');
     const fatHist = { ...(P.fat_antes || {}) };
+    // aporte que paga as produções: a partir do mês "desde", o investidor paga o que sai de produção e embalagens
+    // em cada mês (fábrica, insumos, embalagens) até somar o valor combinado
+    const APR = P.aporte_producao && P.aporte_producao.valor && P.aporte_producao.modo === 'producao' ? P.aporte_producao : null;
+    let aporteResta = APR ? Number(APR.valor) : 0;
     let saldo = Number(P.saldo_inicial || 0), unPdvAnt = 0, fatAcum = 0;
     for (const m of M) {
       // PDV pela meta de receita (R$) dividida em lojas, grandes redes e distribuidor, cada um com seu preço
@@ -480,6 +489,13 @@
           ['PDV a 30 dias do mês', pdv30, 'brl'], ['Redes a 60 dias do mês', pdv60, 'brl'], ['Redes a 60 dias do mês anterior', pdv60Ant, 'brl']]);
         ecomAnt = recEcom; pdv7Ant = pdv7; pdv30Ant = pdv30; pdv60Ant2 = pdv60Ant; pdv60Ant = pdv60;
         put('recebido', m, recebido); put('a_receber', m, aReceber);
+      }
+      if (APR && m >= APR.desde && E.aportes) {
+        const cpvPago = -(((r['s:producao'] || {})[m] || 0) + ((r['s:embalagens'] || {})[m] || 0));
+        const ap = Math.max(0, Math.min(aporteResta, cpvPago)); aporteResta -= ap;
+        E.aportes[m] = Math.round(ap * 100) / 100;
+        D('e:aportes', m, 'O investidor paga as produções do mês (fábrica, insumos e embalagens que vencem no mês) até completar ' + BV.brl0(Number(APR.valor)) + '.',
+          [['Produção e embalagens pagas no mês', cpvPago, 'brl'], ['Aporte que ainda faltava no começo do mês', aporteResta + ap, 'brl'], ['Resta do aporte depois do mês', aporteResta, 'brl']]);
       }
       const resultado = bruta - fat + recebido + v(E.aportes, m) + saidas;
       // DAS: alíquota digitada (planilha antiga) ou efetiva do Simples pela receita dos últimos 12 meses
@@ -918,7 +934,7 @@
       ${cel(o.saldo, { t: 'Saldo do aporte', s: rotMes(o.m), v: o.saldo, f: 'Saldo do começo do mês − coberto pelo aporte.', p: [['Saldo no começo do mês', o.ini, 'brl'], ['− coberto pelo aporte', -o.usado, 'brl']] })}</tr>`).join('');
     const tot = (f) => linhas.reduce((a, o) => a + f(o), 0);
     const bt = (modo, rot) => `<button type="button" class="dash-button" data-acao="aporte-modo" data-modo="${modo}" aria-pressed="${aporteModo === modo || (modo === 'competencia' && comp)}">${rot}</button>`;
-    return `<div class="bv-card"><div class="bv-row"><span class="bv-eyebrow">Aporte de ${BV.brl0(A.valor)} diluído no CPV ${info('O aporte dos sócios de ' + rotMes(A.desde) + ' fica reservado para tudo o que forma o CPV: industrialização da Favo de Mel, recheios e coberturas, caseinato, outros insumos e embalagens. Por competência, o aporte cobre o custo do que é vendido e bonificado em cada mês. Por caixa, cobre as parcelas que vencem em cada mês (a produção é paga antes da venda). O dinheiro do aporte já está na linha de aportes da tabela; aqui só se mostra para onde ele vai.', 'Aporte diluído no CPV')}</span>
+    return `<div class="bv-card"><div class="bv-row"><span class="bv-eyebrow">Aporte de ${BV.brl0(A.valor)} diluído no CPV ${info('O aporte dos sócios de ' + rotMes(A.desde) + ' fica reservado para tudo o que forma o CPV: industrialização da Favo de Mel, recheios e coberturas, caseinato, outros insumos e embalagens. Por competência, o aporte cobre o custo do que é vendido e bonificado em cada mês. Por caixa, cobre as parcelas que vencem em cada mês (a produção é paga antes da venda). O investidor não aporta tudo de uma vez: a partir de ' + rotMes(A.desde) + ' ele paga, mês a mês, as parcelas de produção e embalagens que vencem (visão por caixa), até completar o valor. Esses pagamentos entram na linha de aportes da tabela.', 'Aporte diluído no CPV')}</span>
         <div class="bv-ctrls">${bt('competencia', 'Por competência')}${bt('caixa', 'Por caixa')}</div></div>
       <p class="bv-note">${comp ? 'Competência: CPV do que é vendido e bonificado em cada mês.' : 'Caixa: parcelas de fábrica, insumos e embalagens que vencem em cada mês.'} ${acabou ? `O aporte cobre o CPV de ${rotMes(M[0])} até <b>${rotMes(acabou)}</b>; depois, a operação cobre.` : `Até ${rotMes(M[M.length - 1])} o aporte cobre todo o CPV e sobram <b>${BV.brl0(saldo)}</b>.`} ${comp ? "CPV" : "CPV pago"} no período: ${BV.brl0(tot((o) => o.total))}.</p>
       <div class="bv-tw"><table class="bv-table bv-aporte-tab"><thead><tr><th>Mês</th>${GR.map(([, n]) => `<th class="bv-num">${esc(n)}</th>`).join('')}<th class="bv-num">Embalagens</th><th class="bv-num">${rotTot}</th><th class="bv-num">Coberto pelo aporte</th><th class="bv-num">Coberto pela operação</th><th class="bv-num">Saldo do aporte</th></tr></thead>
@@ -1063,6 +1079,8 @@
         partes = cs.map((x) => [`${BV.data(String(x.data).slice(0, 10))} · ${x.contato || ''} · ${x.historico || ''}${x.categoria === 'Empréstimo de sócios' ? ' (empréstimo)' : ''}`, Number(x.valor), 'brl']);
         if (!partes.length) partes = [['Nenhum aporte no Bling neste mês', 0, 'brl']];
       }
+      const dtE = ((res.__det || {})[chave] || {})[m];
+      if (dtE) { txt = dtE.f; partes = dtE.p; }
     } else {
       const L = LINHAS(d).find((x) => x.k === chave) || {};
       nome = L.nome || chave; f = L.f || 'brl'; valor = (res[chave] || {})[m];
@@ -1525,6 +1543,7 @@
       return `<tr><th scope="row">${rotMes(m)}</th><td class="bv-num">${nf0.format(ini)}</td>
         <td class="bv-num"><b>${nf0.format(pl.un[m])}</b><span class="bv-est-forn">${pl.sug[m] ? 'sugerida' : 'programada'}${pl.un[m] ? ' · ' + nf0.format(pl.un[m] / 4) + '/sabor' : ''}</span></td>
         <td class="bv-num">${nf0.format(pl.demanda[m])}</td><td class="bv-num${fim < 0 ? ' bv-est-neg' : ''}">${nf0.format(fim)}</td>
+        <td class="bv-num" data-calc="${esc(JSON.stringify({ t: 'Estoque de segurança', s: rotMes(m), v: (pl.seg || {})[m] || 0, fmt: 'un', f: 'Reserva que deve sobrar no fim do mês além da saída do mês seguinte: saída do mês seguinte × ' + nf0.format((Number(dN.param.estoque_seguranca) || 0) * 100) + '%.', p: [['Saída do mês seguinte', prox1 || 0, 'un'], ['× fator de segurança', Number(dN.param.estoque_seguranca) || 0, 'pct']] }))}">${(pl.seg || {})[m] ? nf0.format(pl.seg[m]) : '–'}</td>
         <td class="bv-num">${prox1 ? nf1.format(fim / prox1) : '·'}</td></tr>`;
     }).join('');
     // insumos e pagamentos do lote programado
@@ -1614,7 +1633,7 @@
       </div>
       ${falta ? `<p class="bv-est-alerta"><b>Atenção:</b> no ritmo da projeção, o estoque de hoje acaba por volta de ${dataBR(acaba)}, antes da produção de ${dataBR(prox)} chegar. Faltam cerca de ${nf0.format(Math.max(0, pl.porDia * ((new Date(prox) - new Date(acaba)) / 864e5)))} unidades até lá. A projeção de dezembro pode estar acima do ritmo real; confira as vendas do mês na Central.</p>` : ''}
       <h4 class="bv-h4">Produto acabado mês a mês ${info('Estoque início + produção − saída (vendas do site e do PDV + bonificações, pela projeção nova) = estoque fim. Mês com produção programada usa o que foi programado; os outros produzem o que falta para o estoque do fim do mês cobrir o mês seguinte, arredondado para cima em lotes de 4.800 unidades (1.200 de cada sabor), o mínimo da Favo de Mel. Esses mesmos números pagam a produção na Projeção, com os prazos de cada fornecedor.', 'Produto acabado mês a mês')}</h4>
-      <div class="bv-tw"><table class="bv-table"><thead><tr><th>Mês</th><th class="bv-num">Estoque início</th><th class="bv-num">Produção</th><th class="bv-num">Saída (vendas + bonif.)</th><th class="bv-num">Estoque fim</th><th class="bv-num">Cobre (meses)</th></tr></thead><tbody>${linhas}</tbody></table></div>
+      <div class="bv-tw"><table class="bv-table"><thead><tr><th>Mês</th><th class="bv-num">Estoque início</th><th class="bv-num">Produção</th><th class="bv-num">Saída (vendas + bonif.)</th><th class="bv-num">Estoque fim</th><th class="bv-num">Estoque de segurança ${info('Reserva para não faltar produto se as vendas vierem acima do previsto ou a produção atrasar. A produção sugerida garante que o estoque do fim do mês cubra a saída do mês seguinte mais essa reserva. Cálculo: 1,65 (95% de chance de não faltar) × 39% de variação das saídas no mês × prazo de reposição de 1 mês = 64% da saída do mês seguinte, cerca de 19 dias de venda. A variação vem das saídas semanais de out a dez (vendas e bonificações).', 'Estoque de segurança')}</th><th class="bv-num">Cobre (meses)</th></tr></thead><tbody>${linhas}</tbody></table></div>
       ${lote}`;
   }
   // filtro da tabela do lote: esconde as linhas que não batem e refaz os totais só com o que ficou visível
