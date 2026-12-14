@@ -137,62 +137,82 @@
     t.append(tb); tw.append(t); card.append(tw); return card;
   };
 
+  /* Acesso por aba: o admin marca as abas que cada pessoa vê. Liberar uma aba libera os dados que ela mostra.
+     Os perfis antigos ficam guardados só para quem já edita (metas, projeção, estoque); a tela não mostra mais perfis. */
   window.bvUsuarios = async () => {
     const c = document.getElementById('usuarios-conteudo'); if (!c) return;
-    const PAPEIS = window.bvPapeisNomes;
     const [{ data: lista, error }, { data: acessosRaw }, { data: mapaRaw }] = await Promise.all([sb.rpc('painel_usuarios_listar'), sb.rpc('painel_acessos_listar'), sb.rpc('painel_abas_datasets')]);
-    const mapa = mapaRaw || {};
-    const acessos = acessosRaw || [];
+    const acessos = acessosRaw || [], mapa = mapaRaw || {};
     c.replaceChildren();
     if (error) { c.append(el('p', 'bv-note', window.bvTraduz(error))); return; }
+    const ABAS = abasDoPerfil().filter((a) => a.id !== 'usuarios');
+    const rotulo = (a) => a.nome.split(' (')[0];
+    // abas que a pessoa vê hoje: pelos perfis guardados + liberadas uma a uma
+    const abasDe = (r) => (r.papeis || []).includes('admin') ? ABAS.map((a) => a.id) : ABAS.filter((a) => liberado(r.papeis || [], a.papeis) || (r.abas || []).includes(a.id)).map((a) => a.id);
+    let atual = null; // pessoa em edição (para manter os perfis antigos que ainda batem com as abas marcadas)
+
     const form = el('form', 'bv-card');
     form.append(el('h3', 'bv-h3', 'Adicionar ou alterar acesso'));
     const email = el('input', 'bv-input'); email.type = 'email'; email.required = true; email.placeholder = 'email@exemplo.com';
     const nome = el('input', 'bv-input'); nome.placeholder = 'Nome';
     const l1 = el('label', 'bv-campo', 'E-mail'); l1.append(email); const l2 = el('label', 'bv-campo', 'Nome'); l2.append(nome);
-    const checks = el('div', 'bv-checks'); const cb = {};
-    for (const [k, v] of Object.entries(PAPEIS)) { const l = el('label'); const i = el('input'); i.type = 'checkbox'; cb[k] = i; l.append(i, document.createTextNode(' ' + v)); checks.append(l); }
-    // abas liberadas só para esta pessoa, além das que os perfis dela já abrem
-    const checksAba = el('div', 'bv-checks'); const cba = {};
-    for (const a of abasDoPerfil().filter((x) => x.id !== 'usuarios')) { const l = el('label'); const i = el('input'); i.type = 'checkbox'; cba[a.id] = i; l.append(i, document.createTextNode(' ' + a.nome.split(' (')[0])); checksAba.append(l); }
-    const abasMarcadas = () => Object.keys(cba).filter((k) => cba[k].checked);
+    const checks = el('div', 'bv-checks'); const cba = {};
+    for (const a of ABAS) { const l = el('label'); const i = el('input'); i.type = 'checkbox'; cba[a.id] = i; l.append(i, document.createTextNode(' ' + rotulo(a))); checks.append(l); }
+    const adm = el('input'); adm.type = 'checkbox'; const ladm = el('label'); ladm.append(adm, document.createTextNode(' Administrador: vê todas as abas e cria usuários'));
     const ativo = el('input'); ativo.type = 'checkbox'; ativo.checked = true; const la = el('label'); la.append(ativo, document.createTextNode(' Acesso ativo'));
     const bt = el('button', 'bv-botao', 'Salvar'); bt.type = 'submit'; const m = el('p', 'bv-note');
     const previa = el('div');
-    const atualizaPrevia = () => {
-      const papeis = Object.keys(cb).filter((k) => cb[k].checked);
-      const tit = el('span', 'bv-eyebrow', ativo.checked ? 'O que será liberado ao salvar' : 'Acesso desativado: a pessoa não entra no painel');
-      previa.replaceChildren(tit);
-      if (ativo.checked) previa.append(resumoAcesso(papeis, acessos, abasMarcadas(), mapa));
+    const marcadas = () => Object.keys(cba).filter((k) => cba[k].checked);
+    const atualiza = () => {
+      for (const k in cba) { cba[k].disabled = adm.checked; if (adm.checked) cba[k].checked = true; }
+      previa.replaceChildren();
+      if (!ativo.checked) { previa.append(el('p', 'bv-note', 'Acesso desativado: a pessoa não entra no painel.')); return; }
+      const abas = adm.checked ? ABAS.map((a) => a.id) : marcadas();
+      if (!abas.length) { previa.append(el('p', 'bv-note', 'Nenhuma aba marcada: a pessoa entra e vê "sem acesso".')); return; }
+      const ds = new Set(abas.flatMap((x) => mapa[x] || []));
+      const porGrupo = {};
+      for (const d of acessos) if (adm.checked || ds.has(d.nome)) { const [g, n] = DADOS[d.nome] || ['Outros', d.nome]; (porGrupo[g] = porGrupo[g] || []).push(n); }
+      const box = el('div', 'bv-acesso'); const cd = el('div', 'bv-acesso-col'); cd.append(el('span', 'bv-eyebrow', 'Dados que a pessoa vai ver'));
+      for (const g of [...GRUPOS, 'Outros']) { if (!porGrupo[g]) continue; const det = el('details'); det.append(el('summary', null, `${g} · ${porGrupo[g].length}`)); const ul = el('ul'); for (const n of porGrupo[g]) ul.append(el('li', 'bv-sim', n)); det.append(ul); cd.append(det); }
+      box.append(cd); previa.append(box);
     };
-    for (const k in cb) cb[k].addEventListener('change', atualizaPrevia);
-    for (const k in cba) cba[k].addEventListener('change', atualizaPrevia);
-    ativo.addEventListener('change', atualizaPrevia);
-    atualizaPrevia();
-    form.append(l1, l2, el('span', 'bv-eyebrow', 'Perfis'), checks,
-      el('span', 'bv-eyebrow', 'Abas liberadas só para esta pessoa'), el('p', 'bv-note', 'Além das abas que os perfis já abrem. Liberar uma aba libera também os dados que ela mostra.'), checksAba, la, previa, bt, m,
+    for (const k in cba) cba[k].addEventListener('change', atualiza);
+    adm.addEventListener('change', atualiza); ativo.addEventListener('change', atualiza);
+    atualiza();
+    const limpar = () => { atual = null; email.value = ''; nome.value = ''; adm.checked = false; ativo.checked = true; for (const k in cba) cba[k].checked = false; atualiza(); };
+    form.append(l1, l2, el('span', 'bv-eyebrow', 'Abas que a pessoa vê'), el('p', 'bv-note', 'Marque as abas. Liberar uma aba libera também os dados que ela mostra.'), checks, ladm, la, previa, bt, m,
       el('p', 'bv-note', 'Depois de salvar, a pessoa abre o painel, clica em "Primeiro acesso: criar minha senha" com este e-mail e confirma pelo e-mail que recebe.'));
     form.addEventListener('submit', async (ev) => {
       ev.preventDefault();
-      const papeis = Object.keys(cb).filter((k) => cb[k].checked);
-      const { error: e } = await sb.rpc('painel_usuario_salvar', { p_email: email.value.trim(), p_nome: nome.value.trim() || null, p_papeis: papeis, p_ativo: ativo.checked, p_abas: abasMarcadas() });
-      if (e) m.textContent = window.bvTraduz(e); else window.bvUsuarios();
+      const abas = marcadas();
+      // perfis antigos: ficam só os que não abrem nenhuma aba desmarcada (eles guardam a permissão de editar)
+      const antigos = (atual && atual.email === email.value.trim().toLowerCase() ? atual.papeis || [] : []).filter((p) => p !== 'admin');
+      const mantidos = antigos.filter((p) => abasDoPerfil().filter((a) => a.id !== 'usuarios' && a.papeis.includes(p)).every((a) => abas.includes(a.id)));
+      const papeis = adm.checked ? ['admin'] : mantidos;
+      const { error: e } = await sb.rpc('painel_usuario_salvar', { p_email: email.value.trim(), p_nome: nome.value.trim() || null, p_papeis: papeis, p_ativo: ativo.checked, p_abas: adm.checked ? [] : abas });
+      if (e) m.textContent = window.bvTraduz(e); else { limpar(); window.bvUsuarios(); }
     });
+
     const card = el('div', 'bv-card'); card.append(el('h3', 'bv-h3', 'Quem tem acesso'));
     const tw = el('div', 'bv-tw'); const t = el('table', 'bv-table'); const th = el('thead'); const hr = el('tr');
-    for (const [h, cls] of [['E-mail', 'bv-txt'], ['Nome', 'bv-txt'], ['Perfis', 'bv-txt'], ['Abas que vê', 'bv-txt'], ['Ativo', 'bv-txt'], ['', 'bv-txt']]) hr.append(el('th', cls, h));
+    for (const h of ['E-mail', 'Nome', 'Abas que vê', 'Ativo', '']) hr.append(el('th', 'bv-txt', h));
     th.append(hr); t.append(th); const tb = el('tbody');
     for (const r of lista || []) {
       const tr = el('tr'); const ed = el('button', 'bv-link', 'editar'); ed.type = 'button';
-      ed.addEventListener('click', () => { email.value = r.email; nome.value = r.nome || ''; ativo.checked = r.ativo; for (const k in cb) cb[k].checked = (r.papeis || []).includes(k); for (const k in cba) cba[k].checked = (r.abas || []).includes(k); atualizaPrevia(); email.focus(); });
+      ed.addEventListener('click', () => {
+        atual = r; email.value = r.email; nome.value = r.nome || ''; ativo.checked = r.ativo; adm.checked = (r.papeis || []).includes('admin');
+        const vis = abasDe(r); for (const k in cba) cba[k].checked = vis.includes(k);
+        atualiza(); email.focus(); form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
       const td = el('td', 'bv-txt'); td.append(ed);
-      tr.append(el('td', 'bv-txt', r.email), el('td', 'bv-txt', r.nome || '—'), el('td', 'bv-txt', (r.papeis || []).map((p) => PAPEIS[p] || p).join(', ')),
-        el('td', 'bv-txt', r.ativo ? abasDoPerfil().filter((a) => liberado(r.papeis || [], a.papeis) || (r.abas || []).includes(a.id)).map((a) => a.nome.split(' (')[0] + (!liberado(r.papeis || [], a.papeis) ? ' (liberada)' : '')).join(', ') || '—' : 'nenhuma'),
+      const vis = abasDe(r);
+      tr.append(el('td', 'bv-txt', r.email), el('td', 'bv-txt', r.nome || '—'),
+        el('td', 'bv-txt', !r.ativo ? 'nenhuma' : (r.papeis || []).includes('admin') ? 'Todas (administrador)' : ABAS.filter((a) => vis.includes(a.id)).map(rotulo).join(', ') || '—'),
         el('td', 'bv-txt', r.ativo ? 'sim' : 'não'), td);
       tb.append(tr);
     }
     t.append(tb); tw.append(t); card.append(tw);
-    c.append(form, card, matriz(PAPEIS, acessos));
+    c.append(form, card);
   };
 
   window.bvIniciar();

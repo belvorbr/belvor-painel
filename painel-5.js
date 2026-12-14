@@ -26,6 +26,7 @@
   } });
   dash.loader('projecao', { description: 'Lê a projeção salva no Supabase (JSON com meses, premissas e saídas).', fn: lerProj });
   dash.loader('projecao_real', { description: 'Lê o realizado por mês (unidades, receita e gasto no Meta) e converte para número.', fn: ({ answer }) => {
+  dash.loader('projecao_aportes', { description: 'Lê os aportes e empréstimos de sócios recebidos (contas a receber do Bling).', fn: ({ answer }) => bvLinhas(answer) });
     let linhas = answer;
     if (!Array.isArray(answer)) {
       const t = typeof answer === 'string' ? answer : (answer && answer.result);
@@ -121,7 +122,7 @@
     org_receita: ['Venda orgânica (R$)', 'brl', 'Meta de receita de venda orgânica no mês (loja "Vendas orgânicas" do Bling: venda direta, WhatsApp, indicação), em reais. Soma na receita e-commerce.'],
     caixas_org: ['Caixas orgânicas no site (12 un)', 'dec', 'Caixas de 12 vendidas no site sem anúncio no mês (orgânico, indicação, influência).'],
     desconto_ecom: ['Desconto médio no site (%)', 'pct', 'Desconto sobre o preço cheio no mês. Na planilha, novembro (Black Friday) tem 10%.'],
-    aportes: ['Aportes sócios', 'brl', 'Dinheiro que os sócios colocam no mês.'],
+    aportes: ['Aportes sócios', 'brl', 'Dinheiro que os sócios colocam no mês (aportes e empréstimos). Até o mês atual vem do Bling: contas a receber nas categorias Aporte de Capital e Empréstimo de sócios, pela data do recebimento. Nos meses seguintes, o planejado.'],
     aliquota_das: ['Alíquota do DAS (%)', 'pct', 'Alíquota do Simples Nacional usada no mês (aba Parâmetros da planilha: 4,5% até novembro e 7,8% depois).'],
     reserva: ['Reserva de emergência', 'brl', 'Valor separado do caixa no mês para a reserva. Sai do saldo final.'],
     un_bonif: ['Unidades bonificadas', 'un', 'Unidades enviadas sem venda no mês (influenciadores, eventos, amostras, degustação). Entram na compra de produção.'],
@@ -173,12 +174,13 @@
   // contas do Bling por linha da projeção (para as parcelas de produção que já existem)
   const PRODUTO = { estoque: null, plano: null };
   let CONTAS = null;
+  let APORTES = null; // aportes e empréstimos de sócios recebidos (contas a receber do Bling)
   // lê os datasets de produção; devolve true se algo mudou
   const lerProducao = () => {
     const ok = (n) => { const s = dash.data(n); return s.status === 'ok' ? s.data : null; };
-    const a = ok('estoque_produto'), b = ok('producao_plano'), c = ok('projecao_saidas_contas');
-    const mudou = a !== PRODUTO.estoque || b !== PRODUTO.plano || c !== CONTAS;
-    PRODUTO.estoque = a; PRODUTO.plano = b; CONTAS = c;
+    const a = ok('estoque_produto'), b = ok('producao_plano'), c = ok('projecao_saidas_contas'), ap = ok('projecao_aportes');
+    const mudou = a !== PRODUTO.estoque || b !== PRODUTO.plano || c !== CONTAS || ap !== APORTES;
+    PRODUTO.estoque = a; PRODUTO.plano = b; CONTAS = c; APORTES = ap;
     return mudou;
   };
   // produção mês a mês pelo estoque de produto: o mês programado usa o que foi programado; nos outros,
@@ -294,6 +296,13 @@
     return { linhas, pag, pagDet, resumo, inicio: M[c] };
   }
   function calcular(d, prodBase) {
+    // aportes: do começo até o mês atual, o que entrou de fato no Bling (Aporte de Capital e Empréstimo de sócios);
+    // nos meses seguintes, o planejado
+    if (APORTES && d.entradas && d.entradas.aportes) {
+      // grava no próprio objeto para a tabela mostrar o mesmo número (e salvar o realizado junto)
+      const mesHoje = hojeSP().slice(0, 7), ap = d.entradas.aportes;
+      for (const m of d.meses) if (m <= mesHoje) ap[m] = Math.round((APORTES.filter((x) => x.mes === m).reduce((s, x) => s + (Number(x.valor) || 0), 0)) * 100) / 100;
+    }
     const P = d.param, E = d.entradas, M = d.meses, R = d.real || {};
     // compra da produção antecipada: o custo de produzir o que se vende no mês seguinte cai no mês atual
     const antec = Math.max(0, Math.round(Number(P.antecedencia_producao) || 0));
@@ -1045,6 +1054,12 @@
       nome = def[0]; f = def[1]; valor = v(d.entradas[e], m) * (SINAL[e] || 1);
       txt = (ehReal(d, m) ? 'Realizado no mês. ' : 'Premissa digitada na projeção. ') + def[2];
       partes = [['Valor', valor, f]];
+      if (e === 'aportes' && APORTES && m <= hojeSP().slice(0, 7)) {
+        const cs = APORTES.filter((x) => x.mes === m);
+        txt = 'Contas a receber do Bling nas categorias Aporte de Capital e Empréstimo de sócios, pela data do recebimento. Até o mês atual o painel usa sempre o que está no Bling.';
+        partes = cs.map((x) => [`${BV.data(String(x.data).slice(0, 10))} · ${x.contato || ''} · ${x.historico || ''}${x.categoria === 'Empréstimo de sócios' ? ' (empréstimo)' : ''}`, Number(x.valor), 'brl']);
+        if (!partes.length) partes = [['Nenhum aporte no Bling neste mês', 0, 'brl']];
+      }
     } else {
       const L = LINHAS(d).find((x) => x.k === chave) || {};
       nome = L.nome || chave; f = L.f || 'brl'; valor = (res[chave] || {})[m];
