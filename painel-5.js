@@ -1290,13 +1290,43 @@
     // memória de cálculo para o pop-up de valores (base.js)
     const dc = (k, m, nome, f) => { const o = res && res.__det && res.__det[k] ? res.__det[k][m] : null; const val = res && res[k] ? res[k][m] : null;
       return o ? ` data-calc="${esc(JSON.stringify({ t: nome, s: rotMes(m) + (ehReal(mktDados, m) ? ' · realizado' : ''), v: val, fmt: f || 'brl', f: o.f, p: o.p, m, contas: o.contas || null }))}"` : ''; };
+    // realizado de cada item da verba no mês (meses que já começaram): contas do Bling pela data de pagamento,
+    // gasto real do Meta pela API e bonificações que já saíram (produto + envio, menos o que voltou)
+    const mostraReal = passado || atual || o.real;
+    const scs = dash.data('projecao_saidas_contas'), contasMes = scs.status === 'ok' ? scs.data.filter((x) => x.mes === o.m) : [];
+    const doBling = (linha) => { const cs = contasMes.filter((x) => x.linha === linha); return { v: cs.reduce((s, x) => s + (Number(x.valor) || 0), 0),
+      p: cs.map((x) => [`${BV.data(String(x.data).slice(0, 10))} · ${x.contato || ''} · ${x.historico || ''}${x.em_aberto ? ' (em aberto)' : ''}`, Number(x.valor) || 0, 'brl']) }; };
+    const destinos = sr.status === 'ok' ? sr.data.filter((x) => x.mes === o.m) : [];
+    const dest = (d) => destinos.filter((x) => x.destino === d).reduce((s, x) => s + (Number(x.custo_total) || 0), 0);
+    const devol = inv ? Number(inv.devolucoes_custo) || 0 : 0;
+    const REAL = {
+      mkt_audiovisual: { ...doBling('conteudo'), f: 'Contas a pagar do Bling da linha Conteúdo e audiovisual, pela data de pagamento (em aberto, pelo vencimento).' },
+      mkt_designer: { ...doBling('designer'), f: 'Contas a pagar do Bling do designer (Gabriel Gaos), pela data de pagamento.' },
+      mkt_ads: { v: inv ? Number(inv.meta_ads) || 0 : 0, p: [['Gasto no Meta Ads no mês (API do Meta)', inv ? Number(inv.meta_ads) || 0 : 0, 'brl']], f: 'Gasto real no Meta Ads pela API, o mesmo do cartão Meta Ads acima.' },
+      mkt_infl: { v: dest('influencia'), p: destinos.filter((x) => x.destino === 'influencia').map((x) => [`${x.envios} envios · ${nf0.format(Number(x.un_usadas) || 0)} un`, Number(x.custo_total) || 0, 'brl']), f: 'Bonificações para influenciadores que já saíram no mês: produto (CPV) + envio.' },
+      mkt_amostras: (() => { const fb = doBling('frete_bonif'), cur = dest('curitiba'), out = dest('outros');
+        return { v: cur + out - devol + fb.v, p: [['Envios a Curitiba (eventos, amostras, degustação)', cur, 'brl'], ['Parcerias e outros', out, 'brl'], ['− produto que voltou de Curitiba', -devol, 'brl'], ['+ frete Cadência → Curitiba (Reunidas)', fb.v, 'brl']],
+          f: 'Bonificações de eventos, amostras e parcerias que já saíram (produto + envio), menos o que voltou, mais o frete de Curitiba pago no mês.' }; })(),
+      mkt_eventos: { ...doBling('eventos'), f: 'Contas a pagar do Bling da linha Eventos, amostras e PR, pela data de pagamento.' },
+      mkt_trade: null,
+    };
+    const realTot = Object.values(REAL).reduce((s, x) => s + (x ? x.v : 0), 0);
+    const celReal = (k, nome) => {
+      const r = REAL[k], plano = vm(k, o.m);
+      if (!r) return '<td class="bv-num">–</td><td class="bv-num">–</td><td class="bv-num">–</td>';
+      const calc = { t: nome + ' · realizado', s: rotMes(o.m) + (atual ? ' · até hoje' : ''), v: r.v, f: r.f, p: r.p.length ? r.p : [['Nada lançado no mês', 0, 'brl']] };
+      const saldo = plano - r.v;
+      return `<td class="bv-num" data-calc="${esc(JSON.stringify(calc))}">${BV.brl0(r.v)}</td>
+        <td class="bv-num">${plano > 0.5 ? nf0.format((r.v / plano) * 100) + '%' : '–'}</td>
+        <td class="bv-num${saldo < -0.5 ? ' bv-neg' : ''}" data-calc="${esc(JSON.stringify({ t: nome + ' · saldo', s: rotMes(o.m), v: saldo, f: 'Verba do mês − realizado. Negativo: gastou mais que a verba.', p: [['Verba do mês', plano, 'brl'], ['− realizado', -r.v, 'brl']] }))}">${BV.brl0(saldo)}</td>`;
+    };
     const roasMes = v(mktDados.entradas.roas || {}, o.m);
     const verbaMes = res ? `
       <h4 class="bv-h4">Verba de marketing · ${rotMes(o.m)}</h4>
-      <div class="bv-tw"><table class="bv-table bv-mkt-verba"><thead><tr><th>Item</th><th class="bv-num">Valor no mês</th><th class="bv-num">% da verba</th></tr></thead><tbody>
+      <div class="bv-tw"><table class="bv-table bv-mkt-verba"><thead><tr><th>Item</th><th class="bv-num">Verba do mês</th><th class="bv-num">% da verba</th>${mostraReal ? `<th class="bv-num">Realizado${atual ? " até hoje" : ""} ${info("Meta Ads pela API, bonificações que já saíram (produto + envio) e contas do Bling pagas no mês (audiovisual, designer, eventos, frete de Curitiba). Trade marketing não tem lançamento próprio no Bling.", "Realizado")}</th><th class="bv-num">% usado</th><th class="bv-num">Saldo ${info("Verba do mês − realizado. Negativo: gastou mais que a verba.", "Saldo")}</th>` : ""}</tr></thead><tbody>
         ${VERBA.map(([k, nome, campo, txt]) => `<tr><th scope="row">${esc(nome)} ${info(txt, nome)}${k === 'mkt_ads' ? ` <small>ROAS ${edita ? inp('roas', roasMes, 'ROAS do mês') : nf2.format(roasMes) + '×'} · vende ${BV.brl0(vm('mkt_ads', o.m) * roasMes)} na Shopify</small>` : ''}</th>
-          <td class="bv-num"${edita && campo ? "" : dc(k, o.m, nome)}>${edita && campo ? inp(campo, vm(k, o.m), nome) : BV.brl0(vm(k, o.m))}</td><td class="bv-num" data-calc="${esc(JSON.stringify({ t: nome + ' · % da verba', s: rotMes(o.m), v: vm('mkt_total', o.m) ? vm(k, o.m) / vm('mkt_total', o.m) : null, fmt: 'pct', f: 'Valor do item ÷ verba total de marketing do mês.', p: [[nome, vm(k, o.m), 'brl'], ['÷ verba total de marketing', vm('mkt_total', o.m), 'brl']] }))}">${vm('mkt_total', o.m) ? nf0.format((vm(k, o.m) / vm('mkt_total', o.m)) * 100) + '%' : '–'}</td></tr>`).join('')}
-        <tr class="bv-tot"><th scope="row">Verba total de marketing</th><td class="bv-num"${dc("mkt_total", o.m, "Verba total de marketing")}>${BV.brl0(vm('mkt_total', o.m))}</td><td class="bv-num">100%</td></tr>
+          <td class="bv-num"${edita && campo ? "" : dc(k, o.m, nome)}>${edita && campo ? inp(campo, vm(k, o.m), nome) : BV.brl0(vm(k, o.m))}</td><td class="bv-num" data-calc="${esc(JSON.stringify({ t: nome + ' · % da verba', s: rotMes(o.m), v: vm('mkt_total', o.m) ? vm(k, o.m) / vm('mkt_total', o.m) : null, fmt: 'pct', f: 'Valor do item ÷ verba total de marketing do mês.', p: [[nome, vm(k, o.m), 'brl'], ['÷ verba total de marketing', vm('mkt_total', o.m), 'brl']] }))}">${vm('mkt_total', o.m) ? nf0.format((vm(k, o.m) / vm('mkt_total', o.m)) * 100) + '%' : '–'}</td>${mostraReal ? celReal(k, nome) : ''}</tr>`).join('')}
+        <tr class="bv-tot"><th scope="row">Verba total de marketing</th><td class="bv-num"${dc("mkt_total", o.m, "Verba total de marketing")}>${BV.brl0(vm('mkt_total', o.m))}</td><td class="bv-num">100%</td>${mostraReal ? `<td class="bv-num">${BV.brl0(realTot)}</td><td class="bv-num">${vm("mkt_total", o.m) > 0.5 ? nf0.format((realTot / vm("mkt_total", o.m)) * 100) + "%" : "–"}</td><td class="bv-num${vm("mkt_total", o.m) - realTot < -0.5 ? " bv-neg" : ""}">${BV.brl0(vm("mkt_total", o.m) - realTot)}</td>` : ""}</tr>
         <tr><th scope="row">% do faturamento ${info('Verba total de marketing ÷ faturamento planejado do mês.', '% do faturamento')}</th><td class="bv-num"${dc('mkt_pct', o.m, '% do faturamento', 'pct')}>${res.mkt_pct && res.mkt_pct[o.m] != null ? nf1.format(res.mkt_pct[o.m] * 100) + '%' : '–'}</td><td class="bv-num">faturamento ${BV.brl0(vm('fat', o.m))}</td></tr>
       </tbody></table></div>
       <h4 class="bv-h4">Verba de marketing mês a mês</h4>
