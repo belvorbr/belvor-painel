@@ -150,14 +150,14 @@
     const { data: eu, error } = await sb.rpc('painel_eu');
     if (error) { iniciado = false; mostra('tela-login'); msg('#login-msg', traduz(error), 'erro'); return; }
     window.bvEu = eu;
-    const papeis = eu.papeis || [];
+    const papeis = eu.papeis || [], abasExtra = eu.abas || [];
     document.querySelectorAll('[data-quem-nome]').forEach((e) => { e.textContent = eu.nome || eu.email; });
     document.querySelectorAll('[data-quem-papeis]').forEach((e) => { e.textContent = papeis.map((p) => PAPEIS[p] || p).join(' · '); });
-    if (!papeis.length) { mostra('tela-sem-acesso'); return; }
+    if (!papeis.length && !abasExtra.length) { mostra('tela-sem-acesso'); return; }
     document.body.classList.add('logado');
     // abas e seções que o perfil pode ver
     document.querySelectorAll('[data-papeis]').forEach((e) => {
-      const ok = e.dataset.papeis.split(',').some((p) => papeis.includes(p.trim()));
+      const ok = e.dataset.papeis.split(',').some((p) => papeis.includes(p.trim())) || (!!e.dataset.tab && abasExtra.includes(e.dataset.tab));
       e.classList.toggle('bv-sem-acesso', !ok);
     });
     mostra('painel');
