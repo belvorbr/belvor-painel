@@ -1552,9 +1552,9 @@
     };
     let lote = '';
     if (lotesPlan.length) {
-      lote = `<label class="bv-lote-filtro">Filtrar item <input type="search" class="bv-proj-in" data-lote-filtro placeholder="ex.: recheio, caseinato, display" value="${esc(filtroLote)}"></label>`
+      lote = `<div class="bv-lote-bloco${loteCheio ? ' bv-lote-cheia' : ''}"><div class="bv-lote-topo"><label class="bv-lote-filtro">Filtrar item <input type="search" class="bv-proj-in" data-lote-filtro placeholder="ex.: recheio, caseinato, display" value="${esc(filtroLote)}"></label><button type="button" class="dash-button" data-lote-expandir aria-pressed="${loteCheio}">${loteCheio ? '✕ Fechar tela cheia' : '⤢ Expandir tabela'}</button></div>`
         + lotesPlan.map(montarLote).join('')
-        + `<p class="bv-note">Custo no CPV: tudo o que forma o custo das unidades, inclusive embalagens já pagas que saem do estoque. A pagar: só o que precisa ser comprado. ${si.status === 'ok' ? 'Estoque de insumos pela última contagem na Favo de Mel.' : 'Sem contagem de insumos: tudo aparece como a comprar.'} O spray desmoldante está zerado na contagem e não entra na ficha técnica: compre à parte.</p>`;
+        + `<p class="bv-note">Custo no CPV: tudo o que forma o custo das unidades, inclusive embalagens já pagas que saem do estoque. A pagar: só o que precisa ser comprado. ${si.status === 'ok' ? 'Estoque de insumos pela última contagem na Favo de Mel.' : 'Sem contagem de insumos: tudo aparece como a comprar.'} O spray desmoldante está zerado na contagem e não entra na ficha técnica: compre à parte.</p></div>`;
     }
     el.innerHTML = `
       <div class="bv-kpis">
@@ -1585,11 +1585,14 @@
       cpv.textContent = 'R$ ' + nf2.format(custo / tot);
     });
   };
+  let loteCheio = false;
   dash.draw('producao-plano', (el) => {
     if (el.contains(document.activeElement) && document.activeElement.matches('input')) return;
     if (!el.dataset.ligado) {
       el.dataset.ligado = '1';
       el.addEventListener('input', (ev) => { if (ev.target.matches('[data-lote-filtro]')) { filtroLote = ev.target.value; aplicarFiltroLote(el); } });
+      el.addEventListener('click', (ev) => { if (!ev.target.closest('[data-lote-expandir]')) return; loteCheio = !loteCheio; document.body.classList.toggle('bv-proj-travado', loteCheio); desenharProducao(el); aplicarFiltroLote(el); });
+      document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && loteCheio) { loteCheio = false; document.body.classList.remove('bv-proj-travado'); desenharProducao(el); aplicarFiltroLote(el); } });
     }
     const se = dash.data('estoque'); if (se.status === 'ok') ESTOQUE = se.data;
     desenharProducao(el); aplicarFiltroLote(el);
