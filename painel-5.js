@@ -22,7 +22,8 @@
       if (!m) throw new Error(typeof t === 'string' ? t.slice(0, 400) : 'Resposta inesperada do Supabase');
       linhas = JSON.parse(m[1]);
     }
-    return linhas.map((r) => ({ ...r, pagamento_dias: Array.isArray(r.pagamento_dias) ? r.pagamento_dias.map(Number) : String(r.pagamento_dias || '').replace(/[{}]/g, '').split(',').filter(Boolean).map(Number) }));
+    const arr = (x) => (Array.isArray(x) ? x.map(Number) : String(x || '').replace(/[{}]/g, '').split(',').filter(Boolean).map(Number));
+    return linhas.map((r) => ({ ...r, pagamento_dias: arr(r.pagamento_dias), pagamento_pesos: r.pagamento_pesos == null ? null : arr(r.pagamento_pesos) }));
   } });
   dash.loader('projecao', { description: 'Lê a projeção salva no Supabase (JSON com meses, premissas e saídas).', fn: lerProj });
   dash.loader('projecao_real', { description: 'Lê o realizado por mês (unidades, receita e gasto no Meta) e converte para número.', fn: ({ answer }) => {
@@ -185,6 +186,7 @@
   };
   // produção mês a mês pelo estoque de produto: o mês programado usa o que foi programado; nos outros,
   // produz o que falta para o estoque do fim do mês cobrir o mês seguinte (venda + bonificação)
+  const LOTE_MIN = 4800; // lote mínimo da Favo de Mel: 4.800 unidades, 1.200 de cada sabor
   function planoProducao(d, r0) {
     if (!PRODUTO.estoque || !PRODUTO.estoque.length || !r0) return null;
     const M = d.meses, c = M.indexOf(hojeSP().slice(0, 7)); if (c < 0) return null;
@@ -204,7 +206,8 @@
       const di = dem(i) * (i === c ? fr : 1);
       let q;
       if (fixo[M[i]] !== undefined) q = fixo[M[i]];
-      else { q = Math.max(0, Math.ceil(dem(i + 1) - (S - di))); sug[M[i]] = true; }
+      // a Favo de Mel produz em lotes de 4.800 unidades (1.200 por sabor): a sugestão arredonda para cima no múltiplo do lote
+      else { const falta = Math.max(0, Math.ceil(dem(i + 1) - (S - di))); q = falta > 0 ? Math.ceil(falta / LOTE_MIN) * LOTE_MIN : 0; sug[M[i]] = true; }
       un[M[i]] = q; demanda[M[i]] = di; S = S + q - di; est[M[i]] = S;
     }
     // dias até o estoque de hoje acabar, no ritmo do mês atual
@@ -280,7 +283,7 @@
           pedidos.push({ mes: M[i], chega: M[Math.min(M.length - 1, i + L)], qtd, valor: qtd * custoUn, atrasado: i === c && saldo - uso(i) * fracHoje < 0 });
           const parc = it.pagamento_dias && it.pagamento_dias.length ? it.pagamento_dias : [0];
           parc.forEach((dd, j) => {
-            const k = i + Math.floor((15 + Number(dd)) / 30), val = -(qtd * custoUn) / parc.length;
+            const k = i + Math.floor((15 + Number(dd)) / 30), val = -(qtd * custoUn) * (it.pagamento_pesos && it.pagamento_pesos.length === parc.length ? it.pagamento_pesos[j] : 1 / parc.length);
             if (k < M.length) { pag[M[k]] = (pag[M[k]] || 0) + val;
               (pagDet[M[k]] = pagDet[M[k]] || []).push([`${it.nome} · pedido de ${rotMes(M[i])}: ${nf0.format(qtd)} un × R$ ${(custoUn < 1 ? custoUn.toLocaleString('pt-BR', { maximumFractionDigits: 4 }) : nf2.format(custoUn))} · parcela ${j + 1}/${parc.length} ${Number(dd) ? 'em ' + dd + ' dias' : 'à vista'}`, val, 'brl']); }
           });
@@ -1462,15 +1465,16 @@
     }
     const F = fornDe((dN && dN.param) || {}), cuP = Number(dN && dN.param.custo_unidade) || 5.7, somaF = F.partes.reduce((a, p) => a + p[2], 0);
     const prazos = F.partes.map(([, nome, valor, ref, dias]) => `<tr><th scope="row">${esc(nome)}</th><td class="bv-num">R$ ${nf2.format(valor)}</td><td class="bv-num">${nf0.format((valor / cuP) * 100)}%</td><td>${dias.map((x) => x + ' dias').join(', ').replace(/^0 dias$/, 'à vista')}</td><td>${ref === 'producao' ? 'da produção (NF da fábrica)' : `da compra (${F.dias_insumos_antes} dias antes da produção)`}</td></tr>`).join('')
-      + `<tr><th scope="row">Embalagens (flowpack, berço, forminha, caixas, displays)</th><td class="bv-num">R$ ${nf2.format(Math.max(0, cuP - somaF))}</td><td class="bv-num">${nf0.format(Math.max(0, 1 - somaF / cuP) * 100)}%</td><td>parcelas de cada item</td><td>pagas na recompra, quando o estoque acaba (tabela acima)</td></tr>`;
+      + `<tr><th scope="row">Embalagens (flowpack, berço, forminha, caixas, displays)</th><td class="bv-num">R$ ${nf2.format(Math.max(0, cuP - somaF))}</td><td class="bv-num">${nf0.format(Math.max(0, 1 - somaF / cuP) * 100)}%</td><td>prazo de cada item abaixo</td><td>da compra, quando o estoque acaba (tabela acima)</td></tr>`
+      + s.data.map((it) => {
+        const dias = it.pagamento_dias && it.pagamento_dias.length ? it.pagamento_dias : [0];
+        const pes = it.pagamento_pesos && it.pagamento_pesos.length === dias.length ? it.pagamento_pesos : dias.map(() => 1 / dias.length);
+        const txt = dias.map((dd, j) => `${nf0.format(pes[j] * 100)}% ${Number(dd) ? 'em ' + dd + ' dias' : 'à vista'}`).join(', ');
+        return `<tr class="bv-prazo-item"><td>&nbsp;&nbsp;${esc(it.nome)}<span class="bv-est-forn">${esc(it.fornecedor || '')}</span></td><td class="bv-num">–</td><td class="bv-num">–</td><td>${esc(txt)}</td><td>do pedido, pelas compras no Bling</td></tr>`;
+      }).join('');
     const kpi = (rot, val, sub, txt) => `<div class="bv-kpi"><span class="bv-kpi-label">${rot} ${info(txt, rot)}</span><span class="bv-kpi-val">${val}</span><span class="bv-kpi-sub">${sub}</span></div>`;
     const tot = s.data.reduce((a, it) => a + (Number(it.valor_compra) || 0), 0);
     el.innerHTML = `
-      <div class="bv-kpis">
-        ${kpi('Embalagens em estoque', BV.brl0(valorEst), 'saldo de hoje × custo da última compra', 'Soma de cada item: saldo calculado (comprado − consumido, ou a contagem física) × custo por unidade da compra. Mostra quanto dinheiro está parado em embalagem.')}
-        ${kpi('Comprado em embalagens', BV.brl0(tot), s.data.length + ' itens', 'Valor das compras de embalagem que formam o estoque inicial de cada item (contas a pagar do Bling).')}
-        ${kpi('Próximo pedido', proxPedido ? rotMes(proxPedido.mes) : '—', proxPedido ? esc(proxPedido.nome) + ' · ' + nf0.format(proxPedido.qtd) + ' un' : 'nada a pedir no horizonte da projeção', 'Primeiro mês em que algum item precisa ser pedido para não faltar, pelo consumo da projeção nova e o prazo de entrega do fornecedor.')}
-      </div>
       <div class="bv-tw"><table class="bv-table bv-est-tab"><thead><tr>
         <th>Item</th>
         <th class="bv-num">Comprado ${info('Quantidade da compra que forma o estoque inicial (tiragem ou lote comprado).', 'Comprado')}</th>
@@ -1565,7 +1569,7 @@
         const dias = it.pagamento_dias && it.pagamento_dias.length ? it.pagamento_dias : [0];
         itens.push({ grupo, nome, forn: it.fornecedor || '', fonte: (it.comprado ? nf0.format(Number(it.comprado)) + ' un por ' + BV.brl(Number(it.valor_compra) || 0) : '') + (nota ? ' · ' + nota : ''), unid: 'un',
           nec, tem, comprar, preco: cuE, precoUn: 'un', custo: nec * cuE, pagar: comprar * cuE,
-          prazo: comprar < 0.5 ? 'do estoque (já pago)' : 'recompra: ' + dias.map((dd) => (Number(dd) ? dd + ' dias' : 'à vista')).join(' / ') });
+          prazo: comprar < 0.5 ? 'do estoque (já pago)' : 'recompra: ' + dias.map((dd, j) => (it.pagamento_pesos && it.pagamento_pesos.length === dias.length ? nf0.format(it.pagamento_pesos[j] * 100) + '% ' : '') + (Number(dd) ? dd + ' dias' : 'à vista')).join(' / ') });
       };
       emb('flowpack', 'Flowpack (bobina impressa)', tot * fp, 'Embalagem primária', '1 por unidade + ' + pct);
       emb('berco', 'Blister (berço)', tot * fp, 'Embalagem primária', '1 por unidade + ' + pct);
@@ -1606,10 +1610,10 @@
         ${kpi('Produto em estoque hoje', nf0.format(pl.est0) + ' un', porSabor + ' · contado em ' + dataBR(pl.dataCont), 'Contagem de produto acabado informada (tabela estoque_produto_contagem). É o ponto de partida do estoque mês a mês.')}
         ${kpi('Estoque de hoje cobre até', acaba ? dataBR(acaba) : '—', pl.porDia ? 'saída de ' + nf0.format(pl.porDia) + ' un/dia (projeção do mês)' : '', 'Estoque de hoje ÷ saída por dia do mês atual pela projeção nova (vendas do site e do PDV + bonificações).')}
         ${kpi('Próxima produção programada', prox ? dataBR(prox) : '—', prox ? nf0.format(Object.values(pl.lotes[prox]).reduce((a, x) => a + x, 0)) + ' un' : 'nenhuma', 'Produções programadas (tabela producao_plano).')}
-        ${kpi('Próxima produção sugerida', sugM ? rotMes(sugM) : '—', sugM ? nf0.format(pl.un[sugM]) + ' un · ' + nf0.format(pl.un[sugM] / 4) + ' por sabor' : '', 'Primeiro mês sem produção programada em que é preciso produzir: o estoque do fim do mês tem que cobrir a saída do mês seguinte.')}
+        ${kpi('Próxima produção sugerida', sugM ? rotMes(sugM) : '—', sugM ? nf0.format(pl.un[sugM]) + ' un · ' + nf0.format(pl.un[sugM] / 4) + ' por sabor' : '', 'Primeiro mês sem produção programada em que é preciso produzir: o estoque do fim do mês tem que cobrir a saída do mês seguinte. A quantidade é arredondada para cima em lotes de 4.800 unidades (1.200 de cada sabor), o mínimo da Favo de Mel.')}
       </div>
       ${falta ? `<p class="bv-est-alerta"><b>Atenção:</b> no ritmo da projeção, o estoque de hoje acaba por volta de ${dataBR(acaba)}, antes da produção de ${dataBR(prox)} chegar. Faltam cerca de ${nf0.format(Math.max(0, pl.porDia * ((new Date(prox) - new Date(acaba)) / 864e5)))} unidades até lá. A projeção de dezembro pode estar acima do ritmo real; confira as vendas do mês na Central.</p>` : ''}
-      <h4 class="bv-h4">Produto acabado mês a mês ${info('Estoque início + produção − saída (vendas do site e do PDV + bonificações, pela projeção nova) = estoque fim. Mês com produção programada usa o que foi programado; os outros produzem o que falta para o estoque do fim do mês cobrir o mês seguinte. Esses mesmos números pagam a produção na Projeção, com os prazos de cada fornecedor.', 'Produto acabado mês a mês')}</h4>
+      <h4 class="bv-h4">Produto acabado mês a mês ${info('Estoque início + produção − saída (vendas do site e do PDV + bonificações, pela projeção nova) = estoque fim. Mês com produção programada usa o que foi programado; os outros produzem o que falta para o estoque do fim do mês cobrir o mês seguinte, arredondado para cima em lotes de 4.800 unidades (1.200 de cada sabor), o mínimo da Favo de Mel. Esses mesmos números pagam a produção na Projeção, com os prazos de cada fornecedor.', 'Produto acabado mês a mês')}</h4>
       <div class="bv-tw"><table class="bv-table"><thead><tr><th>Mês</th><th class="bv-num">Estoque início</th><th class="bv-num">Produção</th><th class="bv-num">Saída (vendas + bonif.)</th><th class="bv-num">Estoque fim</th><th class="bv-num">Cobre (meses)</th></tr></thead><tbody>${linhas}</tbody></table></div>
       ${lote}`;
   }
