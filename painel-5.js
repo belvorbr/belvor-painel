@@ -383,6 +383,16 @@
         // quebra do cupom: no realizado, na proporção do projetado (sem projeção, tudo em influência)
         const k = real && Math.abs(tot) > 0.5 ? cupom / tot : 1;
         put('cupom_infl', m, real && Math.abs(tot) <= 0.5 ? cupom : -descInfl * k); put('cupom_int', m, -descInterno * k); put('cupom_camp', m, -descCamp * k);
+        // memória de cálculo de cada tipo de cupom
+        const pctCamp = Math.min(0.9, Math.max(0, v(E.desc_campanha, m)));
+        const prop = real ? [['Cupons do mês (realizado, pedidos do Bling)', cupom, 'brl'], ['Cupons projetados para o mês (todos os tipos)', tot, 'brl']] : [];
+        const txtReal = real ? ' Mês realizado: o total de cupons é o dos pedidos; a divisão entre os tipos segue a proporção do projetado.' : '';
+        D('cupom_infl', m, 'Desconto dos cupons de influência (creators da Inbazz e cupons pessoais). A meta de vendas com cupom já vem com o desconto: desconto = meta × desconto médio ÷ (1 − desconto).' + txtReal, [
+          ['Meta de vendas com cupom', metaCupom, 'brl'], ['× desconto médio dos cupons', dI, 'pct'], ['÷ (1 − desconto médio)', 1 - dI, 'pct'], ['= desconto projetado', -descInfl, 'brl'],
+          ...prop, ...(real && Math.abs(tot) > 0.5 ? [['× parte de influência no projetado', descInfl / -tot, 'pct']] : [])]);
+        D('cupom_int', m, 'Cupons internos e de fundadores: valor fixo por mês (premissa).' + txtReal, [['Cupons internos por mês (premissa)', -descInterno, 'brl'], ...prop, ...(real && Math.abs(tot) > 0.5 ? [['× parte dos internos no projetado', descInterno / -tot, 'pct']] : [])]);
+        D('cupom_camp', m, 'Campanhas de desconto do mês (leve 2 ou 3, datas especiais): vendas do site × % de desconto da campanha digitado para o mês.' + txtReal, [
+          ['Vendas do site no mês', vendaSite, 'brl'], ['× desconto de campanha do mês', pctCamp, 'pct'], ['= desconto projetado', -descCamp, 'brl'], ...prop, ...(real && Math.abs(tot) > 0.5 ? [['× parte das campanhas no projetado', descCamp / -tot, 'pct']] : [])]);
       }
       const comissao = ou(m, 'comissao', pelaMeta ? -metaCupom * (P.comissao_infl || 0) : -(recEcom + cupom) * (P.comissao || 0));
       const gateway = ou(m, 'gateway', -(recEcom + cupom) * (P.gateway || 0));
@@ -467,7 +477,7 @@
       if (porDestino) {
         const s = (id) => -((r['s:' + id] || {})[m] || 0);
         const mk = { mkt_audiovisual: s('conteudo'), mkt_designer: s('designer'), mkt_ads: ehReal(d, m) ? s('anuncios') : -(anunc ? v(anunc.valores, m) : 0),
-          mkt_infl: -(cpvInfl + envioInfl), mkt_amostras: -cpvCuritiba + (d.saidas.some((o) => o.id === 'frete_bonif') ? s('frete_bonif') : -freteCuritiba), mkt_eventos: s('eventos'), mkt_trade: s('trade') };
+          mkt_infl: -(cpvInfl + envioInfl), mkt_amostras: -cpvCuritiba + (d.saidas.some((o) => o.id === 'frete_bonif') ? s('frete_bonif') : -freteCuritiba), mkt_eventos: s('eventos'), mkt_trade: s('trade'), mkt_inbazz: s('inbazz') };
         mk.mkt_total = Object.values(mk).reduce((a, x) => a + x, 0);
         mk.mkt_pct = fat > 0.5 ? mk.mkt_total / fat : null;
         Object.entries(mk).forEach(([k, x]) => put(k, m, x));
@@ -477,6 +487,7 @@
         copia('mkt_designer', 'designer', 'Mesma saída da linha Designer (Gabriel Gaos) da Projeção.');
         copia('mkt_eventos', 'eventos', 'Mesma saída da linha Eventos, amostras e PR da Projeção.');
         copia('mkt_trade', 'trade', 'Mesma saída da linha Trade marketing da Projeção.');
+        copia('mkt_inbazz', 'inbazz', 'Mesma saída da linha Inbazz da Projeção (plataforma de marketing de influência).');
         if (ehReal(d, m)) copia('mkt_ads', 'anuncios', 'Gasto no Meta do mês.');
         else D('mkt_ads', m, 'Verba de ads digitada na projeção (o investimento do mês, não a saída de caixa do cartão).', [['Verba de ads (Meta)', mk.mkt_ads, 'brl'], ['× ROAS do mês', v(E.roas, m), 'x'], ['= vendas esperadas na Shopify', mk.mkt_ads * v(E.roas, m), 'brl']]);
         D('mkt_infl', m, 'Produto: unidades para influenciadores × CPV da caixa de e-commerce. Frete: envios (1 caixa de 12 por creator) × frete por envio. Unidades = meta de vendas com cupom ÷ venda por unidade enviada.', [
@@ -487,7 +498,7 @@
           ['Unidades de eventos, amostras e parcerias', unCuritiba, 'un'], ['× CPV do PDV', P.cpv_pdv || P.custo_unidade || 0, 'dec2'], ['= produto', -cpvCuritiba, 'brl'],
           ['+ frete Cadência → Curitiba', mk.mkt_amostras + cpvCuritiba, 'brl']]);
         D('mkt_total', m, 'Soma dos itens da verba de marketing do mês.', [['Audiovisual (Polaris)', mk.mkt_audiovisual, 'brl'], ['Designer', mk.mkt_designer, 'brl'], ['Verba de ads (Meta)', mk.mkt_ads, 'brl'],
-          ['Influenciadores (produtos + frete)', mk.mkt_infl, 'brl'], ['Produtos de amostra', mk.mkt_amostras, 'brl'], ['Eventos e PR', mk.mkt_eventos, 'brl'], ['Trade marketing', mk.mkt_trade, 'brl']]);
+          ['Influenciadores (produtos + frete)', mk.mkt_infl, 'brl'], ['Produtos de amostra', mk.mkt_amostras, 'brl'], ['Eventos e PR', mk.mkt_eventos, 'brl'], ['Trade marketing', mk.mkt_trade, 'brl'], ['Inbazz (plataforma de influência)', mk.mkt_inbazz, 'brl']]);
         D('mkt_pct', m, 'Verba total de marketing ÷ faturamento do mês.', [['Verba total de marketing', mk.mkt_total, 'brl'], ['÷ faturamento', fat, 'brl']]);
       }
       // caixa: com prazos, troca o faturamento do mês pelo que de fato entra no mês
@@ -559,6 +570,29 @@
       {
         const unV = unEcom + unPdv, unT = unV + unBonif, cpvV = unT > 0 ? cpvComp * (porDestino ? (cpvComp - (cpvInfl + cpvCuritiba) * fatorPerda) / cpvComp : unV / unT) : 0;
         put('dre_cpv_venda', m, cpvV); put('dre_cpv_bonif', m, cpvComp - cpvV); put('dre_base_das', m, baseDas);
+        // memória de cálculo: quantas unidades, a que custo, e a perda de produção
+        const cu = Number(P.custo_unidade || 0), ehR = ehReal(d, m) && R[m];
+        const perdaP = fatorPerda > 1 ? [[`× perda de produção (${nf0.format(perdaDe(P) * 100)}% sobre insumos e embalagens, que são ${nf0.format((1 - fabUnP / (cu || 1)) * 100)}% do custo)`, fatorPerda, 'x']] : [];
+        const origemV = ehR && R[m].un_ecom !== undefined ? ' Mês realizado: unidades dos pedidos do Bling.' : ' Unidades da projeção (e-commerce pela verba de anúncios × ROAS + venda orgânica; PDV pela meta de receita ÷ preço de cada cliente).';
+        if (porDestino) {
+          D('dre_cpv_venda', m, 'Unidades vendidas no mês × custo de produção por unidade (fábrica, insumos e embalagem), com a perda de produção. O produto bonificado fica nas bonificações.' + origemV, [
+            ['Unidades vendidas no e-commerce', unEcom, 'un'], ['+ unidades vendidas no PDV', unPdv, 'un'], ['= unidades vendidas', unV, 'un'],
+            ['× custo de produção por unidade (R$)', cu, 'dec2'], ['= custo sem a perda', -unV * cu, 'brl'], ...perdaP]);
+          const cpvE = Number(P.cpv_ecom || P.custo_unidade || 0), cpvP = Number(P.cpv_pdv || P.custo_unidade || 0);
+          const infl = ehR && R[m].un_infl !== undefined ? [['Unidades enviadas a influenciadores (realizado, Bling)', unInfl, 'un']]
+            : manual ? [['Unidades para influenciadores (digitadas no plano do mês)', unInfl, 'un']]
+              : [['Meta de vendas com cupom de influência', metaCupom, 'brl'], ['÷ venda com cupom esperada por unidade enviada (R$)', retorno || 0, 'dec2'], ['= unidades para influenciadores', unInfl, 'un']];
+          D('dre_cpv_bonif', m, 'Quantos produtos vão ser bonificados e quanto custam. Influenciadores recebem caixa de e-commerce (12 unidades por creator) e são contados pelo CPV da caixa; eventos, amostras e parcerias vão em display, pelo CPV do PDV. O frete desses envios está nas linhas de frete das bonificações, logo abaixo.', [
+            ...infl, ['= envios (caixas de 12, 1 por creator)', unInfl / 12, 'dec'], ['× CPV da caixa de e-commerce (R$/un)', cpvE, 'dec2'], ['= produto para influenciadores', cpvInfl, 'brl'],
+            ['Unidades para eventos', v(E.bonif_eventos, m), 'un'], ['+ amostras', v(E.bonif_amostras, m), 'un'], ['+ parcerias e outras', v(E.bonif_outros, m), 'un'],
+            ['= unidades de eventos, amostras e parcerias', unCuritiba, 'un'], ['× CPV do PDV (R$/un)', cpvP, 'dec2'], ['= produto de eventos e amostras', cpvCuritiba, 'brl'],
+            ['Total de unidades bonificadas', unInfl + unCuritiba, 'un'], ['Custo sem a perda', cpvInfl + cpvCuritiba, 'brl'], ...perdaP]);
+        } else {
+          D('dre_cpv_venda', m, 'Parte do CPV do mês que é de unidades vendidas.', [['Unidades vendidas', unV, 'un'], ['Unidades bonificadas', unBonif, 'un'], ['CPV do mês', cpvComp, 'brl'], ['× unidades vendidas ÷ total', unT > 0 ? unV / unT : 0, 'pct']]);
+          D('dre_cpv_bonif', m, 'Parte do CPV do mês que é de unidades bonificadas.', [['Unidades bonificadas', unBonif, 'un'], ['Unidades vendidas', unV, 'un'], ['CPV do mês', cpvComp, 'brl'], ['× unidades bonificadas ÷ total', unT > 0 ? unBonif / unT : 0, 'pct']]);
+        }
+        D('cpv_comp', m, 'CPV do mês: unidades vendidas e bonificadas × custo de cada formato, com a perda de produção.', [
+          ['Unidades vendidas', unV, 'un'], ['CPV dos vendidos', -cpvV, 'brl'], ['Unidades bonificadas', unBonif, 'un'], ['CPV dos bonificados', -(cpvComp - cpvV), 'brl']]);
       }
       if (!interno) {
         const rl = (k) => ehReal(d, m) && R[m] && R[m][k] !== undefined;
@@ -730,7 +764,7 @@
   const GRUPOS_SAIDA = [
     ['g:s_prod', 'Produção e embalagens', ['producao', 'embalagens', 'pdv'], 'Compras de produção (fábrica e insumos, pelas parcelas de cada fornecedor) e recompras de embalagem.'],
     ['g:s_log', 'Frete e logística', ['frete', 'cadencia_fixo', 'cadencia'], 'Frete de envio ao cliente (Mandaê) e o fulfillment da Cadência.'],
-    ['g:s_mkt', 'Marketing', ['anuncios', 'designer', 'conteudo', 'eventos', 'trade', 'envio_infl', 'frete_bonif'], 'Anúncios, designer, conteúdo, eventos, trade marketing e fretes das bonificações. O produto bonificado está na produção.'],
+    ['g:s_mkt', 'Marketing', ['anuncios', 'designer', 'conteudo', 'eventos', 'trade', 'inbazz', 'envio_infl', 'frete_bonif'], 'Anúncios, designer, conteúdo, eventos, trade marketing, Inbazz (plataforma de influência) e fretes das bonificações. O produto bonificado está na produção.'],
     ['g:s_com', 'Comercial', ['comissao_rep'], 'Comissão dos representantes.'],
     ['g:s_adm', 'Administrativo e pessoal', ['softwares', 'contabilidade', 'juridico', 'pessoal', 'deslocamento'], 'Softwares, contabilidade, jurídico, salários e deslocamento.'],
     ['g:s_fin', 'Empréstimos de sócios', ['emprestimo'], 'Devolução de empréstimos de sócios: sai do caixa, mas não é custo.'],
@@ -900,14 +934,14 @@
 
   /* ---------- projeção em formato de DRE (competência), com camadas ----------
      Exatamente as linhas da DRE do Financeiro (base.js, dre_tabela), na mesma ordem e com os mesmos nomes.
-     Vendas pelo mês do pedido, CMV do que foi vendido, despesas do mês. Fora: compras de produção e embalagem
-     (viram CMV), aportes e empréstimos de sócios. */
+     Vendas pelo mês do pedido, CPV do que foi vendido, despesas do mês. Fora: compras de produção e embalagem
+     (viram CPV), aportes e empréstimos de sócios. */
   function dreLinhas(res) {
     const tem = (id) => d.saidas.some((s) => s.id === id);
     const nomeS = (id) => (d.saidas.find((s) => s.id === id) || {}).nome || id;
     const GR = {
       variaveis: ['comissao_rep', 'frete', 'cadencia', 'pdv'],
-      marketing: ['anuncios', 'designer', 'conteudo', 'eventos', 'trade'],
+      marketing: ['anuncios', 'designer', 'conteudo', 'eventos', 'trade', 'inbazz'],
       bonificacoes: ['envio_infl', 'frete_bonif'],
       comerciais: ['cadencia_fixo', 'deslocamento'],
       administrativas: ['softwares', 'contabilidade', 'juridico'],
@@ -929,13 +963,13 @@
       { id: 'dre:aliq', k: 'aliq_auto', nome: 'Alíquota efetiva', pai: 'dre:das', f: 'pct', semTot: 1 },
       { id: 'dre:deducoes', nome: '(−) Devoluções e descontos', tipo: 'linha', zero: 1, info: 'Devoluções de vendas. Não são projetadas: ficam em zero.' },
       { id: 'dre:receita_liquida', nome: 'Receita líquida', tipo: 'sub', soma: ate('cmv') },
-      { id: 'dre:cmv', k: 'dre_cpv_venda', nome: '(−) CMV (unidades vendidas × custo por unidade)', tipo: 'linha', info: 'Unidades vendidas no mês × custo por unidade (fábrica, insumos e embalagens), com a perda de produção. O produto bonificado fica em bonificações.' },
+      { id: 'dre:cmv', k: 'dre_cpv_venda', nome: '(−) CPV (unidades vendidas × custo por unidade)', tipo: 'linha', info: 'Unidades vendidas no mês × custo por unidade (fábrica, insumos e embalagens), com a perda de produção. O produto bonificado fica em bonificações.' },
       { id: 'dre:lucro_bruto', nome: 'Lucro bruto', tipo: 'sub', soma: ate('variaveis') },
       { id: 'dre:variaveis', nome: '(−) Despesas variáveis de venda', tipo: 'linha', grupo: 1, info: 'Comissões, frete de envio ao cliente, Cadência por pedido e custos do PDV.' },
       { id: 'dre:com', k: 'comissao', nome: 'Comissão de influenciadores', pai: 'dre:variaveis' }, ...grupo('variaveis'),
       { id: 'dre:taxas_pagamento', k: 'gateway', nome: '(−) Taxas da Vindi (retidas no repasse)', tipo: 'linha', info: 'Taxa do gateway sobre as vendas do site.' },
       { id: 'dre:margem_contribuicao', nome: 'Margem de contribuição', tipo: 'sub', soma: ate('marketing') },
-      { id: 'dre:marketing', nome: '(−) Marketing (Meta Ads, conteúdo, influência…)', tipo: 'linha', grupo: 1, info: 'Anúncios, designer, conteúdo, eventos e trade.' }, ...grupo('marketing'),
+      { id: 'dre:marketing', nome: '(−) Marketing (Meta Ads, conteúdo, influência…)', tipo: 'linha', grupo: 1, info: 'Anúncios, designer, conteúdo, eventos, trade e a Inbazz (plataforma de marketing de influência).' }, ...grupo('marketing'),
       { id: 'dre:bonificacoes', nome: '(−) Marketing: bonificações enviadas', tipo: 'linha', grupo: 1, info: 'Produto bonificado (influenciadores, eventos e amostras) ao custo por unidade, mais o envio.' },
       { id: 'dre:bonif_prod', k: 'dre_cpv_bonif', nome: 'Produto bonificado (ao custo)', pai: 'dre:bonificacoes' }, ...grupo('bonificacoes'),
       { id: 'dre:comerciais', nome: '(−) Comerciais e logística fixa', tipo: 'linha', grupo: 1, info: 'Parte fixa da Cadência e deslocamento.' }, ...grupo('comerciais'),
@@ -965,11 +999,13 @@
   }
 
   function dreTabela() {
-    const res = calcular(d), M = d.meses, A = anos(), L = dreLinhas(res), por = Object.fromEntries(L.map((x) => [x.id, x]));
+    const res = calcular(d), M = d.meses, L = dreLinhas(res), por = Object.fromEntries(L.map((x) => [x.id, x]));
+    // total de um ano cheio: os 12 primeiros meses da projeção (ou todos, se forem menos de 12)
+    const P12 = M.slice(0, 12), rotP12 = `${rotMes(P12[0])} a ${rotMes(P12[P12.length - 1])}`;
     const nivel = (x) => (x.pai ? 1 + nivel(por[x.pai] || {}) : 0);
     const aberto = (id) => abertos.has(id);
     let h = '<thead><tr><th class="bv-proj-item">Linha</th>' + M.map((m) => `<th class="bv-num${ehReal(d, m) ? ' bv-proj-mreal' : ''}">${rotMes(m)}${ehReal(d, m) ? '<small>realizado</small>' : ''}</th>`).join('')
-      + A.map((a) => `<th class="bv-num bv-proj-tot">Total ${a}</th>`).join('') + '</tr></thead><tbody>';
+      + `<th class="bv-num bv-proj-tot">Total ${P12.length} meses<small>${rotP12}</small></th></tr></thead><tbody>`;
     const visivel = (x) => !x.pai || (aberto(x.pai) && visivel(por[x.pai] || {}));
     for (const x of L) {
       if (!visivel(x)) continue;
@@ -986,12 +1022,16 @@
         const calc = { t: x.nome, s: rotMes(m), v: v0, fmt: f, f: x.grupo ? 'Soma das linhas deste grupo.' : x.soma ? 'Soma das linhas da DRE acima (custos já negativos).' : x.tipo === 'pct' ? 'Lucro líquido ÷ receita bruta.' : (x.info || ''), p: partes.filter((p) => p[1] !== null && Math.abs(p[1]) > 0.004) };
         h += `<td class="bv-num${neg}${pos}${mr}" data-calc="${esc(JSON.stringify(calc))}">${t}</td>`;
       }
-      for (const a of A) {
-        const ms = M.filter((m) => m.startsWith(a));
-        let t;
-        if (x.tipo === 'pct') { const rb = ms.reduce((s, m) => s + por['dre:receita_bruta'].vals[m], 0), ro = ms.reduce((s, m) => s + por['dre:lucro_liquido'].vals[m], 0); t = rb > 0.5 ? ro / rb : null; }
-        else t = x.semTot ? null : ms.reduce((s, m) => s + (x.vals[m] || 0), 0);
-        h += t === null ? '<td class="bv-num bv-proj-tot">·</td>' : `<td class="bv-num bv-proj-tot${t < -0.004 ? ' bv-proj-neg' : ''}">${fmt[f](t)}</td>`;
+      {
+        let t, calc;
+        if (x.tipo === 'pct') {
+          const rb = P12.reduce((s, m) => s + por['dre:receita_bruta'].vals[m], 0), ro = P12.reduce((s, m) => s + por['dre:lucro_liquido'].vals[m], 0); t = rb > 0.5 ? ro / rb : null;
+          calc = { t: x.nome, s: 'Total ' + rotP12, v: t, fmt: 'pct', f: 'Lucro líquido dos ' + P12.length + ' meses ÷ receita bruta dos ' + P12.length + ' meses.', p: [['Lucro líquido', ro, 'brl'], ['÷ receita bruta', rb, 'brl']] };
+        } else if (!x.semTot) {
+          t = P12.reduce((s, m) => s + (x.vals[m] || 0), 0);
+          calc = { t: x.nome, s: 'Total ' + rotP12, v: t, fmt: f, f: 'Soma dos ' + P12.length + ' meses (um ano cheio, de ' + rotP12 + '). Clique em cada mês para ver a conta do mês.', p: P12.map((m) => [rotMes(m) + (ehReal(d, m) ? ' (realizado)' : ''), x.vals[m] || 0, f]).filter((p) => Math.abs(p[1]) > 0.004) };
+        } else t = null;
+        h += t === null ? '<td class="bv-num bv-proj-tot">·</td>' : `<td class="bv-num bv-proj-tot${t < -0.004 ? ' bv-proj-neg' : ''}" data-calc="${esc(JSON.stringify(calc))}">${fmt[f](t)}</td>`;
       }
       h += '</tr>';
     }
@@ -1320,7 +1360,8 @@
       const dtE = ((res.__det || {})[chave] || {})[m];
       if (dtE) { txt = dtE.f; partes = dtE.p; }
     } else {
-      const L = LINHAS(d).find((x) => x.k === chave) || {};
+      // nome da linha: tabela de caixa; senão, a DRE da projeção (CPV, produto bonificado, tipos de cupom)
+      const L = LINHAS(d).find((x) => x.k === chave) || dreLinhas(res).find((x) => x.k === chave) || {};
       nome = L.nome || chave; f = L.f || 'brl'; valor = (res[chave] || {})[m];
       const dt = ((res.__det || {})[chave] || {})[m];
       if (dt) { txt = dt.f; partes = dt.p; contas = dt.contas || null; } else txt = L.info || '';
@@ -1544,6 +1585,7 @@
       ['mkt_amostras', 'Produtos de amostra (eventos, PDV, parcerias)', null, 'Unidades de eventos, amostras e parcerias (tabela por setor abaixo) × CPV do PDV + frete a Curitiba.'],
       ['mkt_eventos', 'Eventos e PR', 'eventos', 'Taxas de participação em eventos, estrutura e PR.'],
       ['mkt_trade', 'Trade marketing nos PDVs', null, 'Kit de material por PDV novo + verba por PDV ativo (degustação com promotora). Cresce com o número de PDVs.'],
+      ['mkt_inbazz', 'Inbazz (plataforma de influência)', 'inbazz', 'Assinatura da Inbazz, a plataforma que gerencia os creators e os cupons de influência. Saiu de softwares porque só serve ao marketing de influência.'],
     ];
     const vm = (k, m) => (res && res[k] ? res[k][m] || 0 : 0);
     // memória de cálculo para o pop-up de valores (base.js)
@@ -1568,6 +1610,7 @@
           f: 'Bonificações de eventos, amostras e parcerias que já saíram (produto + envio), menos o que voltou, mais o frete de Curitiba pago no mês.' }; })(),
       mkt_eventos: { ...doBling('eventos'), f: 'Contas a pagar do Bling da linha Eventos, amostras e PR, pela data de pagamento.' },
       mkt_trade: null,
+      mkt_inbazz: { ...doBling('inbazz'), f: 'Contas a pagar do Bling da Inbazz, pela data de pagamento (em aberto, pelo vencimento).' },
     };
     const realTot = Object.values(REAL).reduce((s, x) => s + (x ? x.v : 0), 0);
     const celReal = (k, nome) => {

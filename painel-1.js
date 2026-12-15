@@ -339,7 +339,7 @@ dash.calc('dre_tabela', {
       ['das', '(−) Simples Nacional (DAS)', 'linha'],
       ['deducoes', '(−) Devoluções e descontos', 'linha'],
       ['receita_liquida', 'Receita líquida', 'sub', ['receita_bruta', 'cupons', 'das', 'deducoes']],
-      ['cmv', '(−) CMV (unidades vendidas × custo por unidade)', 'linha'],
+      ['cmv', '(−) CPV (unidades vendidas × custo por unidade)', 'linha'],
       ['lucro_bruto', 'Lucro bruto', 'sub', ['receita_bruta', 'cupons', 'das', 'deducoes', 'cmv']],
       ['variaveis', '(−) Despesas variáveis de venda', 'linha'],
       ['taxas_pagamento', '(−) Taxas da Vindi (retidas no repasse)', 'linha'],

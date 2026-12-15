@@ -123,8 +123,8 @@ desenha('chart-mensal', (el) => {
 /* DRE */
 desenha('dre-visao-txt', (el) => {
   el.textContent = (dash.params().dre_visao || 'competencia') === 'caixa'
-    ? 'Visão de caixa: entradas e saídas no mês em que o dinheiro entrou ou saiu. Compras de produção entram quando pagas; não há CMV nem estoque.'
-    : 'Visão de competência: receita no mês da venda e despesas no mês a que se referem. Produto vendido entra pelo CMV; compras de produção vão para estoque.';
+    ? 'Visão de caixa: entradas e saídas no mês em que o dinheiro entrou ou saiu. Compras de produção entram quando pagas; não há CPV nem estoque.'
+    : 'Visão de competência: receita no mês da venda e despesas no mês a que se referem. Produto vendido entra pelo CPV; compras de produção vão para estoque.';
 });
 // Detalhe de uma célula da DRE (competência): os lançamentos que somam aquele valor
 let dreSel = null;
@@ -380,7 +380,7 @@ desenha('tab-cat', (el) => {
   const per = periodoAtual();
   const rows = s.data.filter((r) => r.periodo === per);
   const max = d3.max(rows, (r) => r.valor) || 1;
-  const nomes = { cmv: 'CMV', variaveis: 'Variáveis', marketing: 'Marketing', comerciais: 'Comerciais', administrativas: 'Administrativas', pessoal: 'Pessoal', financeiro: 'Financeiro', impostos_lucro: 'IR/CSLL', deducoes: 'Deduções', fora: 'Fora da DRE', sem_categoria: 'Sem categoria' };
+  const nomes = { cmv: 'CPV', variaveis: 'Variáveis', marketing: 'Marketing', comerciais: 'Comerciais', administrativas: 'Administrativas', pessoal: 'Pessoal', financeiro: 'Financeiro', impostos_lucro: 'IR/CSLL', deducoes: 'Deduções', fora: 'Fora da DRE', sem_categoria: 'Sem categoria' };
   el.replaceChildren();
   const thead = document.createElement('thead'); const hr = document.createElement('tr');
   for (const [f, t, c] of [['categoria', 'Categoria', 'bv-txt'], ['linha_dre', 'Linha da DRE', 'bv-txt'], ['lancamentos', 'Pagamentos'], ['valor', 'Valor pago']]) { const th = document.createElement('th'); th.dataset.field = f; th.textContent = t; if (c) th.className = c; hr.append(th); }

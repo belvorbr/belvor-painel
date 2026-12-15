@@ -7,9 +7,9 @@
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gloock&family=Lexend+Peta:wght@400;500&family=Libre+Franklin:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="brand-fonts.css?v=202612151209">
-<link rel="stylesheet" href="painel.css?v=202612151209">
-<link rel="stylesheet" href="site.css?v=202612151209">
+<link rel="stylesheet" href="brand-fonts.css?v=202612151835">
+<link rel="stylesheet" href="painel.css?v=202612151835">
+<link rel="stylesheet" href="site.css?v=202612151835">
 </head>
 <body>
 <header class="topo"><img src="simbolo-branco.png" alt="" class="simbolo"><img src="logo-branco.svg" alt="Bëlvor" class="logo"></header>
@@ -330,8 +330,8 @@
         <div class="bv-def"><dt>(−) Simples Nacional (DAS)</dt><dd data-linha-def="das">Imposto único do Simples Nacional (inclui IRPJ, CSLL, PIS, COFINS, ICMS, IPI e INSS patronal), sobre a receita bruta do mês. Usa o DAS real lançado no Bling na categoria "Impostos sobre vendas"; nos meses sem lançamento, estima receita do mês × alíquota efetiva do Simples (Anexo II): pega a receita bruta dos últimos 12 meses (RBT12; no primeiro ano, média dos meses desde o início da atividade em abril/2026 × 12), acha a faixa e calcula (RBT12 × alíquota nominal − parcela a deduzir) ÷ RBT12. Até R$ 180 mil de RBT12 a alíquota é 4,5%; na 2ª faixa (até R$ 360 mil) fica entre 4,5% e 6,15%. Entra no mês da venda, mesmo antes de pagar. Na visão de caixa, o DAS estimado cai no mês seguinte, quando vence (dia 20). <span class="bv-def-cats" data-draw="dre-cats" data-linha="das"></span></dd></div>
         <div class="bv-def"><dt>(−) Devoluções e descontos</dt><dd data-linha-def="deducoes">Devoluções de vendas e descontos incondicionais lançados no contas a pagar. <span class="bv-def-cats" data-draw="dre-cats" data-linha="deducoes"></span></dd></div>
         <div class="bv-def"><dt>Receita líquida</dt><dd data-linha-def="receita_liquida">Receita bruta menos cupons, DAS, devoluções e descontos.</dd></div>
-        <div class="bv-def"><dt>(−) CMV</dt><dd data-linha-def="cmv">Custo do produto vendido: unidades vendidas no mês (contadas nos itens de cada pedido; caixa ou display de 12 conta 12) × CPV do formato vendido: display sai pelo CPV de PDV (fábrica + display + caixa master), caixa pelo CPV de e-commerce (fábrica + caixa de envio) e unidade avulsa pelo CPV de fábrica (insumos consumidos, industrialização, embalagem primária, frete de insumos e formas amortizadas, ÷ unidades produzidas). Detalhes na aba CPV. Não usa as compras do mês, que vão para estoque.</dd></div>
-        <div class="bv-def"><dt>Lucro bruto</dt><dd data-linha-def="lucro_bruto">Receita líquida menos CMV.</dd></div>
+        <div class="bv-def"><dt>(−) CPV</dt><dd data-linha-def="cmv">Custo do produto vendido: unidades vendidas no mês (contadas nos itens de cada pedido; caixa ou display de 12 conta 12) × CPV do formato vendido: display sai pelo CPV de PDV (fábrica + display + caixa master), caixa pelo CPV de e-commerce (fábrica + caixa de envio) e unidade avulsa pelo CPV de fábrica (insumos consumidos, industrialização, embalagem primária, frete de insumos e formas amortizadas, ÷ unidades produzidas). Detalhes na aba CPV. Não usa as compras do mês, que vão para estoque.</dd></div>
+        <div class="bv-def"><dt>Lucro bruto</dt><dd data-linha-def="lucro_bruto">Receita líquida menos CPV.</dd></div>
         <div class="bv-def"><dt>(−) Despesas variáveis de venda</dt><dd data-linha-def="variaveis">Custos que crescem com cada pedido: frete de envio ao cliente, fee variável de logística, gateway, comissões e taxas de marketplace. A parte de frete e logística rateada para as bonificações sai daqui e vai para a linha de bonificações. <span class="bv-def-cats" data-draw="dre-cats" data-linha="variaveis"></span></dd></div>
         <div class="bv-def"><dt>(−) Taxas da Vindi</dt><dd data-linha-def="taxas_pagamento">O que a Vindi retém de cada pedido pago pelo checkout (Shopify e vendas orgânicas) antes de repassar; o Bling não mostra esse desconto. Sempre que o pedido aparece no extrato da Vindi (PaymentExtract, exportado do painel), usa a taxa retida real daquela transação, já com as parcelas. Quando não aparece (por exemplo, cartão de fim de mês cujo crédito ainda não caiu), estima: cartão pela taxa média real do cartão no extrato, Pix 0,95% (mínimo R$ 1,60) + R$ 0,39, boleto R$ 1,99 + R$ 0,39. Clique no valor para ver pedido a pedido qual é real e qual é estimado. A mensalidade da Vindi (R$ 298) continua em despesas variáveis.</dd></div>
         <div class="bv-def"><dt>Margem de contribuição</dt><dd data-linha-def="margem_contribuicao">Lucro bruto menos despesas variáveis e taxas da Vindi: quanto cada venda deixa para pagar marketing e estrutura.</dd></div>
@@ -346,13 +346,13 @@
         <div class="bv-def"><dt>(−) IR e CSLL</dt><dd data-linha-def="impostos_lucro">No Simples Nacional, IRPJ e CSLL já estão dentro do DAS; esta linha só terá valor se a empresa sair do Simples. <span class="bv-def-cats" data-draw="dre-cats" data-linha="impostos_lucro"></span></dd></div>
         <div class="bv-def"><dt>Lucro líquido</dt><dd data-linha-def="lucro_liquido">Resultado operacional mais resultado financeiro, menos IR e CSLL.</dd></div>
         <div class="bv-def"><dt>Margem líquida</dt><dd data-linha-def="margem_liquida">Lucro líquido ÷ receita bruta do mês.</dd></div>
-        <div class="bv-def"><dt>Memória: compras de produção</dt><dd data-linha-def="memo_compras">Fora do resultado. Contas a pagar de produção, que viram estoque: insumos, mão de obra da Favo de Mel, embalagem unitária, caixas de envio e displays, e fretes de fornecedor. O custo delas entra no resultado pelo CMV, conforme as unidades são vendidas. No fluxo de caixa entram inteiras. <span class="bv-def-cats" data-draw="dre-cats" data-linha="cmv"></span></dd></div>
+        <div class="bv-def"><dt>Memória: compras de produção</dt><dd data-linha-def="memo_compras">Fora do resultado. Contas a pagar de produção, que viram estoque: insumos, mão de obra da Favo de Mel, embalagem unitária, caixas de envio e displays, e fretes de fornecedor. O custo delas entra no resultado pelo CPV, conforme as unidades são vendidas. No fluxo de caixa entram inteiras. <span class="bv-def-cats" data-draw="dre-cats" data-linha="cmv"></span></dd></div>
         <div class="bv-def"><dt>Memória: produto consumido</dt><dd data-linha-def="memo_consumo">Fora do resultado. Unidades vendidas e bonificadas no mês × custo por unidade: o que saiu do estoque.</dd></div>
         <div class="bv-def"><dt>Memória: estoque estimado acumulado</dt><dd data-linha-def="memo_estoque">Fora do resultado. Compras acumuladas menos produto consumido acumulado. Compare com o estoque físico: se o estimado for bem maior, o custo por unidade está baixo; se ficar negativo, está alto.</dd></div>
         <div class="bv-def"><dt>Fora da DRE</dt><dd data-linha-def="fora">Aportes, empréstimos de sócios, distribuição de lucros e transferências afetam só o caixa. Contas a receber de vendas também ficam fora, porque a receita já vem dos pedidos. Os meses antes de setembro de 2026 são pré-operacionais. <span class="bv-def-cats" data-draw="dre-cats" data-linha="fora"></span></dd></div>
         <div class="bv-def"><dt>Caixa · Receita recebida</dt><dd data-linha-def="receita_caixa">Visão de caixa. Vendas a prazo (pedido com conta a receber no Bling) entram na data do recebimento; Shopify, PDV e vendas à vista entram na data do pedido. Bonificações não contam.</dd></div>
         <div class="bv-def"><dt>Caixa · Receita líquida recebida</dt><dd data-linha-def="receita_liquida_caixa">Visão de caixa. Receita recebida menos deduções e impostos sobre venda pagos.</dd></div>
-        <div class="bv-def"><dt>Caixa · Compras de produção pagas</dt><dd data-linha-def="compras_producao">Visão de caixa. Insumos, recheios, embalagem unitária, mão de obra da Favo de Mel e fretes de fornecedor, na data em que foram pagos. Na visão de caixa substituem o CMV. <span class="bv-def-cats" data-draw="dre-cats" data-linha="cmv"></span></dd></div>
+        <div class="bv-def"><dt>Caixa · Compras de produção pagas</dt><dd data-linha-def="compras_producao">Visão de caixa. Insumos, recheios, embalagem unitária, mão de obra da Favo de Mel e fretes de fornecedor, na data em que foram pagos. Na visão de caixa substituem o CPV. <span class="bv-def-cats" data-draw="dre-cats" data-linha="cmv"></span></dd></div>
         <div class="bv-def"><dt>Caixa · Resultado bruto de caixa</dt><dd data-linha-def="resultado_bruto_caixa">Visão de caixa. Receita líquida recebida menos compras de produção pagas.</dd></div>
         <div class="bv-def"><dt>Caixa · Margem de contribuição de caixa</dt><dd data-linha-def="margem_caixa">Visão de caixa. Resultado bruto de caixa menos despesas variáveis pagas.</dd></div>
         <div class="bv-def"><dt>Caixa · Resultado operacional de caixa</dt><dd data-linha-def="resultado_operacional_caixa">Visão de caixa. Margem de contribuição de caixa menos marketing, comerciais, administrativas, pessoal e sem categoria pagos no mês.</dd></div>
@@ -793,7 +793,7 @@
           <li><strong>Embalagem:</strong> valor fixo por envio, hoje zero.</li>
           <li><strong>Valor de tabela:</strong> o que esses produtos valeriam vendidos pelo preço do pedido no Bling. Serve de referência, não é custo.</li>
           <li>Para mudar o custo por unidade, a embalagem ou fixar um frete por envio, edite a tabela <code>parametros</code> no Supabase.</li>
-          <li>Na DRE, o custo das bonificações fica na linha "Marketing: bonificações enviadas". O produto sai do estoque (não do CMV, que é só de vendas) e o frete e a logística saem das linhas de logística, onde já estavam lançados.</li>
+          <li>Na DRE, o custo das bonificações fica na linha "Marketing: bonificações enviadas". O produto sai do estoque (não do CPV, que é só de vendas) e o frete e a logística saem das linhas de logística, onde já estavam lançados.</li>
         </ul>
       </details>
     </div>
@@ -821,13 +821,13 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="runtime.js?v=202612151209"></script>
-<script src="painel-1.js?v=202612151209"></script>
-<script src="painel-2.js?v=202612151209"></script>
-<script src="painel-3.js?v=202612151209"></script>
-<script src="painel-4.js?v=202612151209"></script>
-<script src="painel-5.js?v=202612151209"></script>
-<script src="painel-6.js?v=202612151209"></script>
-<script src="abas.js?v=202612151209"></script>
+<script src="runtime.js?v=202612151835"></script>
+<script src="painel-1.js?v=202612151835"></script>
+<script src="painel-2.js?v=202612151835"></script>
+<script src="painel-3.js?v=202612151835"></script>
+<script src="painel-4.js?v=202612151835"></script>
+<script src="painel-5.js?v=202612151835"></script>
+<script src="painel-6.js?v=202612151835"></script>
+<script src="abas.js?v=202612151835"></script>
 </body>
 </html>
