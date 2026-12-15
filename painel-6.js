@@ -234,7 +234,7 @@ DRE_DES['dre-table'] = (el) => {
       b.append(pop); td0.append(document.createTextNode(' '), b);
     }
     tr.append(td0);
-    const linhaDet = fonte === 'dre_tabela' && (r.tipo === 'linha' ? r.codigo : (r.codigo === 'memo_compras' ? 'compras_producao' : null));
+    const linhaDet = fonte === 'dre_tabela' && r.codigo !== 'cupons' && (r.tipo === 'linha' ? r.codigo : (r.codigo === 'memo_compras' ? 'compras_producao' : null));
     for (const m of [...meses, 'total']) {
       const td = document.createElement('td'); const v = r[m];
       if (linhaDet && v !== 0 && v !== null && v !== undefined) {

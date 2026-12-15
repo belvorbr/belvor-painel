@@ -896,54 +896,69 @@
   }
 
   /* ---------- projeção em formato de DRE (competência), com camadas ----------
-     Mesmas linhas da DRE do Financeiro. Vendas pelo mês do pedido, CPV do que foi vendido (o produto bonificado vai
-     para marketing), despesas do mês. Fora: compras de produção e embalagem (viram CPV), aportes e empréstimos. */
+     Exatamente as linhas da DRE do Financeiro (base.js, dre_tabela), na mesma ordem e com os mesmos nomes.
+     Vendas pelo mês do pedido, CMV do que foi vendido, despesas do mês. Fora: compras de produção e embalagem
+     (viram CMV), aportes e empréstimos de sócios. */
   function dreLinhas(res) {
-    const sv = (id) => res['s:' + id] || null;
     const tem = (id) => d.saidas.some((s) => s.id === id);
     const nomeS = (id) => (d.saidas.find((s) => s.id === id) || {}).nome || id;
-    const conhecidas = new Set(['producao', 'embalagens', 'emprestimo', 'comissao_rep', 'frete', 'cadencia_fixo', 'cadencia', 'pdv', 'anuncios', 'designer', 'conteudo', 'eventos', 'trade', 'envio_infl', 'frete_bonif', 'softwares', 'contabilidade', 'juridico', 'deslocamento', 'pessoal']);
+    const GR = {
+      variaveis: ['comissao_rep', 'frete', 'cadencia', 'pdv'],
+      marketing: ['anuncios', 'designer', 'conteudo', 'eventos', 'trade'],
+      bonificacoes: ['envio_infl', 'frete_bonif'],
+      comerciais: ['cadencia_fixo', 'deslocamento'],
+      administrativas: ['softwares', 'contabilidade', 'juridico'],
+      pessoal: ['pessoal'],
+    };
+    const conhecidas = new Set(['producao', 'embalagens', 'emprestimo', ...Object.values(GR).flat()]);
     const folhaS = (id, pai) => (tem(id) ? [{ id: 'dre:s:' + id, k: 's:' + id, nome: nomeS(id), pai }] : []);
+    const grupo = (g) => GR[g].flatMap((id) => folhaS(id, 'dre:' + g));
+    const ate = (c) => ORDEM.slice(0, ORDEM.indexOf(c)).map((x) => 'dre:' + x);
+    const ORDEM = ['receita_bruta', 'cupons', 'das', 'deducoes', 'cmv', 'variaveis', 'taxas_pagamento', 'marketing', 'bonificacoes', 'comerciais', 'administrativas', 'pessoal', 'sem_categoria', 'financeiro', 'impostos_lucro'];
     const L = [
-      { id: 'dre:rb', nome: 'Receita bruta (vendas a preço cheio)', tipo: 'linha', k: 'fat', info: 'Vendas do mês pelo pedido: e-commerce a preço cheio (antes dos cupons) + PDV.' },
-      { id: 'dre:ecom', k: 'rec_ecom', nome: 'E-commerce (site e venda orgânica)', pai: 'dre:rb' },
-      { id: 'dre:pdv', k: 'rec_pdv', nome: 'PDV', pai: 'dre:rb' },
+      { id: 'dre:receita_bruta', k: 'fat', nome: 'Receita bruta (pedidos)', tipo: 'linha', info: 'Vendas do mês pelo pedido, a preço cheio (antes dos cupons): e-commerce + PDV.' },
+      { id: 'dre:ecom', k: 'rec_ecom', nome: 'E-commerce (site e venda orgânica)', pai: 'dre:receita_bruta' },
+      { id: 'dre:pdv', k: 'rec_pdv', nome: 'PDV', pai: 'dre:receita_bruta' },
       ...(res.rec_lojas ? [{ id: 'dre:lojas', k: 'rec_lojas', nome: 'Lojas', pai: 'dre:pdv' }, { id: 'dre:redes', k: 'rec_redes', nome: 'Grandes redes', pai: 'dre:pdv' }, { id: 'dre:dist', k: 'rec_dist', nome: 'Distribuidor', pai: 'dre:pdv' }] : []),
-      { id: 'dre:ded', k: 'cupom', nome: '(−) Cupons e descontos', tipo: 'linha', info: 'Descontos incondicionais dos pedidos: cupons de influência, internos e campanhas.' },
-      { id: 'dre:c1', k: 'cupom_infl', nome: 'Cupons de influência', pai: 'dre:ded' }, { id: 'dre:c2', k: 'cupom_int', nome: 'Cupons internos', pai: 'dre:ded' }, { id: 'dre:c3', k: 'cupom_camp', nome: 'Campanhas de desconto', pai: 'dre:ded' },
-      { id: 'dre:das', k: 'das', nome: '(−) Simples Nacional (DAS)', tipo: 'linha', info: 'Alíquota efetiva do Simples × receita do mês sem os descontos.' },
+      { id: 'dre:cupons', k: 'cupom', nome: '(−) Cupons de desconto', tipo: 'linha', info: 'Descontos dos cupons nos pedidos: influência, internos e campanhas.' },
+      { id: 'dre:c1', k: 'cupom_infl', nome: 'Cupons de influência', pai: 'dre:cupons' }, { id: 'dre:c2', k: 'cupom_int', nome: 'Cupons internos', pai: 'dre:cupons' }, { id: 'dre:c3', k: 'cupom_camp', nome: 'Campanhas de desconto', pai: 'dre:cupons' },
+      { id: 'dre:das', k: 'das', nome: '(−) Simples Nacional (DAS)', tipo: 'linha', info: 'Alíquota efetiva do Simples × receita do mês sem os cupons.' },
       { id: 'dre:aliq', k: 'aliq_auto', nome: 'Alíquota efetiva', pai: 'dre:das', f: 'pct', semTot: 1 },
-      { id: 'dre:rl', nome: 'Receita líquida', tipo: 'sub', soma: ['dre:rb', 'dre:ded', 'dre:das'] },
-      { id: 'dre:cpv', k: 'dre_cpv_venda', nome: '(−) CPV dos produtos vendidos', tipo: 'linha', info: 'Unidades vendidas no mês × custo por unidade (fábrica, insumos e embalagens), com a perda de produção. O produto bonificado está em marketing.' },
-      { id: 'dre:lb', nome: 'Lucro bruto', tipo: 'sub', soma: ['dre:rl', 'dre:cpv'] },
-      { id: 'dre:var', nome: '(−) Despesas variáveis de venda', tipo: 'linha', grupo: 1, info: 'Comissões, taxa do gateway, frete de envio, Cadência e custos do PDV.' },
-      { id: 'dre:com', k: 'comissao', nome: 'Comissão de influenciadores', pai: 'dre:var' }, { id: 'dre:gw', k: 'gateway', nome: 'Taxa do gateway (Vindi)', pai: 'dre:var' },
-      ...folhaS('comissao_rep', 'dre:var'), ...folhaS('frete', 'dre:var'), ...folhaS('cadencia_fixo', 'dre:var'), ...folhaS('cadencia', 'dre:var'), ...folhaS('pdv', 'dre:var'),
-      { id: 'dre:mc', nome: 'Margem de contribuição', tipo: 'sub', soma: ['dre:lb', 'dre:var'] },
-      { id: 'dre:mkt', nome: '(−) Marketing', tipo: 'linha', grupo: 1, info: 'Anúncios, designer, conteúdo, eventos, trade, fretes das bonificações e o produto bonificado (influenciadores, eventos e amostras) ao custo.' },
-      ...['anuncios', 'designer', 'conteudo', 'eventos', 'trade', 'envio_infl', 'frete_bonif'].flatMap((id) => folhaS(id, 'dre:mkt')),
-      { id: 'dre:bonif', k: 'dre_cpv_bonif', nome: 'Produto bonificado (ao custo)', pai: 'dre:mkt' },
-      { id: 'dre:adm', nome: '(−) Administrativas', tipo: 'linha', grupo: 1, info: 'Softwares, contabilidade, jurídico e deslocamento.' },
-      ...['softwares', 'contabilidade', 'juridico', 'deslocamento'].flatMap((id) => folhaS(id, 'dre:adm')),
-      { id: 'dre:pes', nome: '(−) Pessoal e pró-labore', tipo: 'linha', grupo: 1, info: 'Salários.' }, ...folhaS('pessoal', 'dre:pes'),
-      { id: 'dre:out', nome: '(−) Outras despesas', tipo: 'linha', grupo: 1, info: 'Linhas de saída criadas na projeção, fora dos grupos acima.' },
-      ...d.saidas.filter((s) => !conhecidas.has(s.id)).flatMap((s) => folhaS(s.id, 'dre:out')),
-      { id: 'dre:ro', nome: 'Resultado operacional (lucro líquido)', tipo: 'tot', soma: ['dre:mc', 'dre:mkt', 'dre:adm', 'dre:pes', 'dre:out'], info: 'No Simples, IR e CSLL já estão no DAS. É o mesmo número da linha "Lucro por competência" da tabela de caixa.' },
-      { id: 'dre:ml', nome: 'Margem líquida (% da receita bruta)', tipo: 'pct', info: 'Resultado operacional ÷ receita bruta.' },
+      { id: 'dre:deducoes', nome: '(−) Devoluções e descontos', tipo: 'linha', zero: 1, info: 'Devoluções de vendas. Não são projetadas: ficam em zero.' },
+      { id: 'dre:receita_liquida', nome: 'Receita líquida', tipo: 'sub', soma: ate('cmv') },
+      { id: 'dre:cmv', k: 'dre_cpv_venda', nome: '(−) CMV (unidades vendidas × custo por unidade)', tipo: 'linha', info: 'Unidades vendidas no mês × custo por unidade (fábrica, insumos e embalagens), com a perda de produção. O produto bonificado fica em bonificações.' },
+      { id: 'dre:lucro_bruto', nome: 'Lucro bruto', tipo: 'sub', soma: ate('variaveis') },
+      { id: 'dre:variaveis', nome: '(−) Despesas variáveis de venda', tipo: 'linha', grupo: 1, info: 'Comissões, frete de envio ao cliente, Cadência por pedido e custos do PDV.' },
+      { id: 'dre:com', k: 'comissao', nome: 'Comissão de influenciadores', pai: 'dre:variaveis' }, ...grupo('variaveis'),
+      { id: 'dre:taxas_pagamento', k: 'gateway', nome: '(−) Taxas da Vindi (retidas no repasse)', tipo: 'linha', info: 'Taxa do gateway sobre as vendas do site.' },
+      { id: 'dre:margem_contribuicao', nome: 'Margem de contribuição', tipo: 'sub', soma: ate('marketing') },
+      { id: 'dre:marketing', nome: '(−) Marketing (Meta Ads, conteúdo, influência…)', tipo: 'linha', grupo: 1, info: 'Anúncios, designer, conteúdo, eventos e trade.' }, ...grupo('marketing'),
+      { id: 'dre:bonificacoes', nome: '(−) Marketing: bonificações enviadas', tipo: 'linha', grupo: 1, info: 'Produto bonificado (influenciadores, eventos e amostras) ao custo por unidade, mais o envio.' },
+      { id: 'dre:bonif_prod', k: 'dre_cpv_bonif', nome: 'Produto bonificado (ao custo)', pai: 'dre:bonificacoes' }, ...grupo('bonificacoes'),
+      { id: 'dre:comerciais', nome: '(−) Comerciais e logística fixa', tipo: 'linha', grupo: 1, info: 'Parte fixa da Cadência e deslocamento.' }, ...grupo('comerciais'),
+      { id: 'dre:administrativas', nome: '(−) Administrativas', tipo: 'linha', grupo: 1, info: 'Softwares, contabilidade e jurídico.' }, ...grupo('administrativas'),
+      { id: 'dre:pessoal', nome: '(−) Pessoal e pró-labore', tipo: 'linha', grupo: 1, info: 'Salários, encargos e pró-labore.' }, ...grupo('pessoal'),
+      { id: 'dre:sem_categoria', nome: '(−) Sem categoria', tipo: 'linha', grupo: 1, info: 'Linhas de saída criadas na projeção que não estão em nenhum grupo da DRE.' },
+      ...d.saidas.filter((s) => !conhecidas.has(s.id)).flatMap((s) => folhaS(s.id, 'dre:sem_categoria')),
+      { id: 'dre:resultado_operacional', nome: 'Resultado operacional', tipo: 'sub', soma: ate('financeiro'), info: 'É o mesmo número da linha "Lucro por competência" da tabela de caixa.' },
+      { id: 'dre:financeiro', nome: '(±) Resultado financeiro', tipo: 'linha', zero: 1, info: 'Juros, tarifas e rendimentos. Não são projetados: ficam em zero.' },
+      { id: 'dre:impostos_lucro', nome: '(−) IR e CSLL (no Simples, já inclusos no DAS)', tipo: 'linha', zero: 1, info: 'No Simples Nacional, IRPJ e CSLL já estão dentro do DAS.' },
+      { id: 'dre:lucro_liquido', nome: 'Lucro líquido', tipo: 'tot', soma: ORDEM.map((x) => 'dre:' + x) },
+      { id: 'dre:margem_liquida', nome: 'Margem líquida', tipo: 'pct', info: 'Lucro líquido ÷ receita bruta do mês.' },
     ];
     // valores mês a mês
     const M = d.meses, por = Object.fromEntries(L.map((x) => [x.id, x]));
     for (const x of L) x.filhos = L.filter((y) => y.pai === x.id);
     const val = (x, m) => {
+      if (x.zero) return 0;
       if (x.k) return Number((res[x.k] || {})[m] || 0);
       if (x.grupo) return x.filhos.reduce((s, y) => s + val(y, m), 0);
       if (x.soma) return x.soma.reduce((s, c) => s + val(por[c], m), 0);
-      if (x.tipo === 'pct') { const rb = val(por['dre:rb'], m); return rb > 0.5 ? val(por['dre:ro'], m) / rb : null; }
+      if (x.tipo === 'pct') { const rb = val(por['dre:receita_bruta'], m); return rb > 0.5 ? val(por['dre:lucro_liquido'], m) / rb : null; }
       return 0;
     };
     for (const x of L) { x.vals = {}; for (const m of M) x.vals[m] = val(x, m); }
-    // grupos sem nenhuma linha somem
-    return L.filter((x) => !(x.grupo && !x.filhos.length));
+    return L;
   }
 
   function dreTabela() {
@@ -964,14 +979,14 @@
         const mr = ehReal(d, m) ? ' bv-proj-mreal' : '', neg = v0 < -0.004 ? ' bv-proj-neg' : '', pos = x.tipo === 'tot' && v0 > 0.004 ? ' bv-proj-pos' : '';
         if (x.k && ((res.__det || {})[x.k] || {})[m]) { h += `<td data-det="${esc(x.k)}|${m}" tabindex="0" title="Clique para ver a conta" class="bv-num bv-proj-clic${neg}${pos}${mr}">${t}</td>`; continue; }
         const partes = x.grupo ? x.filhos.map((y) => [y.nome, y.vals[m], 'brl']) : x.soma ? x.soma.map((c) => [por[c] ? por[c].nome : c, por[c] ? por[c].vals[m] : 0, 'brl'])
-          : x.tipo === 'pct' ? [['Resultado operacional', por['dre:ro'].vals[m], 'brl'], ['÷ receita bruta', por['dre:rb'].vals[m], 'brl']] : [[x.nome, v0, f]];
-        const calc = { t: x.nome, s: rotMes(m), v: v0, fmt: f, f: x.grupo ? 'Soma das linhas deste grupo.' : x.soma ? 'Soma das linhas da DRE acima (custos já negativos).' : x.tipo === 'pct' ? 'Resultado operacional ÷ receita bruta.' : (x.info || ''), p: partes.filter((p) => p[1] !== null && Math.abs(p[1]) > 0.004) };
+          : x.tipo === 'pct' ? [['Lucro líquido', por['dre:lucro_liquido'].vals[m], 'brl'], ['÷ receita bruta', por['dre:receita_bruta'].vals[m], 'brl']] : [[x.nome, v0, f]];
+        const calc = { t: x.nome, s: rotMes(m), v: v0, fmt: f, f: x.grupo ? 'Soma das linhas deste grupo.' : x.soma ? 'Soma das linhas da DRE acima (custos já negativos).' : x.tipo === 'pct' ? 'Lucro líquido ÷ receita bruta.' : (x.info || ''), p: partes.filter((p) => p[1] !== null && Math.abs(p[1]) > 0.004) };
         h += `<td class="bv-num${neg}${pos}${mr}" data-calc="${esc(JSON.stringify(calc))}">${t}</td>`;
       }
       for (const a of A) {
         const ms = M.filter((m) => m.startsWith(a));
         let t;
-        if (x.tipo === 'pct') { const rb = ms.reduce((s, m) => s + por['dre:rb'].vals[m], 0), ro = ms.reduce((s, m) => s + por['dre:ro'].vals[m], 0); t = rb > 0.5 ? ro / rb : null; }
+        if (x.tipo === 'pct') { const rb = ms.reduce((s, m) => s + por['dre:receita_bruta'].vals[m], 0), ro = ms.reduce((s, m) => s + por['dre:lucro_liquido'].vals[m], 0); t = rb > 0.5 ? ro / rb : null; }
         else t = x.semTot ? null : ms.reduce((s, m) => s + (x.vals[m] || 0), 0);
         h += t === null ? '<td class="bv-num bv-proj-tot">·</td>' : `<td class="bv-num bv-proj-tot${t < -0.004 ? ' bv-proj-neg' : ''}">${fmt[f](t)}</td>`;
       }

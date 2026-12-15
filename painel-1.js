@@ -335,24 +335,25 @@ dash.calc('dre_tabela', {
     for (const r of dre) { v[r.linha] = v[r.linha] || {}; v[r.linha][r.mes] = (v[r.linha][r.mes] || 0) + r.valor; }
     const linhas = [
       ['receita_bruta', 'Receita bruta (pedidos)', 'linha'],
+      ['cupons', '(−) Cupons de desconto', 'linha'],
       ['das', '(−) Simples Nacional (DAS)', 'linha'],
       ['deducoes', '(−) Devoluções e descontos', 'linha'],
-      ['receita_liquida', 'Receita líquida', 'sub', ['receita_bruta', 'das', 'deducoes']],
+      ['receita_liquida', 'Receita líquida', 'sub', ['receita_bruta', 'cupons', 'das', 'deducoes']],
       ['cmv', '(−) CMV (unidades vendidas × custo por unidade)', 'linha'],
-      ['lucro_bruto', 'Lucro bruto', 'sub', ['receita_bruta', 'das', 'deducoes', 'cmv']],
+      ['lucro_bruto', 'Lucro bruto', 'sub', ['receita_bruta', 'cupons', 'das', 'deducoes', 'cmv']],
       ['variaveis', '(−) Despesas variáveis de venda', 'linha'],
       ['taxas_pagamento', '(−) Taxas da Vindi (retidas no repasse)', 'linha'],
-      ['margem_contribuicao', 'Margem de contribuição', 'sub', ['receita_bruta', 'das', 'deducoes', 'cmv', 'variaveis', 'taxas_pagamento']],
+      ['margem_contribuicao', 'Margem de contribuição', 'sub', ['receita_bruta', 'cupons', 'das', 'deducoes', 'cmv', 'variaveis', 'taxas_pagamento']],
       ['marketing', '(−) Marketing (Meta Ads, conteúdo, influência…)', 'linha'],
       ['bonificacoes', '(−) Marketing: bonificações enviadas', 'linha'],
       ['comerciais', '(−) Comerciais e logística fixa', 'linha'],
       ['administrativas', '(−) Administrativas', 'linha'],
       ['pessoal', '(−) Pessoal e pró-labore', 'linha'],
       ['sem_categoria', '(−) Sem categoria no Bling', 'linha'],
-      ['resultado_operacional', 'Resultado operacional', 'sub', ['receita_bruta', 'das', 'deducoes', 'cmv', 'variaveis', 'taxas_pagamento', 'marketing', 'bonificacoes', 'comerciais', 'administrativas', 'pessoal', 'sem_categoria']],
+      ['resultado_operacional', 'Resultado operacional', 'sub', ['receita_bruta', 'cupons', 'das', 'deducoes', 'cmv', 'variaveis', 'taxas_pagamento', 'marketing', 'bonificacoes', 'comerciais', 'administrativas', 'pessoal', 'sem_categoria']],
       ['financeiro', '(±) Resultado financeiro', 'linha'],
       ['impostos_lucro', '(−) IR e CSLL (no Simples, já inclusos no DAS)', 'linha'],
-      ['lucro_liquido', 'Lucro líquido', 'tot', ['receita_bruta', 'das', 'deducoes', 'cmv', 'variaveis', 'taxas_pagamento', 'marketing', 'bonificacoes', 'comerciais', 'administrativas', 'pessoal', 'sem_categoria', 'financeiro', 'impostos_lucro']],
+      ['lucro_liquido', 'Lucro líquido', 'tot', ['receita_bruta', 'cupons', 'das', 'deducoes', 'cmv', 'variaveis', 'taxas_pagamento', 'marketing', 'bonificacoes', 'comerciais', 'administrativas', 'pessoal', 'sem_categoria', 'financeiro', 'impostos_lucro']],
     ];
     const rows = linhas.map(([codigo, nome, tipo, soma], ordem) => {
       const row = { codigo, nome, tipo, ordem, soma: soma || null };
