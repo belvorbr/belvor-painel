@@ -80,10 +80,11 @@
     lotes_prod: ['Custos de produto', 'Lotes de produção e valor de industrialização'],
     fichas_tecnicas: ['Produção', 'Fichas técnicas: insumos e quantidades de cada receita'],
     fichas_preparo: ['Produção', 'Fichas técnicas: modo de preparo'],
+    romaneio: ['Logística', 'Romaneio: notas fiscais conferidas com os romaneios da Cadência'],
     sync: ['Sistema', 'Horário da última atualização dos dados'],
   };
   window.BV_DADOS = DADOS;
-  const GRUPOS = ['Vendas', 'PDV', 'Performance', 'Influência', 'Marketing', 'Financeiro', 'Custos de produto', 'Estoque', 'Produção', 'Sistema'];
+  const GRUPOS = ['Vendas', 'PDV', 'Performance', 'Influência', 'Marketing', 'Financeiro', 'Custos de produto', 'Estoque', 'Produção', 'Logística', 'Sistema'];
   const abasDoPerfil = () => [...document.querySelectorAll('.bv-tab[data-papeis]')].map((b) => ({
     id: b.dataset.tab,
     nome: b.dataset.tab === 'financeiro' ? 'Financeiro (DRE e Fluxo de caixa)' : b.dataset.tab === 'usuarios' ? 'Usuários (criar e mudar acessos)' : b.textContent.trim(),

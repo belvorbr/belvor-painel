@@ -2098,4 +2098,56 @@
     }
     desenharFichas(el);
   });
+
+  /* ---------- Romaneio: conferência diária das notas fiscais com os romaneios da Cadência ----------
+     Os romaneios vêm dos e-mails "Pedidos Expedidos" da VectorWMS (tarefa diária das 18h30, tabela romaneio_pedidos).
+     Cada NF de saída do Bling desde 15/12/2026 aparece aqui: expedida (com o romaneio) ou pendente. */
+  dash.loader('romaneio', { description: 'Lê a conferência das notas fiscais com os romaneios da Cadência.', fn: ({ answer }) => bvLinhas(answer) });
+  let romFiltro = 'pend';
+  const PEND = ['Não saiu hoje', 'Atrasado'], PROB = (s) => /^NF /.test(s), SAIU = (s) => /^Expedido/.test(s);
+  const hm = (t) => (t ? String(t).slice(8, 10) + '/' + String(t).slice(5, 7) + ' ' + String(t).slice(11, 16) : '–');
+  const desenharRomaneio = (el) => {
+    const s = dash.data('romaneio');
+    if (s.status !== 'ok') {
+      el.innerHTML = '<p class="bv-note">' + (s.status === 'loading' ? 'Carregando a conferência do romaneio…' : s.status === 'declined' ? 'O romaneio não foi liberado para o seu perfil.' : 'Não foi possível carregar o romaneio.') + '</p>';
+      return;
+    }
+    const R = s.data, hoje = hojeSP();
+    const dia = (t) => String(t || '').slice(0, 10);
+    const emitHoje = R.filter((r) => dia(r.emissao) === hoje), saiuHoje = R.filter((r) => SAIU(r.status) && dia(r.enviado) === hoje);
+    const naoHoje = R.filter((r) => r.status === 'Não saiu hoje'), atras = R.filter((r) => r.status === 'Atrasado'), prob = R.filter((r) => PROB(r.status));
+    const lista = (rs) => rs.map((r) => [`NF ${r.nf}${r.pedido ? ' · pedido #' + r.pedido : ''} · ${r.cliente || ''}`, 1, 'un']);
+    const kpi = (rot, val, txt, rs, f) => `<div class="bv-kpi"><span class="bv-kpi-label">${esc(rot)} ${info(txt, rot)}</span><span class="bv-kpi-val" data-calc="${esc(JSON.stringify({ t: rot, s: dtBR(hoje), v: val, fmt: 'un', f: f, p: lista(rs) }))}">${nf0.format(val)}</span></div>`;
+    const lido = R.length && R[0].lido_em ? new Date(R[0].lido_em).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' }) : null;
+    const vis = romFiltro === 'pend' ? R.filter((r) => !SAIU(r.status)) : R;
+    const linhas = vis.map((r) => {
+      const pend = !SAIU(r.status);
+      const dias = r.dias == null ? '–' : r.status === 'Expedido' ? 'no dia' : r.dias + (r.dias === 1 ? ' dia' : ' dias');
+      return `<tr${pend ? ' class="bv-rom-pend"' : ''}><td>${pend ? '<b>' + esc(r.status) + '</b>' : esc(r.status)}</td><td class="bv-num">${esc(r.nf)}</td><td class="bv-num">${r.pedido ? '#' + esc(r.pedido) : '–'}</td>
+        <td class="bv-txt">${esc(r.cliente || '')}${r.situacao_nf && !/Autorizada|Emitida/.test(r.situacao_nf) ? `<span class="bv-est-forn">NF ${esc(r.situacao_nf.toLowerCase())} no Bling</span>` : ''}</td>
+        <td>${hm(r.emissao)}</td><td class="bv-txt">${esc((r.transportadora || 'sem transportadora').replace(/ Serviços de Consultoria de Logística S\/A/i, ''))}</td><td>${esc(r.rastreio || '–')}</td>
+        <td>${esc(r.romaneios || '–')}</td><td>${hm(r.enviado)}</td>
+        <td class="bv-num" data-calc="${esc(JSON.stringify({ t: 'Dias até sair · NF ' + r.nf, v: r.dias, fmt: 'un', f: (pend ? 'Hoje − data de emissão da NF. Ainda não apareceu em nenhum romaneio.' : 'Data do romaneio − data de emissão da NF.') + ' Emissão: ' + hm(r.emissao) + (pend ? '.' : '. Saída: ' + hm(r.enviado) + ' (' + (r.romaneios || '') + ').') }))}">${dias}</td></tr>`;
+    }).join('');
+    el.innerHTML = `<div class="bv-kpis">
+        ${kpi('Notas emitidas hoje', emitHoje.length, 'Notas fiscais de saída emitidas hoje no Bling. São as que deveriam sair no romaneio de hoje.', emitHoje, 'NFs de saída emitidas hoje no Bling.')}
+        ${kpi('Saíram hoje', saiuHoje.length, 'Notas que apareceram nos romaneios de hoje da Cadência (e-mails "Pedidos Expedidos" da VectorWMS), inclusive as emitidas em dias anteriores.', saiuHoje, 'NFs nos romaneios de hoje.')}
+        ${kpi('Não saíram hoje', naoHoje.length, 'Emitidas hoje e ainda fora de qualquer romaneio. Se o romaneio do fim da tarde já chegou, a Cadência não despachou.', naoHoje, 'Emitidas hoje, sem romaneio.')}
+        ${kpi('Ficaram para trás', atras.length, 'Emitidas em dias anteriores e que ainda não apareceram em nenhum romaneio. Cobrar a Cadência.', atras, 'Emitidas antes de hoje, sem romaneio.')}
+        ${kpi('NF com problema', prob.length, 'Notas rejeitadas, canceladas, denegadas ou bloqueadas no Bling: não têm como sair até a nota ser corrigida.', prob, 'NFs com situação de erro no Bling.')}
+      </div>
+      <div class="bv-row" style="margin-top:16px"><div class="bv-proj-escolha" role="radiogroup" aria-label="Quais notas">
+        <button type="button" role="radio" class="bv-proj-opt" data-rom="pend" aria-checked="${romFiltro === 'pend'}">Pendentes (${R.filter((r) => !SAIU(r.status)).length})</button>
+        <button type="button" role="radio" class="bv-proj-opt" data-rom="todas" aria-checked="${romFiltro === 'todas'}">Todas (${R.length})</button></div></div>
+      ${vis.length ? `<div class="bv-tw"><table class="bv-table bv-rom-tab"><thead><tr><th>Situação</th><th class="bv-num">NF</th><th class="bv-num">Pedido</th><th>Cliente</th><th>Emissão da NF</th><th>Transportadora</th><th>Rastreio</th><th>Romaneio</th><th>Saída</th><th class="bv-num">Dias</th></tr></thead><tbody>${linhas}</tbody></table></div>`
+        : '<p class="bv-note">Nenhuma nota pendente: tudo o que foi emitido já saiu em algum romaneio.</p>'}
+      <p class="bv-note">Controle desde 15/12/2026. Cada nota fiscal de saída do Bling é procurada nos romaneios da Cadência pelo número da NF. Os romaneios são lidos do Gmail todo dia às 18h30${lido ? ` (última leitura: ${lido})` : ''}; um romaneio que chegar depois entra na leitura do dia seguinte. Notas sem transportadora (retirada, PDV entregue por vocês) também aparecem: se não passam pela Cadência, desconsidere.</p>`;
+  };
+  dash.draw('romaneio', (el) => {
+    if (!el.dataset.ligado) {
+      el.dataset.ligado = '1';
+      el.addEventListener('click', (ev) => { const b = ev.target.closest('[data-rom]'); if (b) { romFiltro = b.dataset.rom; desenharRomaneio(el); } });
+    }
+    desenharRomaneio(el);
+  });
 })();

@@ -554,3 +554,6 @@ thead [data-field] { cursor: default; }
 .bv-proj-tab tr.bv-proj-grupo th.bv-proj-item, .bv-proj-tab tr.bv-proj-grupo td { font-weight: var(--cds-font-weight-medium); }
 .bv-proj-topo-bts { display: inline-flex; gap: 8px; flex-wrap: wrap; }
 .bv-proj-dre tr.bv-proj-sub th.bv-proj-item { padding-left: inherit; }
+.bv-rom-tab td, .bv-rom-tab th { white-space: nowrap; }
+.bv-rom-tab td.bv-txt { white-space: normal; min-width: 160px; }
+.bv-rom-tab tr.bv-rom-pend td { font-weight: 500; }
