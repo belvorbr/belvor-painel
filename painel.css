@@ -450,7 +450,11 @@ thead th .bv-info:hover, .bv-stat-rot .bv-info:hover, .bv-eyebrow .bv-info:hover
 .bv-proj-meta-feito { background: var(--bv-org); }/* tabela da projeção em tela cheia */
 .bv-proj-tabtopo { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .bv-proj-expandir { white-space: nowrap; }
-.bv-proj-tabcard.bv-proj-cheia { position: fixed; inset: 10px; z-index: 900; margin: 0; box-shadow: 0 0 0 100vmax rgba(0,0,0,.6), 0 12px 40px rgba(0,0,0,.5); display: flex; flex-direction: column; }
+.bv-card.bv-proj-cheia { position: fixed; inset: 10px; z-index: 900; margin: 0; overflow: auto; box-shadow: 0 0 0 100vmax rgba(0,0,0,.6), 0 12px 40px rgba(0,0,0,.5); }
+.bv-card.bv-proj-cheia > .bv-proj-tabtopo { position: sticky; top: -16px; z-index: 3; background: inherit; padding: 6px 0; }
+.bv-card.bv-proj-cheia .bv-tw { max-height: none; }
+.bv-card.bv-proj-cheia > * { flex-shrink: 0; }
+.bv-proj-tabcard.bv-proj-cheia { overflow: hidden; display: flex; flex-direction: column; }
 .bv-proj-tabcard.bv-proj-cheia .bv-proj-tw { max-height: none; flex: 1 1 auto; min-height: 0; }
 .bv-proj-tabcard.bv-proj-cheia .bv-note { display: none; }
 body.bv-proj-travado { overflow: hidden; }

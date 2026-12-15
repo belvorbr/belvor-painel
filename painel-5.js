@@ -780,10 +780,13 @@
   const tg = (L, aberto) => (L.temFilhos ? `<button type="button" class="bv-proj-tg" data-tg="${esc(L.id)}" aria-expanded="${aberto(L.id)}" aria-label="${aberto(L.id) ? 'Fechar' : 'Abrir'} o detalhe de ${esc(L.nome || (L.e && ENT[L.e] ? ENT[L.e][0] : ''))}">${aberto(L.id) ? '▾' : '▸'}</button>` : (L.nv ? '<span class="bv-proj-tg-vazio"></span>' : ''));
 
   let base = null, d = null, sujo = false, editando = false, msg = '', salvando = false, real = null, realVisto = null, lista = [];
-  let atualId = null, expandido = false, aporteModo = 'competencia';
-  // Esc fecha a tabela em tela cheia
+  let atualId = null, cheio = null, aporteModo = 'competencia';
+  // tela cheia: cada bloco da aba tem o seu botão (cheio = qual bloco está aberto)
+  const clsCheio = (id) => (cheio === id ? ' bv-proj-cheia' : '');
+  const btCheio = (id) => `<button type="button" class="dash-button bv-proj-expandir" data-acao="expandir" data-alvo="${id}" aria-pressed="${cheio === id}">${cheio === id ? '✕ Fechar tela cheia' : '⤢ Expandir visualização'}</button>`;
+  // Esc fecha a tela cheia
   document.addEventListener('keydown', (ev) => {
-    if (ev.key === 'Escape' && expandido) { expandido = false; document.body.classList.remove('bv-proj-travado'); redesenhar(); }
+    if (ev.key === 'Escape' && cheio) { cheio = null; document.body.classList.remove('bv-proj-travado'); redesenhar(); }
   });
   try { atualId = localStorage.getItem('bv_projecao') || null; } catch (e) { /* sem armazenamento */ }
   const podeEditar = () => !!(window.bvSupabase && window.bvEu && (window.bvEu.papeis || []).some((p) => p === 'admin' || p === 'financeiro'));
@@ -1032,7 +1035,7 @@
   function graficoCresc(box) {
     if (!box || !window.d3) return;
     const d3 = window.d3, res = calcular(d), M = d.meses;
-    const W = Math.max(320, box.clientWidth || 600), H = 230, mg = { t: 26, r: 14, b: 26, l: 44 };
+    const W = Math.max(320, box.clientWidth || 600), H = cheio === 'graf' ? 330 : 230, mg = { t: 26, r: 14, b: 26, l: 44 };
     const x = d3.scalePoint().domain(M).range([mg.l, W - mg.r]).padding(0.4);
     const max = d3.max(M, (m) => Math.max(res.rec_ecom[m] || 0, res.rec_pdv[m] || 0)) || 1;
     const y = d3.scaleLinear().domain([0, max * 1.18]).nice().range([H - mg.b, mg.t]);
@@ -1055,7 +1058,7 @@
   function grafico(box) {
     if (!box || !window.d3) return;
     const d3 = window.d3, res = calcular(d), M = d.meses;
-    const W = Math.max(320, box.clientWidth || 600), H = 230, mg = { t: 22, r: 8, b: 26, l: 44 };
+    const W = Math.max(320, box.clientWidth || 600), H = cheio === 'graf' ? 330 : 230, mg = { t: 22, r: 8, b: 26, l: 44 };
     const dados = M.map((m) => ({ m, e: Math.max(0, res.rec_ecom[m]), p: Math.max(0, res.rec_pdv[m]), s: res.saldo_fim[m], real: ehReal(d, m) }));
     const x = d3.scaleBand().domain(M).range([mg.l, W - mg.r]).padding(0.28);
     const max = d3.max(dados, (o) => Math.max(o.e + o.p, o.s)) || 1, min = Math.min(0, d3.min(dados, (o) => o.s));
@@ -1093,7 +1096,8 @@
         <p class="bv-note">${esc((base && base.nome) || '')}${base && base.atualizado_em ? ' · salva em ' + new Date(base.atualizado_em).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' }) + (base.atualizado_por ? ' por ' + esc(base.atualizado_por) : '') : ''}</p></div>${sit}</div>
       ${msg ? `<p class="bv-proj-msg" role="status">${esc(msg)}</p>` : ''}
       <div class="bv-kpis bv-proj-kpis">${resumo()}</div>
-      <div class="bv-card bv-proj-grafcard">
+      <div class="bv-card bv-proj-grafcard${clsCheio('graf')}">
+        <div class="bv-proj-tabtopo"><span class="bv-eyebrow">Gráficos da projeção</span>${btCheio('graf')}</div>
         <div class="bv-row"><span class="bv-eyebrow">Faturamento por mês e saldo de caixa ${info('Barras: faturamento do mês (e-commerce + PDV). Cheias nos meses realizados, claras nos projetados. Linha verde: saldo final de caixa no fim de cada mês.', 'o gráfico da projeção')}</span>
           <ul class="bv-legend bv-proj-leg"><li><span class="bv-sw" style="background:var(--bv-perf)"></span>E-commerce</li><li><span class="bv-sw" style="background:var(--bv-pdv)"></span>PDV</li><li><span class="bv-sw bv-proj-sw-linha"></span>Saldo de caixa</li><li><span class="bv-sw bv-proj-sw-proj"></span>Projetado</li></ul></div>
         <div class="bv-proj-graf"></div>
@@ -1102,18 +1106,18 @@
           <ul class="bv-legend bv-proj-leg"><li><span class="bv-sw" style="background:var(--bv-perf)"></span>E-commerce</li><li><span class="bv-sw" style="background:var(--bv-pdv)"></span>PDV</li></ul></div>
         <div class="bv-proj-graf2"></div>
       </div>
-      <div class="bv-card bv-proj-tabcard${expandido ? ' bv-proj-cheia' : ''}">
-        <div class="bv-proj-tabtopo"><span class="bv-eyebrow">Tabela da projeção${expandido ? ' · ' + esc((base && base.nome) || '') : ''}</span>
+      <div class="bv-card bv-proj-tabcard${clsCheio('tab')}">
+        <div class="bv-proj-tabtopo"><span class="bv-eyebrow">Tabela da projeção${cheio === 'tab' ? ' · ' + esc((base && base.nome) || '') : ''}</span>
           <span class="bv-proj-topo-bts"><button type="button" class="dash-button" data-acao="abrir-tudo">▸ Abrir ou fechar todas as camadas</button>
-          <button type="button" class="dash-button bv-proj-expandir" data-acao="expandir" aria-pressed="${expandido}">${expandido ? '✕ Fechar tela cheia' : '⤢ Expandir tabela'}</button></span></div>
+          ${btCheio('tab')}</span></div>
         <div class="bv-tw bv-proj-tw"><table class="bv-table bv-proj-tab">${tabela()}</table></div>
         <p class="bv-note"><b>Esta tabela é de caixa:</b> entradas pela data em que o dinheiro entra (PDV a prazo, e-commerce em 7 dias) e saídas pela data de pagamento (produção paga antes da venda, parcelas de fornecedor). O resultado por competência está na linha "Lucro por competência (DRE)". Valores em reais. ${editando ? 'Digite nas células claras; saídas viram negativas sozinhas. O resto é calculado.' : 'Linhas com fundo claro são premissas digitadas; as demais são calculadas a partir delas.'} As linhas "realizado" mostram o que aconteceu nos meses que já têm dados no Bling e no Meta, com a diferença em relação ao projetado. Os totais de unidades e valores somam os meses do ano; o saldo final mostra o último mês do ano.</p></div>
-      <div class="bv-card bv-proj-tabcard">
-        <div class="bv-proj-tabtopo"><span class="bv-eyebrow">Projeção em formato de DRE (competência) ${info('As mesmas linhas da DRE do Financeiro, com a projeção: vendas pelo mês do pedido, CPV do que foi vendido, despesas do mês. Compras de produção e embalagem não entram (viram CPV quando o produto é vendido), nem aportes e empréstimos. Clique em ▸ para abrir o detalhe de cada linha e em qualquer valor para ver a conta.', 'a DRE da projeção')}</span></div>
+      <div class="bv-card bv-proj-tabcard${clsCheio('dre')}">
+        <div class="bv-proj-tabtopo"><span class="bv-eyebrow">Projeção em formato de DRE (competência) ${info('As mesmas linhas da DRE do Financeiro, com a projeção: vendas pelo mês do pedido, CPV do que foi vendido, despesas do mês. Compras de produção e embalagem não entram (viram CPV quando o produto é vendido), nem aportes e empréstimos. Clique em ▸ para abrir o detalhe de cada linha e em qualquer valor para ver a conta.', 'a DRE da projeção')}</span>${btCheio('dre')}</div>
         <div class="bv-tw bv-proj-tw"><table class="bv-table bv-proj-tab bv-proj-dre">${dreTabela()}</table></div>
         <p class="bv-note">O resultado operacional é o mesmo da linha "Lucro por competência" da tabela de caixa. A diferença para o caixa está na linha "Efeito de caixa": produção paga antes da venda e PDV a prazo.</p></div>
       ${usoAporte()}
-      <div class="bv-card"><span class="bv-eyebrow">Premissas fixas (aba Parâmetros)</span><dl class="bv-proj-ps">${premissas()}</dl></div>`;
+      <div class="bv-card${clsCheio('premissas')}"><div class="bv-proj-tabtopo"><span class="bv-eyebrow">Premissas fixas (aba Parâmetros)</span>${btCheio('premissas')}</div><dl class="bv-proj-ps">${premissas()}</dl></div>`;
   }
 
   // aporte reservado para pagar as produções: tudo o que forma o CPV (fábrica, insumos e embalagens) sai dele, mês a mês
@@ -1166,8 +1170,8 @@
       ${cel(o.saldo, { t: 'Saldo do aporte', s: rotMes(o.m), v: o.saldo, f: 'Saldo do começo do mês − coberto pelo aporte.', p: [['Saldo no começo do mês', o.ini, 'brl'], ['− coberto pelo aporte', -o.usado, 'brl']] })}</tr>`).join('');
     const tot = (f) => linhas.reduce((a, o) => a + f(o), 0);
     const bt = (modo, rot) => `<button type="button" class="dash-button" data-acao="aporte-modo" data-modo="${modo}" aria-pressed="${aporteModo === modo || (modo === 'competencia' && comp)}">${rot}</button>`;
-    return `<div class="bv-card"><div class="bv-row"><span class="bv-eyebrow">Aporte de ${BV.brl0(A.valor)} diluído no CPV ${info('O aporte dos sócios de ' + rotMes(A.desde) + ' fica reservado para tudo o que forma o CPV: industrialização da Favo de Mel, recheios e coberturas, caseinato, outros insumos e embalagens. Por competência, o aporte cobre o custo do que é vendido e bonificado em cada mês. Por caixa, cobre as parcelas que vencem em cada mês (a produção é paga antes da venda). O investidor não aporta tudo de uma vez: a partir de ' + rotMes(A.desde) + ' ele paga, mês a mês, as parcelas de produção e embalagens que vencem (visão por caixa), até completar o valor. Esses pagamentos entram na linha de aportes da tabela.', 'Aporte diluído no CPV')}</span>
-        <div class="bv-ctrls">${bt('competencia', 'Por competência')}${bt('caixa', 'Por caixa')}</div></div>
+    return `<div class="bv-card${clsCheio('aporte')}"><div class="bv-row"><span class="bv-eyebrow">Aporte de ${BV.brl0(A.valor)} diluído no CPV ${info('O aporte dos sócios de ' + rotMes(A.desde) + ' fica reservado para tudo o que forma o CPV: industrialização da Favo de Mel, recheios e coberturas, caseinato, outros insumos e embalagens. Por competência, o aporte cobre o custo do que é vendido e bonificado em cada mês. Por caixa, cobre as parcelas que vencem em cada mês (a produção é paga antes da venda). O investidor não aporta tudo de uma vez: a partir de ' + rotMes(A.desde) + ' ele paga, mês a mês, as parcelas de produção e embalagens que vencem (visão por caixa), até completar o valor. Esses pagamentos entram na linha de aportes da tabela.', 'Aporte diluído no CPV')}</span>
+        <div class="bv-ctrls">${bt('competencia', 'Por competência')}${bt('caixa', 'Por caixa')}${btCheio('aporte')}</div></div>
       <p class="bv-note">${comp ? 'Competência: CPV do que é vendido e bonificado em cada mês.' : 'Caixa: parcelas de fábrica, insumos e embalagens que vencem em cada mês.'} ${acabou ? `O aporte cobre o CPV de ${rotMes(M[0])} até <b>${rotMes(acabou)}</b>; depois, a operação cobre.` : `Até ${rotMes(M[M.length - 1])} o aporte cobre todo o CPV e sobram <b>${BV.brl0(saldo)}</b>.`} ${comp ? "CPV" : "CPV pago"} no período: ${BV.brl0(tot((o) => o.total))}.</p>
       <div class="bv-tw"><table class="bv-table bv-aporte-tab"><thead><tr><th>Mês</th>${GR.map(([, n]) => `<th class="bv-num">${esc(n)}</th>`).join('')}<th class="bv-num">Embalagens</th><th class="bv-num">${rotTot}</th><th class="bv-num">Coberto pelo aporte</th><th class="bv-num">Coberto pela operação</th><th class="bv-num">Saldo do aporte</th></tr></thead>
       <tbody>${corpo}<tr class="bv-tot"><th scope="row">Total</th>${GR.map(([k]) => cel(tot((o) => (o.g[k] || {}).v || 0))).join('')}${cel(tot((o) => o.emb))}${cel(tot((o) => o.total))}${cel(tot((o) => o.usado))}${cel(tot((o) => o.total - o.usado))}<td class="bv-num">${BV.brl0(saldo)}</td></tr></tbody></table></div></div>`;
@@ -1241,7 +1245,7 @@
       if (a === 'editar') { editando = true; msg = ''; redesenhar(); }
       else if (a === 'descartar') { d = preparar(clone(base.dados)); sujo = false; editando = false; msg = ''; redesenhar(); }
       else if (a === 'salvar') salvar();
-      else if (a === 'expandir') { expandido = !expandido; document.body.classList.toggle('bv-proj-travado', expandido); redesenhar(); }
+      else if (a === 'expandir') { const alvo = b.dataset.alvo || 'tab'; cheio = cheio === alvo ? null : alvo; document.body.classList.toggle('bv-proj-travado', !!cheio); redesenhar(); }
       else if (a === 'aporte-modo') { aporteModo = b.dataset.modo; redesenhar(); }
       else if (a === 'mes') {
         const u = d.meses[d.meses.length - 1], dt = new Date(+u.slice(0, 4), +u.slice(5, 7), 1);
