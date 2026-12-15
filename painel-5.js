@@ -857,7 +857,7 @@
         h += `<tr class="bv-proj-l bv-proj-grupo" style="--g:${cor}"><th scope="row" class="bv-proj-item" style="padding-left:${8 + L.nv * 16}px">${tg(L, aberto)}${esc(L.nome)} ${info(L.info, L.nome)}</th>`;
         for (const m of M) {
           if (!L.f) { h += '<td></td>'; continue; }
-          const x = vals[m], calc = { t: L.nome, s: rotMes(m), v: x, fmt: 'brl', f: 'Soma das linhas deste grupo.', p: partes.map((c) => [nomeDe(c), Number(res[c][m] || 0), 'brl']).filter((p) => Math.abs(p[1]) > 0.004) };
+          const x = vals[m], calc = { t: L.nome, s: rotMes(m), v: x, fmt: 'brl', f: 'Soma das linhas deste grupo.', p: partes.filter((c) => Math.abs(Number(res[c][m] || 0)) > 0.004).flatMap((c) => { const o = ((res.__det || {})[c] || {})[m]; return [[nomeDe(c), Number(res[c][m] || 0), 'brl'], ...(o ? o.p.filter((q) => q[1] !== null && Math.abs(q[1]) > 0.004).map(([r, v0, f0]) => [r, v0, f0 || 'brl', 1]) : [])]; }) };
           h += `<td class="bv-num${x < -0.004 ? ' bv-proj-neg' : ''}${ehReal(d, m) ? ' bv-proj-mreal' : ''}" data-calc="${esc(JSON.stringify(calc))}">${fmt[L.f](x)}</td>`;
         }
         for (const a of A) {
@@ -1017,9 +1017,11 @@
         const v0 = x.vals[m], t = v0 === null ? '–' : fmt[f](v0);
         const mr = ehReal(d, m) ? ' bv-proj-mreal' : '', neg = v0 < -0.004 ? ' bv-proj-neg' : '', pos = x.tipo === 'tot' && v0 > 0.004 ? ' bv-proj-pos' : '';
         if (x.k && ((res.__det || {})[x.k] || {})[m]) { h += `<td data-det="${esc(x.k)}|${m}" tabindex="0" title="Clique para ver a conta" class="bv-num bv-proj-clic${neg}${pos}${mr}">${t}</td>`; continue; }
-        const partes = x.grupo ? x.filhos.map((y) => [y.nome, y.vals[m], 'brl']) : x.soma ? x.soma.map((c) => [por[c] ? por[c].nome : c, por[c] ? por[c].vals[m] : 0, 'brl'])
+        // grupo: cada linha com a conta dela logo abaixo (unidades, preço, frete), para ver de onde vem cada valor
+        const detDe = (y) => (y.k && ((res.__det || {})[y.k] || {})[m]) || null;
+        const partes = x.grupo ? x.filhos.flatMap((y) => { const o = detDe(y); return Math.abs(y.vals[m] || 0) < 0.005 ? [] : [[y.nome, y.vals[m], 'brl'], ...(o ? o.p.map(([r, v0, f0]) => [r, v0, f0 || 'brl', 1]) : [])]; }) : x.soma ? x.soma.map((c) => [por[c] ? por[c].nome : c, por[c] ? por[c].vals[m] : 0, 'brl'])
           : x.tipo === 'pct' ? [['Lucro líquido', por['dre:lucro_liquido'].vals[m], 'brl'], ['÷ receita bruta', por['dre:receita_bruta'].vals[m], 'brl']] : [[x.nome, v0, f]];
-        const calc = { t: x.nome, s: rotMes(m), v: v0, fmt: f, f: x.grupo ? 'Soma das linhas deste grupo.' : x.soma ? 'Soma das linhas da DRE acima (custos já negativos).' : x.tipo === 'pct' ? 'Lucro líquido ÷ receita bruta.' : (x.info || ''), p: partes.filter((p) => p[1] !== null && Math.abs(p[1]) > 0.004) };
+        const calc = { t: x.nome, s: rotMes(m), v: v0, fmt: f, f: x.grupo ? 'Soma das linhas deste grupo. Abaixo de cada linha, a conta dela (quantidades, preços e fretes).' : x.soma ? 'Soma das linhas da DRE acima (custos já negativos).' : x.tipo === 'pct' ? 'Lucro líquido ÷ receita bruta.' : (x.info || ''), p: partes.filter((p) => p[1] !== null && Math.abs(p[1]) > 0.004) };
         h += `<td class="bv-num${neg}${pos}${mr}" data-calc="${esc(JSON.stringify(calc))}">${t}</td>`;
       }
       {

@@ -884,7 +884,7 @@ dash.calc('marketing_resumo', {
     const valorTxt = calc && calc.v !== undefined ? fmtV(calc.v, calc.fmt) : esc(limpo(el) || el.textContent.trim());
     let corpo = '';
     if (calc && calc.f) corpo += `<p class="bv-proj-det-f">${esc(calc.f)}</p>`;
-    if (calc && calc.p && calc.p.length) corpo += `<table class="bv-table bv-proj-det-tab"><tbody>${calc.p.map(([r, x, f]) => `<tr><td>${esc(r)}</td><td class="bv-num">${fmtV(x, f || 'brl')}</td></tr>`).join('')}
+    if (calc && calc.p && calc.p.length) corpo += `<table class="bv-table bv-proj-det-tab"><tbody>${calc.p.map(([r, x, f, nv]) => `<tr${nv ? ' class="bv-calc-sub"' : ''}><td>${esc(r)}</td><td class="bv-num">${fmtV(x, f || 'brl')}</td></tr>`).join('')}
       <tr class="bv-tot"><th scope="row">= ${esc(titulo)}</th><td class="bv-num">${valorTxt}</td></tr></tbody></table>`;
     // linha de total sem conta própria: as linhas da mesma coluna que formam o total
     if (!(calc && calc.p && calc.p.length) && tr && td && td.tagName === 'TD' && (tr.classList.contains('bv-tot') || /^total\b/i.test(rotLinha))) {

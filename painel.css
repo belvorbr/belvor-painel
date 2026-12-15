@@ -507,6 +507,8 @@ body.bv-proj-travado { overflow: hidden; }
 .bv-proj-det-f { font-size: 0.9em; line-height: 1.45; color: var(--color-fg-muted, #999); margin: 0 0 14px; }
 .bv-proj-det-tab { width: 100%; margin-bottom: 14px; }
 .bv-proj-det-tab td:first-child { white-space: normal; }
+.bv-proj-det-tab tr.bv-calc-sub td { font-size: 0.92em; opacity: 0.78; padding-top: 3px; padding-bottom: 3px; }
+.bv-proj-det-tab tr.bv-calc-sub td:first-child { padding-left: 26px; }
 .bv-est-alerta { border-left: 3px solid var(--color-fg); padding: 8px 12px; margin: 12px 0; font-size: 0.92em; line-height: 1.45; }
 .bv-lote-filtro { display: inline-flex; align-items: center; gap: 8px; margin: 4px 0 10px; font-size: 0.9em; }
 .bv-lote-filtro .bv-proj-in { width: 18em; text-align: left; }
