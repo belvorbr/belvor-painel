@@ -540,3 +540,11 @@ thead [data-field] { cursor: default; }
 .bv-lote-bloco.bv-lote-cheia .bv-tw { max-height: none; overflow: visible; }
 .bv-lote-bloco.bv-lote-cheia .bv-lote-tab { width: 100%; }
 .bv-lote-bloco.bv-lote-cheia .bv-lote-item { min-width: 320px; }
+
+/* camadas (drill down) da projeção */
+.bv-proj-tg { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; margin-right: 4px; padding: 0; border: 0; background: none; color: var(--color-fg-muted); cursor: pointer; font-size: 11px; vertical-align: middle; border-radius: 3px; }
+.bv-proj-tg:hover, .bv-proj-tg:focus-visible { color: var(--color-fg); background: var(--color-border, rgba(127,127,127,.15)); }
+.bv-proj-tg-vazio { display: inline-block; width: 22px; }
+.bv-proj-tab tr.bv-proj-grupo th.bv-proj-item, .bv-proj-tab tr.bv-proj-grupo td { font-weight: var(--cds-font-weight-medium); }
+.bv-proj-topo-bts { display: inline-flex; gap: 8px; flex-wrap: wrap; }
+.bv-proj-dre tr.bv-proj-sub th.bv-proj-item { padding-left: inherit; }
