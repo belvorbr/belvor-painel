@@ -120,11 +120,11 @@
     dist_pct: ['Distribuidor (% da receita PDV)', 'pct', 'Parte da receita PDV vendida a distribuidores, em teste a partir de julho.'],
     rep_pct: ['Vendido por representantes (% de lojas e redes)', 'pct', 'Parte das vendas a lojas e redes feita por representantes comerciais, que ganham comissão. Entrada em abril.'],
     pdv_30d_pct: ['PDV vendido a 30 dias (%)', 'pct', 'Parte das vendas ao PDV com pagamento em 30 dias; o resto é a 7 dias. Hoje a maioria é a 7 dias; com a escala a partir de março, a maioria passa a 30.'],
-    infl_retorno: ['Venda com cupom por unidade enviada (R$)', 'dec2', 'Qualidade das ativações: quanto cada unidade enviada a influenciadores volta em vendas com cupom. Não é custo. Quanto maior, menos produto é preciso enviar para bater a meta. Medido por creator da Inbazz (vendas com o cupom dele ÷ unidades que ele recebeu): creators que receberam em out: R$ 1,47 por unidade (228 un, R$ 334); em nov: R$ 8,79 (204 un, R$ 1.793, 5 de 9 vendendo); média: R$ 4,66. O plano começa em R$ 6,00 em jan e sobe R$ 0,50 por mês, com a conversão melhorando.'],
+    infl_retorno: ['Venda com cupom por unidade enviada (R$)', 'dec2', 'Qualidade das ativações: quanto cada unidade enviada a influenciadores volta em vendas com cupom. Não é custo. Quanto maior, menos produto é preciso enviar para bater a meta. Medido por creator da Inbazz (vendas com o cupom dele ÷ unidades que ele recebeu): creators que receberam em out: R$ 1,47 por unidade (228 un, R$ 334); em nov: R$ 8,79 (204 un, R$ 1.793, 5 de 9 vendendo); média: R$ 4,66. O plano começa em R$ 7,14 em jan/27 (meta de R$ 3.000 com 420 unidades, número do Victor) e sobe cerca de R$ 0,55 por mês até R$ 12,00 em out/27, com a conversão melhorando: a meta continua crescendo e as unidades enviadas ficam entre 400 e 470 por mês.'],
     meta_infl: ['Meta MKT influência (R$)', 'brl', 'Vendas com cupom de influência no mês: creators da Inbazz e cupons pessoais (LARABC, MATHEUS15, CAROL10, HUNGRIA, SOSO, LUFO). Já estão dentro das vendas Shopify; aqui servem para calcular quantos produtos enviar. Nos meses realizados, o que foi vendido com cupom.'],
-    bonif_eventos: ['Eventos e degustação (un)', 'un', 'Unidades para degustação em eventos (caixas fechadas de 48) e envios a Curitiba, já sem o que volta para venda. Nos meses realizados, o usado em Curitiba.'],
-    bonif_amostras: ['Amostras para PDV (un)', 'un', 'Amostras para prospectar novos PDVs no mês anterior à entrada: 1 de cada sabor por ponto visitado, cerca de 2 pontos visitados por PDV novo (8 unidades por PDV novo).'],
-    bonif_outros: ['Parcerias e outros (un)', 'un', 'Brindes, parcerias e degustação dos sócios.'],
+    bonif_eventos: ['Eventos e degustação (un)', 'un', 'Unidades para degustação em eventos e envios a Curitiba, já sem o que volta para venda. Jan/27: 60 (número do Victor); fev 60, mar 96 (entrada da escala no PDV) e 72 por mês depois. Nos meses realizados, o usado em Curitiba.'],
+    bonif_amostras: ['Amostras para PDV (un)', 'un', 'Amostras para prospectar novos PDVs no mês anterior à entrada: 1 de cada sabor por ponto visitado, cerca de 2 pontos visitados por PDV novo (8 unidades por PDV novo). Jan/27: 36 (número do Victor); fev 120 para preparar a escala de março; depois sobe 8 por mês (64 em mar até 120 em out), acompanhando a entrada de PDVs.'],
+    bonif_outros: ['Parcerias e outros (un)', 'un', 'Brindes, parcerias e degustação dos sócios. 18 por mês a partir de jan/27 (número do Victor).'],
     org_receita: ['Venda orgânica (R$)', 'brl', 'Meta de receita de venda orgânica no mês (loja "Vendas orgânicas" do Bling: venda direta, WhatsApp, indicação), em reais. Soma na receita e-commerce.'],
     caixas_org: ['Caixas orgânicas no site (12 un)', 'dec', 'Caixas de 12 vendidas no site sem anúncio no mês (orgânico, indicação, influência).'],
     desconto_ecom: ['Desconto médio no site (%)', 'pct', 'Desconto sobre o preço cheio no mês. Na planilha, novembro (Black Friday) tem 10%.'],
@@ -2129,7 +2129,8 @@
         <td>${esc(r.romaneios || '–')}</td><td>${hm(r.enviado)}</td>
         <td class="bv-num" data-calc="${esc(JSON.stringify({ t: 'Dias até sair · NF ' + r.nf, v: r.dias, fmt: 'un', f: (pend ? 'Hoje − data de emissão da NF. Ainda não apareceu em nenhum romaneio.' : 'Data do romaneio − data de emissão da NF.') + ' Emissão: ' + hm(r.emissao) + (pend ? '.' : '. Saída: ' + hm(r.enviado) + ' (' + (r.romaneios || '') + ').') }))}">${dias}</td></tr>`;
     }).join('');
-    el.innerHTML = `<div class="bv-kpis">
+    const nPend = R.filter((r) => !SAIU(r.status)).length;
+    el.innerHTML = `${nPend ? `<p class="bv-rom-alerta">⚠ ${nPend} ${nPend === 1 ? 'nota ainda não saiu' : 'notas ainda não saíram'}: ${naoHoje.length} de hoje, ${atras.length} para trás e ${prob.length} com problema na NF.</p>` : ''}<div class="bv-kpis">
         ${kpi('Notas emitidas hoje', emitHoje.length, 'Notas fiscais de saída emitidas hoje no Bling. São as que deveriam sair no romaneio de hoje.', emitHoje, 'NFs de saída emitidas hoje no Bling.')}
         ${kpi('Saíram hoje', saiuHoje.length, 'Notas que apareceram nos romaneios de hoje da Cadência (e-mails "Pedidos Expedidos" da VectorWMS), inclusive as emitidas em dias anteriores.', saiuHoje, 'NFs nos romaneios de hoje.')}
         ${kpi('Não saíram hoje', naoHoje.length, 'Emitidas hoje e ainda fora de qualquer romaneio. Se o romaneio do fim da tarde já chegou, a Cadência não despachou.', naoHoje, 'Emitidas hoje, sem romaneio.')}
@@ -2143,6 +2144,17 @@
         : '<p class="bv-note">Nenhuma nota pendente: tudo o que foi emitido já saiu em algum romaneio.</p>'}
       <p class="bv-note">Controle desde 15/12/2026. Cada nota fiscal de saída do Bling é procurada nos romaneios da Cadência pelo número da NF. Os romaneios são lidos do Gmail todo dia às 18h30${lido ? ` (última leitura: ${lido})` : ''}; um romaneio que chegar depois entra na leitura do dia seguinte. Notas sem transportadora (retirada, PDV entregue por vocês) também aparecem: se não passam pela Cadência, desconsidere.</p>`;
   };
+  // alerta amarelo na aba: quantas notas ainda não saíram (não saiu hoje, atrasadas e NF com problema)
+  const marcarAbaRomaneio = () => {
+    const s = dash.data('romaneio');
+    const n = s.status === 'ok' ? s.data.filter((r) => !SAIU(r.status)).length : 0;
+    document.querySelectorAll('.bv-tab[data-tab="romaneio"]').forEach((b) => {
+      b.classList.toggle('bv-tab-alerta', n > 0);
+      if (n > 0) { b.dataset.alerta = n; b.title = n + (n === 1 ? ' nota pendente' : ' notas pendentes') + ' no romaneio'; }
+      else { delete b.dataset.alerta; b.removeAttribute('title'); }
+    });
+  };
+  dash.onData(marcarAbaRomaneio);
   dash.draw('romaneio', (el) => {
     if (!el.dataset.ligado) {
       el.dataset.ligado = '1';
