@@ -569,3 +569,15 @@ thead [data-field] { cursor: default; }
 .bv-proj-dre-vis { margin-left: 12px; }
 /* % dos subtotais da DRE (sobre a receita bruta), embaixo do valor */
 .bv-proj-pct, .bv-dre-pct { display: block; font-size: 11px; font-weight: 400; letter-spacing: .02em; color: var(--color-fg-muted, #9a9a9a); margin-top: 2px; }
+
+/* Ticket médio por produto (Central) */
+.bv-tp-ctrls { display: flex; flex-direction: column; gap: 8px; margin: 14px 0 16px; }
+.bv-tp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: var(--cds-gap-md, 14px); }
+.bv-tp-card { display: flex; flex-direction: column; gap: 10px; border: 1px solid var(--color-border-line); border-top: 3px solid var(--area); border-radius: 10px; padding: 14px 16px; background: var(--color-panel); }
+.bv-tp-nome { font-family: var(--bv-sub); text-transform: uppercase; letter-spacing: .1em; font-size: 11px; line-height: 1.35; }
+.bv-tp-canal { font-size: 11px; color: var(--color-fg-muted); margin-top: -8px; }
+.bv-tp-item { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; border-top: 1px solid var(--color-border-line); padding-top: 6px; }
+.bv-tp-rot { font-size: 12px; color: var(--color-fg-muted); }
+.bv-tp-val { font-variant-numeric: tabular-nums; font-size: 14px; }
+.bv-tp-principal { flex-direction: column; align-items: flex-start; border-top: 0; padding-top: 0; gap: 2px; }
+.bv-tp-principal .bv-tp-val { font-family: var(--bv-display); font-size: 26px; }

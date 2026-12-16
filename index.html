@@ -7,9 +7,9 @@
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gloock&family=Lexend+Peta:wght@400;500&family=Libre+Franklin:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="brand-fonts.css?v=202612161559">
-<link rel="stylesheet" href="painel.css?v=202612161559">
-<link rel="stylesheet" href="site.css?v=202612161559">
+<link rel="stylesheet" href="brand-fonts.css?v=202612161732">
+<link rel="stylesheet" href="painel.css?v=202612161732">
+<link rel="stylesheet" href="site.css?v=202612161732">
 </head>
 <body>
 <header class="topo"><img src="simbolo-branco.png" alt="" class="simbolo"><img src="logo-branco.svg" alt="Bëlvor" class="logo"></header>
@@ -189,6 +189,21 @@
         <table class="bv-table" data-draw="pulso-skus" data-source="skus_periodo" data-row-key="periodo,produto"></table>
       </div>
       <p class="bv-note">Vendas dos itens dos pedidos (PDV, site e venda orgânica), sem bonificações e sem frete. Unidades = cookies e brownies: caixa ou display de 12 conta 12.</p>
+    </div>
+
+    <div class="bv-card" id="ticket-produto">
+      <div class="bv-row">
+        <span class="bv-eyebrow">Ticket médio por produto <button type="button" class="bv-info" aria-label="O que é Ticket médio por produto">ⓘ<span class="bv-info-pop" role="tooltip">Para cada produto: quanto entrou por item vendido (preço médio), por cookie ou brownie (preço por unidade) e por pedido que levou o produto. A receita de cada pedido (total − frete + cupom) é repartida entre os itens na proporção do preço deles, então descontos do pedido já estão descontados.</span></button></span>
+        <button type="button" class="bv-an-chip" style="--area: var(--bv-ecom)" id="bt-ticket-prod" aria-expanded="false" aria-controls="ticket-prod-corpo">Ver ticket por produto</button>
+      </div>
+      <div id="ticket-prod-corpo" hidden>
+        <div class="bv-tp-ctrls">
+          <div class="bv-uf-ctrl" data-draw="ticket-prod-mes"></div>
+          <div class="bv-uf-ctrl" data-draw="ticket-prod-canal"></div>
+        </div>
+        <div data-draw="ticket-prod" data-source="ticket_produto"></div>
+        <p class="bv-note">Pedidos de venda do Bling, sem bonificações. Preço médio = receita do produto ÷ itens vendidos. Por unidade = preço médio ÷ cookies e brownies do item (display e caixa = 12, kit degustação = 4). Por pedido = receita do produto ÷ pedidos que tinham o produto. Preço de tabela = valor dos itens no pedido, antes dos descontos dados no total.</p>
+      </div>
     </div>
   </section>
 
@@ -835,13 +850,13 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="runtime.js?v=202612161559"></script>
-<script src="painel-1.js?v=202612161559"></script>
-<script src="painel-2.js?v=202612161559"></script>
-<script src="painel-3.js?v=202612161559"></script>
-<script src="painel-4.js?v=202612161559"></script>
-<script src="painel-5.js?v=202612161559"></script>
-<script src="painel-6.js?v=202612161559"></script>
-<script src="abas.js?v=202612161559"></script>
+<script src="runtime.js?v=202612161732"></script>
+<script src="painel-1.js?v=202612161732"></script>
+<script src="painel-2.js?v=202612161732"></script>
+<script src="painel-3.js?v=202612161732"></script>
+<script src="painel-4.js?v=202612161732"></script>
+<script src="painel-5.js?v=202612161732"></script>
+<script src="painel-6.js?v=202612161732"></script>
+<script src="abas.js?v=202612161732"></script>
 </body>
 </html>

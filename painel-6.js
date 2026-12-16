@@ -1203,6 +1203,64 @@ desenha('pulso-skus', (el) => {
   el.append(tb);
 });
 
+/* ---------- Ticket médio por produto (cards que abrem pelo botão) ---------- */
+let tpMes = 'tudo', tpCanal = 'todos';
+const TP_CANAIS = [['todos', 'Todos os canais'], ['Ecommerce', 'E-commerce'], ['PDV', 'PDV']];
+const tpUnid = (cod) => { const c = String(cod || ''); return /^MIX-CX(\d+)$/.test(c) ? Number(c.match(/\d+$/)[0]) : c === 'CX-DEGU' ? 4 : /^(DIS|CX)-/.test(c) ? 12 : 1; };
+const tpMesRot = (m) => { const [a, b] = m.split('-'); return ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'][Number(b) - 1] + '/' + a.slice(2); };
+const tpLinhas = () => (dash.data('ticket_produto').data || []).filter((r) => (tpMes === 'tudo' || r.mes === tpMes) && (tpCanal === 'todos' || r.canal === tpCanal));
+const TP_DES = {};
+TP_DES['ticket-prod-mes'] = (el) => {
+  el.replaceChildren(); el.setAttribute('role', 'group'); el.setAttribute('aria-label', 'Mês'); el.style.setProperty('--area', 'var(--bv-ecom)');
+  const meses = [...new Set((dash.data('ticket_produto').data || []).map((r) => r.mes))].sort();
+  for (const [id, rot] of [['tudo', 'Desde o lançamento'], ...meses.map((m) => [m, tpMesRot(m)])]) {
+    const b = nd('button', 'bv-an-chip', rot); b.type = 'button'; b.setAttribute('aria-pressed', String(id === tpMes));
+    b.addEventListener('click', () => { tpMes = id; tpRedesenha(); }); el.append(b);
+  }
+};
+TP_DES['ticket-prod-canal'] = (el) => {
+  el.replaceChildren(); el.setAttribute('role', 'group'); el.setAttribute('aria-label', 'Canal'); el.style.setProperty('--area', 'var(--bv-pdv)');
+  for (const [id, rot] of TP_CANAIS) {
+    const b = nd('button', 'bv-an-chip', rot); b.type = 'button'; b.setAttribute('aria-pressed', String(id === tpCanal));
+    b.addEventListener('click', () => { tpCanal = id; tpRedesenha(); }); el.append(b);
+  }
+};
+TP_DES['ticket-prod'] = (el) => {
+  el.replaceChildren(); if (!BV.status(el, 'ticket_produto')) return;
+  const per = tpMes === 'tudo' ? 'desde o lançamento' : tpMesRot(tpMes);
+  const canalRot = (TP_CANAIS.find((c) => c[0] === tpCanal) || [])[1];
+  const g = d3.rollups(tpLinhas(), (v) => ({ produto: v[0].produto, codigo: v[0].codigo, pedidos: d3.sum(v, (r) => num(r.pedidos)), qtd: d3.sum(v, (r) => num(r.quantidade)), rec: d3.sum(v, (r) => num(r.receita)), tab: d3.sum(v, (r) => num(r.receita_tabela)),
+    canais: [...new Set(v.map((r) => r.canal))] }), (r) => r.codigo).map(([, o]) => o).filter((o) => o.qtd > 0).sort((a, b) => b.rec - a.rec);
+  if (!g.length) { el.append(nd('p', 'bv-note', 'Nenhuma venda nesse filtro.')); return; }
+  const grid = nd('div', 'bv-tp-grid');
+  for (const o of g) {
+    const un = tpUnid(o.codigo), preco = o.rec / o.qtd, porUn = preco / un, porPed = o.pedidos ? o.rec / o.pedidos : null, precoTab = o.tab / o.qtd;
+    const sub = `${o.produto} · ${per} · ${canalRot}`;
+    const card = nd('div', 'bv-tp-card'); card.style.setProperty('--area', o.canais.length === 1 && o.canais[0] === 'PDV' ? 'var(--bv-pdv)' : 'var(--bv-ecom)');
+    card.append(nd('span', 'bv-tp-nome', o.produto), nd('span', 'bv-tp-canal', o.canais.map((c) => (c === 'Ecommerce' ? 'E-commerce' : c)).join(' · ')));
+    const val = (rot, v, fmt, calc, grande) => {
+      const w = nd('div', grande ? 'bv-tp-item bv-tp-principal' : 'bv-tp-item'); w.append(nd('span', 'bv-tp-rot', rot));
+      const s = nd('span', 'bv-tp-val', v === null ? '—' : fmt === 'un' ? BV.int(v) : BV.brl(v)); s.dataset.calc = JSON.stringify({ t: rot, s: sub, v, fmt: fmt || 'brl', ...calc }); w.append(s); return w;
+    };
+    card.append(
+      val('Preço médio por item', preco, 'brl', { f: 'Receita do produto ÷ itens vendidos. A receita de cada pedido (total − frete + cupom) é repartida entre os itens na proporção do preço deles.', p: [['Receita do produto', o.rec, 'brl'], ['÷ itens vendidos', o.qtd, 'un']] }, true),
+      ...(un > 1 ? [val('Por cookie ou brownie', porUn, 'brl', { f: `Preço médio por item ÷ ${un} unidades em cada item.`, p: [['Preço médio por item', preco, 'brl'], ['÷ unidades por item', un, 'un']] })] : []),
+      val('Por pedido', porPed, 'brl', { f: 'Receita do produto ÷ pedidos que tinham o produto: quanto desse produto cada compra leva, em média.', p: [['Receita do produto', o.rec, 'brl'], ['÷ pedidos com o produto', o.pedidos, 'un'], ['Itens por pedido', o.qtd / o.pedidos, 'dec']] }),
+      val('Preço de tabela', precoTab, 'brl', { f: 'Valor dos itens no pedido ÷ itens, antes dos descontos dados no total do pedido.', p: [['Valor dos itens no pedido', o.tab, 'brl'], ['÷ itens vendidos', o.qtd, 'un'], ['Desconto médio sobre a tabela', o.tab ? 1 - o.rec / o.tab : null, 'pct']] }),
+      val('Itens vendidos', o.qtd, 'un', { f: 'Quantidade do produto nos pedidos de venda.', p: [['Pedidos com o produto', o.pedidos, 'un']] }),
+      val('Receita', o.rec, 'brl', { f: 'Parte da receita dos pedidos que cabe a este produto (sem frete, antes do cupom).', p: [['Preço de tabela × itens', o.tab, 'brl'], ['Receita repartida', o.rec, 'brl']] }));
+    grid.append(card);
+  }
+  el.append(grid);
+};
+const tpRedesenha = () => { for (const nome of Object.keys(TP_DES)) { const el = document.querySelector(`[data-draw="${nome}"]`); if (el) { TP_DES[nome](el); explicar(el); } } };
+for (const nome of Object.keys(TP_DES)) desenha(nome, TP_DES[nome]);
+document.getElementById('bt-ticket-prod')?.addEventListener('click', (ev) => {
+  const c = document.getElementById('ticket-prod-corpo'), abrir = c.hidden; c.hidden = !abrir;
+  ev.currentTarget.setAttribute('aria-expanded', String(abrir)); ev.currentTarget.textContent = abrir ? 'Fechar ticket por produto' : 'Ver ticket por produto';
+  if (abrir) tpRedesenha();
+});
+
 desenha('dre-cats', (el) => {
   const s = dash.data('dre_categorias');
   if (s.status !== 'ok') { el.textContent = ''; return; }
