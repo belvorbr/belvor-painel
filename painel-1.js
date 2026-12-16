@@ -398,42 +398,56 @@ dash.loader('dre_caixa', { description: 'Lê o JSON que o Supabase devolve e con
 
 dash.calc('dre_tabela_caixa', {
   inputs: ['dre_caixa'],
-  title: 'DRE de caixa mês a mês',
-  description: 'Entradas de venda pela data do recebimento (venda a prazo) ou do pedido (Shopify, PDV, à vista) e saídas pela data real do pagamento, por linha da DRE, com subtotais. Aportes, empréstimos e distribuições ficam abaixo, fora do resultado.',
+  title: 'DRE de caixa mês a mês (mesmas linhas da competência)',
+  description: 'A mesma DRE da visão de competência, linha a linha, mas pelo caixa: vendas pela data do recebimento (venda a prazo) ou do pedido (Shopify, PDV, à vista) e saídas pela data real do pagamento. No lugar do CPV entram as compras de produção pagas. Aportes, empréstimos e distribuições ficam abaixo, fora do resultado.',
   fn: (caixa) => {
     const meses = [...new Set(caixa.map((r) => r.mes))].sort();
     const v = {};
-    for (const r of caixa) { v[r.linha] = v[r.linha] || {}; v[r.linha][r.mes] = (v[r.linha][r.mes] || 0) + r.valor; }
-    const op = ['receita_caixa', 'das', 'deducoes', 'compras_producao', 'variaveis', 'marketing', 'comerciais', 'administrativas', 'pessoal', 'sem_categoria'];
+    // linhas do caixa com o código da DRE de competência
+    const COD = { receita_caixa: 'receita_bruta', compras_producao: 'cmv' };
+    for (const r of caixa) { const c = COD[r.linha] || r.linha; v[c] = v[c] || {}; v[c][r.mes] = (v[c][r.mes] || 0) + r.valor; }
+    const RL = ['receita_bruta', 'cupons', 'das', 'deducoes'], LB = [...RL, 'cmv'], MC = [...LB, 'variaveis', 'taxas_pagamento'];
+    const OP = [...MC, 'marketing', 'bonificacoes', 'comerciais', 'administrativas', 'pessoal', 'sem_categoria'], LL = [...OP, 'financeiro', 'impostos_lucro'];
     const linhas = [
-      ['receita_caixa', 'Receita recebida', 'linha'],
-      ['das', '(−) Simples Nacional (DAS) pago', 'linha'],
+      ['receita_bruta', 'Receita bruta (pedidos)', 'linha'],
+      ['cupons', '(−) Cupons de desconto', 'linha'],
+      ['das', '(−) Simples Nacional (DAS)', 'linha'],
       ['deducoes', '(−) Devoluções e descontos', 'linha'],
-      ['receita_liquida_caixa', 'Receita líquida recebida', 'sub', ['receita_caixa', 'das', 'deducoes']],
-      ['compras_producao', '(−) Compras de produção pagas', 'linha'],
-      ['resultado_bruto_caixa', 'Resultado bruto de caixa', 'sub', ['receita_caixa', 'das', 'deducoes', 'compras_producao']],
+      ['receita_liquida', 'Receita líquida', 'sub', RL],
+      ['cmv', '(−) CPV · no caixa: compras de produção pagas', 'linha'],
+      ['lucro_bruto', 'Lucro bruto', 'sub', LB],
       ['variaveis', '(−) Despesas variáveis de venda', 'linha'],
       ['taxas_pagamento', '(−) Taxas da Vindi (retidas no repasse)', 'linha'],
-      ['margem_caixa', 'Margem de contribuição de caixa', 'sub', ['receita_caixa', 'das', 'deducoes', 'compras_producao', 'variaveis']],
-      ['marketing', '(−) Marketing', 'linha'],
+      ['margem_contribuicao', 'Margem de contribuição', 'sub', MC],
+      ['marketing', '(−) Marketing (Meta Ads, conteúdo, influência…)', 'linha'],
+      ['bonificacoes', '(−) Marketing: bonificações enviadas', 'linha'],
       ['comerciais', '(−) Comerciais e logística fixa', 'linha'],
       ['administrativas', '(−) Administrativas', 'linha'],
       ['pessoal', '(−) Pessoal e pró-labore', 'linha'],
       ['sem_categoria', '(−) Sem categoria no Bling', 'linha'],
-      ['resultado_operacional_caixa', 'Resultado operacional de caixa', 'sub', op],
+      ['resultado_operacional', 'Resultado operacional', 'sub', OP],
       ['financeiro', '(±) Resultado financeiro', 'linha'],
       ['impostos_lucro', '(−) IR e CSLL (no Simples, já inclusos no DAS)', 'linha'],
-      ['geracao_caixa', 'Geração de caixa do negócio', 'tot', [...op, 'financeiro', 'impostos_lucro']],
-      ['fora_entradas', 'Fora do resultado: aportes e empréstimos recebidos', 'memo'],
-      ['fora_saidas', 'Fora do resultado: distribuições e transferências pagas', 'memo'],
-      ['variacao_caixa', 'Variação de caixa no mês (geração + fora do resultado)', 'memo', [...op, 'financeiro', 'impostos_lucro', 'fora_entradas', 'fora_saidas']],
+      ['lucro_liquido', 'Lucro líquido', 'tot', LL],
     ];
-    return linhas.map(([codigo, nome, tipo, soma], ordem) => {
+    const rows = linhas.map(([codigo, nome, tipo, soma], ordem) => {
       const row = { codigo, nome, tipo, ordem, soma: soma || null }; let total = 0;
       for (const m of meses) { const x = (soma || [codigo]).reduce((s, c) => s + ((v[c] && v[c][m]) || 0), 0); row[m] = Math.round(x * 100) / 100; total += x; }
       row.total = Math.round(total * 100) / 100;
       return row;
     });
+    const rec = rows.find((r) => r.codigo === 'receita_bruta'), luc = rows.find((r) => r.codigo === 'lucro_liquido');
+    const pct = { codigo: 'margem_liquida', nome: 'Margem líquida (% da receita bruta)', tipo: 'pct', ordem: rows.length };
+    for (const m of [...meses, 'total']) pct[m] = rec[m] > 0 ? luc[m] / rec[m] : null;
+    rows.push(pct);
+    // fora do resultado: dinheiro dos sócios e distribuições, e a variação do caixa no mês
+    for (const [codigo, nome, soma] of [['fora_entradas', 'Fora do resultado: aportes e empréstimos recebidos'], ['fora_saidas', 'Fora do resultado: distribuições e transferências pagas'],
+      ['variacao_caixa', 'Variação de caixa no mês (lucro líquido de caixa + fora do resultado)', [...LL, 'fora_entradas', 'fora_saidas']]]) {
+      const row = { codigo, nome, tipo: 'memo', ordem: rows.length, soma: soma || null }; let total = 0;
+      for (const m of meses) { const x = (soma || [codigo]).reduce((s, c) => s + ((v[c] && v[c][m]) || 0), 0); row[m] = Math.round(x * 100) / 100; total += x; }
+      row.total = Math.round(total * 100) / 100; rows.push(row);
+    }
+    return rows;
   },
 });
 

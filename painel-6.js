@@ -121,9 +121,13 @@ desenha('chart-mensal', (el) => {
 });
 
 /* DRE */
+// botão Competência / Caixa: a mesma DRE, linha a linha, nas duas visões
+document.querySelectorAll('[data-dre-visao]').forEach((b) => b.addEventListener('click', () => { dreSel = null; dash.setParams({ dre_visao: b.dataset.dreVisao }); }));
 desenha('dre-visao-txt', (el) => {
-  el.textContent = (dash.params().dre_visao || 'competencia') === 'caixa'
-    ? 'Visão de caixa: entradas e saídas no mês em que o dinheiro entrou ou saiu. Compras de produção entram quando pagas; não há CPV nem estoque.'
+  const vis = dash.params().dre_visao || 'competencia';
+  document.querySelectorAll('[data-dre-visao]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.dreVisao === vis)));
+  el.textContent = vis === 'caixa'
+    ? 'Visão de caixa: a mesma DRE, linha a linha, no mês em que o dinheiro entrou ou saiu. No lugar do CPV entram as compras de produção pagas; os cupons já vêm descontados do que foi recebido.'
     : 'Visão de competência: receita no mês da venda e despesas no mês a que se referem. Produto vendido entra pelo CPV; compras de produção vão para estoque.';
 });
 // Detalhe de uma célula da DRE (competência): os lançamentos que somam aquele valor
@@ -226,7 +230,7 @@ DRE_DES['dre-table'] = (el) => {
     if (r.tipo === 'sub') tr.className = 'bv-sub'; if (r.tipo === 'tot') tr.className = 'bv-tot'; if (r.tipo === 'pct') tr.className = 'bv-pct'; if (r.tipo === 'memo') tr.className = 'bv-memo';
     if (r.codigo === 'memo_compras') tr.classList.add('bv-memo-ini');
     const td0 = document.createElement('td'); td0.className = 'bv-txt bv-dre-nome'; td0.append(document.createTextNode(r.nome));
-    const def = document.querySelector('[data-linha-def="' + r.codigo + '"]');
+    const def = (fonte === 'dre_tabela_caixa' && document.querySelector('[data-linha-def="cx:' + r.codigo + '"]')) || document.querySelector('[data-linha-def="' + r.codigo + '"]');
     if (def) {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'bv-info' + (r.ordem >= s.data.length - 6 ? ' bv-info-cima' : ''); b.textContent = 'ⓘ';
       b.setAttribute('aria-label', 'O que entra em ' + r.nome);
@@ -255,6 +259,12 @@ DRE_DES['dre-table'] = (el) => {
         p: r.soma.map((c) => { const x = porCod(c); return [x ? x.nome : c, x ? x[m] || 0 : 0, 'brl']; }).filter((x) => x[1] !== 0) });
       else if (r.codigo === 'margem_liquida' && v !== null) { const rb = porCod('receita_bruta'), ll = porCod('lucro_liquido');
         td.dataset.calc = JSON.stringify({ t: r.nome, s: rotM, v, fmt: 'pct', f: 'Lucro líquido ÷ receita bruta.', p: [['Lucro líquido', ll ? ll[m] : null, 'brl'], ['÷ receita bruta', rb ? rb[m] : null, 'brl']] }); }
+      else if (!linhaDet && fonte === 'dre_tabela_caixa' && v !== null && v !== undefined) {
+        // caixa: a conta da linha, com o valor da mesma linha na competência para comparar
+        const comp = (dash.data('dre_tabela').data || []).find((x) => x.codigo === r.codigo);
+        const txt = def ? def.textContent.replace(/\s+/g, ' ').trim() : 'Valor da linha pelo caixa.';
+        td.dataset.calc = JSON.stringify({ t: r.nome, s: rotM + ' · caixa', v, fmt: 'brl', f: txt, p: [['Pelo caixa', v, 'brl'], ...(comp && comp[m] !== undefined ? [['Na competência (mesma linha)', comp[m], 'brl'], ['Diferença (caixa − competência)', Math.round((v - comp[m]) * 100) / 100, 'brl']] : [])] });
+      }
       if (r.tipo !== 'pct' && r.tipo !== 'linha') BV.sinal(td, v);
       if (r.tipo === 'pct' && v !== null) BV.sinal(td, v);
       if (m !== 'total' && m > atual) td.classList.add('bv-fut');

@@ -7,9 +7,9 @@
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gloock&family=Lexend+Peta:wght@400;500&family=Libre+Franklin:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="brand-fonts.css?v=202612152105">
-<link rel="stylesheet" href="painel.css?v=202612152105">
-<link rel="stylesheet" href="site.css?v=202612152105">
+<link rel="stylesheet" href="brand-fonts.css?v=202612152111">
+<link rel="stylesheet" href="painel.css?v=202612152111">
+<link rel="stylesheet" href="site.css?v=202612152111">
 </head>
 <body>
 <header class="topo"><img src="simbolo-branco.png" alt="" class="simbolo"><img src="logo-branco.svg" alt="Bëlvor" class="logo"></header>
@@ -296,12 +296,10 @@
     <div class="bv-row">
       <div class="bv-central-tit"><h2 class="bv-h2">DRE global</h2><p class="bv-note" data-draw="dre-visao-txt"></p></div>
       <div class="bv-ctrls">
-        <label for="ctl-dre-visao">Visão
-          <select class="dash-select" id="ctl-dre-visao" data-param="dre_visao">
-            <option value="competencia">Competência</option>
-            <option value="caixa">Caixa</option>
-          </select>
-        </label>
+        <div class="bv-proj-escolha" role="radiogroup" aria-label="Visão da DRE" id="ctl-dre-visao">
+          <button type="button" role="radio" class="bv-proj-opt" data-dre-visao="competencia" aria-checked="true">Competência</button>
+          <button type="button" role="radio" class="bv-proj-opt" data-dre-visao="caixa" aria-checked="false">Caixa</button>
+        </div>
         <label for="ctl-dre-meses">Mostrar
           <select class="dash-select" id="ctl-dre-meses" data-param="dre_meses">
             <option value="3">Últimos 3 meses</option>
@@ -351,6 +349,15 @@
         <div class="bv-def"><dt>Memória: produto consumido</dt><dd data-linha-def="memo_consumo">Fora do resultado. Unidades vendidas e bonificadas no mês × custo por unidade: o que saiu do estoque.</dd></div>
         <div class="bv-def"><dt>Memória: estoque estimado acumulado</dt><dd data-linha-def="memo_estoque">Fora do resultado. Compras acumuladas menos produto consumido acumulado. Compare com o estoque físico: se o estimado for bem maior, o custo por unidade está baixo; se ficar negativo, está alto.</dd></div>
         <div class="bv-def"><dt>Fora da DRE</dt><dd data-linha-def="fora">Aportes, empréstimos de sócios, distribuição de lucros e transferências afetam só o caixa. Contas a receber de vendas também ficam fora, porque a receita já vem dos pedidos. Os meses antes de setembro de 2026 são pré-operacionais. <span class="bv-def-cats" data-draw="dre-cats" data-linha="fora"></span></dd></div>
+        <div class="bv-def"><dt>Caixa · Receita bruta</dt><dd data-linha-def="cx:receita_bruta">Visão de caixa. O dinheiro das vendas no mês em que entrou: vendas a prazo (pedido com conta a receber no Bling) na data do recebimento; Shopify, PDV e vendas à vista na data do pedido. Já vem com os cupons descontados.</dd></div>
+        <div class="bv-def"><dt>Caixa · Cupons</dt><dd data-linha-def="cx:cupons">Visão de caixa. Fica em zero: o que entra no caixa já é o valor com o cupom descontado, então o cupom não aparece separado.</dd></div>
+        <div class="bv-def"><dt>Caixa · DAS</dt><dd data-linha-def="cx:das">Visão de caixa. DAS pago no mês (o DAS de um mês é pago no mês seguinte). Sem o DAS lançado no Bling, a estimativa do mês anterior.</dd></div>
+        <div class="bv-def"><dt>Caixa · CPV (compras de produção pagas)</dt><dd data-linha-def="cx:cmv">Visão de caixa. No caixa não há CPV: entram as compras de produção pagas no mês (insumos, recheios, embalagens, mão de obra da Favo de Mel e fretes de fornecedor), inclusive o produto que foi bonificado.</dd></div>
+        <div class="bv-def"><dt>Caixa · Taxas da Vindi</dt><dd data-linha-def="cx:taxas_pagamento">Visão de caixa. Ficam em zero: a Vindi retém a taxa no repasse, então ela já está fora do que entrou no caixa.</dd></div>
+        <div class="bv-def"><dt>Caixa · Marketing</dt><dd data-linha-def="cx:marketing">Visão de caixa. Contas de marketing pagas no mês, inclusive as faturas de Meta Ads (cartão da InfinitePay) na data do pagamento, e os fretes de amostras e PR.</dd></div>
+        <div class="bv-def"><dt>Caixa · Bonificações</dt><dd data-linha-def="cx:bonificacoes">Visão de caixa. Fica em zero: o produto bonificado já foi pago nas compras de produção e o frete dos envios entra em marketing e despesas variáveis, quando é pago.</dd></div>
+        <div class="bv-def"><dt>Caixa · Lucro líquido</dt><dd data-linha-def="cx:lucro_liquido">Visão de caixa. Quanto a operação gerou ou consumiu de caixa no mês, antes de aportes e empréstimos de sócios.</dd></div>
+        <div class="bv-def"><dt>Caixa · Margem líquida</dt><dd data-linha-def="cx:margem_liquida">Visão de caixa. Lucro líquido de caixa ÷ receita recebida.</dd></div>
         <div class="bv-def"><dt>Caixa · Receita recebida</dt><dd data-linha-def="receita_caixa">Visão de caixa. Vendas a prazo (pedido com conta a receber no Bling) entram na data do recebimento; Shopify, PDV e vendas à vista entram na data do pedido. Bonificações não contam.</dd></div>
         <div class="bv-def"><dt>Caixa · Receita líquida recebida</dt><dd data-linha-def="receita_liquida_caixa">Visão de caixa. Receita recebida menos deduções e impostos sobre venda pagos.</dd></div>
         <div class="bv-def"><dt>Caixa · Compras de produção pagas</dt><dd data-linha-def="compras_producao">Visão de caixa. Insumos, recheios, embalagem unitária, mão de obra da Favo de Mel e fretes de fornecedor, na data em que foram pagos. Na visão de caixa substituem o CPV. <span class="bv-def-cats" data-draw="dre-cats" data-linha="cmv"></span></dd></div>
@@ -828,13 +835,13 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="runtime.js?v=202612152105"></script>
-<script src="painel-1.js?v=202612152105"></script>
-<script src="painel-2.js?v=202612152105"></script>
-<script src="painel-3.js?v=202612152105"></script>
-<script src="painel-4.js?v=202612152105"></script>
-<script src="painel-5.js?v=202612152105"></script>
-<script src="painel-6.js?v=202612152105"></script>
-<script src="abas.js?v=202612152105"></script>
+<script src="runtime.js?v=202612152111"></script>
+<script src="painel-1.js?v=202612152111"></script>
+<script src="painel-2.js?v=202612152111"></script>
+<script src="painel-3.js?v=202612152111"></script>
+<script src="painel-4.js?v=202612152111"></script>
+<script src="painel-5.js?v=202612152111"></script>
+<script src="painel-6.js?v=202612152111"></script>
+<script src="abas.js?v=202612152111"></script>
 </body>
 </html>
