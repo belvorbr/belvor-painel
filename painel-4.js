@@ -150,7 +150,9 @@ window.BV_GLOSSARIO = {
   // CPV
   'cpv e-commerce': 'CPV de fábrica + caixa de envio, por unidade. É o custo de cada cookie ou brownie vendido no site.',
   'cpv pdv': 'CPV de fábrica + display e 1/4 da caixa master, por unidade. É o custo de cada unidade vendida em ponto de venda.',
-  'cpv de fábrica': 'Insumos pela receita + industrialização + embalagem primária + frete de insumos + formas, por unidade.',
+  'cpv brownies': 'CPV de fábrica médio dos brownies (Milk Gianduia e Salted Caramel), ponderado pelas unidades de cada sabor produzidas nos lotes 1 e 2. Sem a embalagem do canal.',
+  'cpv cookies': 'CPV de fábrica médio dos cookies (Bueníssimo e Choco Peanut), ponderado pelas unidades de cada sabor produzidas nos lotes 1 e 2. Sem a embalagem do canal.',
+  'cpv de fábrica':'Insumos pela receita + industrialização + embalagem primária + frete de insumos + formas, por unidade.',
   'produzidas (lotes 1–2)': 'Unidades deste sabor produzidas nos lotes 1 e 2, pelas NFs da Favo de Mel.',
   'recheio e cobertura': 'Custo por unidade dos recheios e coberturas: gramas na receita ÷ rendimento × preço por kg.',
   'outros insumos': 'Custo por unidade dos demais insumos da receita comprados pela Bëlvor: gramas ÷ rendimento × preço por kg.',

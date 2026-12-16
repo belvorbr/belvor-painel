@@ -1219,8 +1219,28 @@ desenha('cpv-medio', (el) => {
   el.replaceChildren(); const r = cpvLinha('medio'); if (!r) { el.textContent = '—'; return; }
   const s = nd('span', null, brl4(r.unitario)); BV.mark(s, 'cpv_resumo', 'unitario', 'lote=medio'); el.append(s);
 });
+/* CPV de fábrica por categoria (brownies × cookies): média dos sabores ponderada pelas unidades produzidas nos lotes. */
+const CPV_CATS = [['B', 'Brownies'], ['C', 'Cookies']];
+function cpvCategoria(dados, letra, nome, extra) {
+  const rs = (dados || []).filter((r) => String(r.codigo || '').startsWith(letra) && r.unidades);
+  const n = d3.sum(rs, (r) => r.unidades); if (!n) return null;
+  const med = d3.sum(rs, (r) => r.cpv_fabrica * r.unidades) / n;
+  const add = extra ? extra[1] : 0; const v = med + add;
+  const calc = { t: 'CPV ' + nome.toLowerCase() + (extra ? ' · ' + extra[0] : ' · de fábrica'), s: 'Média ponderada pelas unidades produzidas nos lotes 1 e 2', v, fmt: 'brl',
+    f: 'Soma de (CPV de fábrica de cada sabor × unidades produzidas) ÷ total de ' + nome.toLowerCase() + ' produzidos' + (extra ? ', mais a embalagem do canal (' + extra[0] + ').' : '.'),
+    p: [...rs.map((r) => [r.sku + ' · ' + BV.int(r.unidades) + ' un × ' + un3(r.cpv_fabrica), r.cpv_fabrica * r.unidades, 'brl']),
+      ['= custo total dos ' + nome.toLowerCase(), med * n, 'brl'], ['÷ unidades produzidas', n, 'un'], ['= CPV de fábrica por unidade', med, 'brl'],
+      ...(extra ? [['+ embalagem do canal (' + extra[0] + ')', add, 'brl']] : [])] };
+  return { n, med, v, calc: JSON.stringify(calc) };
+}
 desenha('cpv-stats', (el) => {
   el.replaceChildren(); const s = dash.data('cpv_resumo'); if (s.status !== 'ok') return;
+  const sk = dash.data('cpv_sku');
+  if (sk.status === 'ok') for (const [l, nome] of CPV_CATS) {
+    const c = cpvCategoria(sk.data, l, nome); if (!c) continue;
+    const v = nd('span', null, brl4(c.med) + ' /un'); v.dataset.calc = c.calc;
+    el.append(stat(`CPV ${nome.toLowerCase()} · fábrica`, v));
+  }
   const f = dash.data('cpv_formato');
   if (f.status === 'ok') {
     for (const [k, rot] of [['ecommerce', 'CPV e-commerce · com caixa de envio'], ['pdv', 'CPV PDV · com display e caixa master']]) {
@@ -1347,8 +1367,17 @@ desenha('cpv-sku', (el) => {
     tb.append(tr);
   }
   const n = d3.sum(s.data, (r) => r.unidades); const med = n ? d3.sum(s.data, (r) => r.cpv_fabrica * r.unidades) / n : null;
-  const tf = nd('tfoot'); const fr = nd('tr', 'bv-tot');
-  fr.append(nd('td', 'bv-txt', 'Média ponderada'), nd('td', null, BV.int(n)), nd('td'), nd('td'), nd('td'), nd('td'), nd('td', null, un3(med)), nd('td', null, un3(med + ec)), nd('td', null, un3(med + pdv)));
+  const tf = nd('tfoot');
+  for (const [l, nome] of CPV_CATS) {
+    const c = cpvCategoria(s.data, l, nome); if (!c) continue;
+    const ce = cpvCategoria(s.data, l, nome, ['caixa de envio do e-commerce', ec]); const cp = cpvCategoria(s.data, l, nome, ['display e caixa master do PDV', pdv]);
+    const cr = nd('tr', 'bv-tot');
+    const cel = (x, calc, forte) => { const td = nd('td', null, un3(x)); td.dataset.calc = calc; if (forte) td.style.fontWeight = 'var(--cds-font-weight-medium)'; return td; };
+    cr.append(nd('td', 'bv-txt', nome + ' (média)'), nd('td', null, BV.int(c.n)), nd('td'), nd('td'), nd('td'), nd('td'), cel(c.med, c.calc, true), cel(ce.v, ce.calc), cel(cp.v, cp.calc));
+    tf.append(cr);
+  }
+  const fr = nd('tr', 'bv-tot');
+  fr.append(nd('td', 'bv-txt', 'Todos (média ponderada)'), nd('td', null, BV.int(n)), nd('td'), nd('td'), nd('td'), nd('td'), nd('td', null, un3(med)), nd('td', null, un3(med + ec)), nd('td', null, un3(med + pdv)));
   tf.append(fr); el.append(tb, tf);
 });
 
