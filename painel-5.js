@@ -1029,7 +1029,7 @@
     const nivel = (x) => (x.pai ? 1 + nivel(por[x.pai] || {}) : 0);
     const aberto = (id) => abertos.has(id);
     let h = '<thead><tr><th class="bv-proj-item">Linha</th>' + M.map((m) => `<th class="bv-num${ehReal(d, m) ? ' bv-proj-mreal' : ''}">${rotMes(m)}${ehReal(d, m) ? '<small>realizado</small>' : ''}</th>`).join('')
-      + `<th class="bv-num bv-proj-tot">Total ${P12.length} meses<small>${rotP12}</small></th></tr></thead><tbody>`;
+      + `<th class="bv-num bv-proj-tot" title="Soma de ${P12.length} meses: ${rotP12}">Total</th></tr></thead><tbody>`;
     const visivel = (x) => !x.pai || (aberto(x.pai) && visivel(por[x.pai] || {}));
     for (const x of L) {
       if (!visivel(x)) continue;

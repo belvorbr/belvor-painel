@@ -559,3 +559,7 @@ thead [data-field] { cursor: default; }
 .bv-rom-tab tr.bv-rom-pend td { font-weight: 500; }
 .bv-tab.bv-tab-alerta::after { content: attr(data-alerta); display: inline-block; margin-left: 6px; min-width: 18px; padding: 0 5px; border-radius: 9px; background: #F5C518; color: #111; font-size: 11px; font-weight: 600; line-height: 18px; text-align: center; vertical-align: 1px; }
 .bv-rom-alerta { margin: 0 0 14px; padding: 10px 14px; border-left: 3px solid #F5C518; background: rgba(245, 197, 24, 0.12); color: #F5C518; font-weight: 500; }
+/* coluna de total: branca e em destaque, separada dos meses (marca: preto e branco) */
+.bv-proj-tab th.bv-proj-tot, .bv-proj-tab td.bv-proj-tot { background: color-mix(in srgb, var(--color-fg) 10%, transparent); font-weight: 600; border-left: 2px solid var(--color-fg); }
+.bv-proj-tab th.bv-proj-tot, .bv-proj-tab td.bv-proj-tot:not(.bv-proj-neg) { color: var(--color-fg); }
+.bv-proj-tab thead th.bv-proj-tot { color: var(--color-fg); }
