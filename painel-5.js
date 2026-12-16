@@ -485,7 +485,7 @@
         const copia = (k, id, txt) => { const o = (det['s:' + id] || {})[m]; D(k, m, o ? txt + ' ' + o.f : txt, o ? o.p.map(([a, b, c]) => [a, !c || c === 'brl' ? -b : b, c]) : [[txt, mk[k], 'brl']], o && o.contas ? { contas: o.contas } : null); };
         copia('mkt_audiovisual', 'conteudo', 'Mesma saída da linha Conteúdo e audiovisual da Projeção.');
         copia('mkt_designer', 'designer', 'Mesma saída da linha Designer (Gabriel Gaos) da Projeção.');
-        copia('mkt_eventos', 'eventos', 'Mesma saída da linha Eventos, amostras e PR da Projeção.');
+        copia('mkt_eventos', 'eventos', 'Mesma saída da linha Eventos e PR (staff, taxas e estrutura) da Projeção.');
         copia('mkt_trade', 'trade', 'Mesma saída da linha Trade marketing da Projeção.');
         copia('mkt_inbazz', 'inbazz', 'Mesma saída da linha Inbazz da Projeção (plataforma de marketing de influência).');
         if (ehReal(d, m)) copia('mkt_ads', 'anuncios', 'Gasto no Meta do mês.');
@@ -678,7 +678,7 @@
     cadencia: '− (parte fixa de R$ 530 + pedidos enviados × R$ 6,80). Pedidos = vendas do site depois do cupom ÷ ticket médio. Base: fechamento de outubro da Cadência, R$ 1.642,92 com 147 pedidos (R$ 999,60 de pacotes, R$ 250 de endereço fiscal, R$ 240 de pallets extras, R$ 38 de seguro e R$ 115 de LalaMove).',
     frete_bonif: '− unidades de eventos, amostras e parcerias × frete Barueri → Curitiba por unidade. Nos meses realizados, as contas de frete Cadência → Curitiba lançadas no Bling.',
     comissao_rep: '− (receita de lojas + redes) × % vendido por representantes × comissão dos representantes.',
-    trade: '− PDVs novos no mês × kit de material + PDVs ativos × verba mensal por PDV. Cresce junto com o número de PDVs.',
+    trade: '− PDVs novos no mês × kit de material + PDVs ativos × verba mensal por PDV (reposição e promotora). Sem produto: o da degustação está nas bonificações. Os PDVs saem da meta de receita do PDV, por isso podem ter vírgula.',
     embalagens: '− recompra de embalagens quando o estoque projetado não cobre o prazo de entrega + 1 mês: lote de recompra × custo por unidade da última compra, pago nas parcelas de cada fornecedor (aba Estoque). Nos meses realizados, as embalagens estão dentro da linha de produção.',
     envio_infl: '− número de influenciadores do mês (caixas enviadas, 1 por creator) × frete médio por envio. Varia com o total enviado. Em out e nov esse frete está dentro da linha de frete e logística.',
   };
@@ -1525,7 +1525,7 @@
   const SAB_CURTO = { 'Cookie Choco Peanut': 'Choco Peanut', 'Cookie Bueníssimo': 'Bueníssimo', 'Brownie Salted Caramel': 'Salted Caramel', 'Brownie Milk Gianduia': 'Milk Gianduia', Outros: 'Outros' };
   const mesHoje = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }).slice(0, 7);
   let mktMes = null, mktDados = null, mktMsg = '', mktEditando = false;
-  const SAIDA_MKT = { conteudo: 'Audiovisual (Polaris)', designer: 'Designer', anuncios: 'Verba de ads (Meta)', eventos: 'Eventos e PR' };
+  const SAIDA_MKT = { conteudo: 'Audiovisual (Polaris)', designer: 'Designer', anuncios: 'Verba de ads (Meta)', eventos: 'Eventos e PR (staff, taxas e estrutura)' };
   try { mktMes = localStorage.getItem('bv_mkt_mes'); } catch (e) { /* sem armazenamento */ }
   const podeEditarMkt = () => !!(window.bvSupabase && window.bvEu && (window.bvEu.papeis || []).some((p) => ['admin', 'financeiro', 'influencia', 'performance'].includes(p)));
 
@@ -1621,8 +1621,8 @@
       ['mkt_ads', 'Verba de ads (Meta)', 'anuncios', 'Investimento no Meta. Com o ROAS do mês, define quanto a loja Shopify vende: verba × ROAS. Mudar a verba muda o faturamento da projeção.'],
       ['mkt_infl', 'Influenciadores (produtos + frete)', null, 'Unidades para influenciadores (tabela por setor abaixo) × CPV da caixa de e-commerce + envios × frete médio.'],
       ['mkt_amostras', 'Produtos de amostra (eventos, PDV, parcerias)', null, 'Unidades de eventos, amostras e parcerias (tabela por setor abaixo) × CPV do PDV + frete a Curitiba.'],
-      ['mkt_eventos', 'Eventos e PR', 'eventos', 'Taxas de participação em eventos, estrutura e PR.'],
-      ['mkt_trade', 'Trade marketing nos PDVs', null, 'Kit de material por PDV novo + verba por PDV ativo (degustação com promotora). Cresce com o número de PDVs.'],
+      ['mkt_eventos', 'Eventos e PR (staff, taxas e estrutura)', 'eventos', 'Dinheiro gasto para fazer os eventos acontecerem, sem o produto: staff (mordomo), taxas de participação, estrutura e PR. O produto da degustação está em Produtos de amostra.'],
+      ['mkt_trade', 'Trade marketing nos PDVs', null, 'Material de PDV e promotora, sem o produto: kit por PDV novo (wobbler, adesivo, tag de preço) + verba por PDV ativo (reposição e diária de promotora). O produto da degustação está em Produtos de amostra. Cresce com o número de PDVs.'],
       ['mkt_inbazz', 'Inbazz (plataforma de influência)', 'inbazz', 'Assinatura da Inbazz, a plataforma que gerencia os creators e os cupons de influência. Saiu de softwares porque só serve ao marketing de influência.'],
     ];
     const vm = (k, m) => (res && res[k] ? res[k][m] || 0 : 0);
@@ -1646,7 +1646,7 @@
       mkt_amostras: (() => { const fb = doBling('frete_bonif'), cur = dest('curitiba'), out = dest('outros');
         return { v: cur + out - devol + fb.v, p: [['Envios a Curitiba (eventos, amostras, degustação)', cur, 'brl'], ['Parcerias e outros', out, 'brl'], ['− produto que voltou de Curitiba', -devol, 'brl'], ['+ frete Cadência → Curitiba (Reunidas)', fb.v, 'brl']],
           f: 'Bonificações de eventos, amostras e parcerias que já saíram (produto + envio), menos o que voltou, mais o frete de Curitiba pago no mês.' }; })(),
-      mkt_eventos: { ...doBling('eventos'), f: 'Contas a pagar do Bling da linha Eventos, amostras e PR, pela data de pagamento.' },
+      mkt_eventos: { ...doBling('eventos'), f: 'Contas a pagar do Bling da categoria Eventos e Representação (staff, taxas, estrutura), pela data de pagamento.' },
       mkt_trade: null,
       mkt_inbazz: { ...doBling('inbazz'), f: 'Contas a pagar do Bling da Inbazz, pela data de pagamento (em aberto, pelo vencimento).' },
     };
