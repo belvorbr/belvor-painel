@@ -563,3 +563,7 @@ thead [data-field] { cursor: default; }
 .bv-proj-tab th.bv-proj-tot, .bv-proj-tab td.bv-proj-tot { background: color-mix(in srgb, var(--color-fg) 10%, transparent); font-weight: 600; border-left: 2px solid var(--color-fg); }
 .bv-proj-tab th.bv-proj-tot, .bv-proj-tab td.bv-proj-tot:not(.bv-proj-neg) { color: var(--color-fg); }
 .bv-proj-tab thead th.bv-proj-tot { color: var(--color-fg); }
+/* DRE da projeção, visão de caixa: linhas fora do resultado (aportes, empréstimos, variação do caixa) */
+.bv-proj-tab tr.bv-proj-memo th, .bv-proj-tab tr.bv-proj-memo td { font-style: italic; color: var(--color-fg-muted, inherit); }
+.bv-proj-tab tr.bv-proj-memo-ini th, .bv-proj-tab tr.bv-proj-memo-ini td { border-top: 1px dashed color-mix(in srgb, var(--color-fg) 35%, transparent); }
+.bv-proj-dre-vis { margin-left: 12px; }

@@ -140,18 +140,20 @@ const dreRedesenha = (rolar) => {
   if (rolar && dreSel && card) card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 };
 const DRE_DES = {};
-const DRE_DET_FONTE = { receita_bruta: 'dre_det_receita', cmv: 'dre_det_cmv', taxas_pagamento: 'dre_det_taxas' };
+const DRE_DET_FONTE = { receita_bruta: 'dre_det_receita', cmv: 'dre_det_cmv', taxas_pagamento: 'dre_det_taxas', cupons: 'dre_det_cupons' };
+// visão de caixa: lançamentos pela data do pagamento ou do recebimento (v_dre_caixa_detalhe)
+const DRE_DET_FONTE_CX = { receita_bruta: 'dre_caixa_det_receita' };
 DRE_DES['dre-detalhe'] = (el) => {
   const card = el.closest('#dre-detalhe');
   const caixa = (dash.params().dre_visao || 'competencia') === 'caixa';
   el.replaceChildren();
-  if (!dreSel || caixa) { if (card) card.hidden = true; return; }
+  if (!dreSel || !!dreSel.caixa !== caixa) { if (card) card.hidden = true; return; }
   if (card) card.hidden = false;
   // o detalhe vem em partes (linhas grandes em datasets próprios) para cada consulta ficar leve
-  const s = dash.data(DRE_DET_FONTE[dreSel.linha] || 'dre_detalhe');
+  const s = dash.data(caixa ? (DRE_DET_FONTE_CX[dreSel.linha] || 'dre_caixa_detalhe') : (DRE_DET_FONTE[dreSel.linha] || 'dre_detalhe'));
   const topo = document.createElement('div'); topo.className = 'bv-dre-det-topo';
   const h = document.createElement('h3'); h.className = 'bv-h3';
-  h.textContent = dreSel.nome + ' · ' + (dreSel.mes === 'total' ? 'todos os meses' : BV.mesCurto(dreSel.mes));
+  h.textContent = dreSel.nome + ' · ' + (dreSel.mes === 'total' ? 'todos os meses' : BV.mesCurto(dreSel.mes)) + (caixa ? ' · caixa' : ' · competência');
   const fechar = document.createElement('button'); fechar.type = 'button'; fechar.className = 'bv-an-chip'; fechar.textContent = 'Fechar';
   fechar.addEventListener('click', () => { dreSel = null; dreRedesenha(false); });
   topo.append(h, fechar); el.append(topo);
@@ -169,6 +171,14 @@ DRE_DES['dre-detalhe'] = (el) => {
   res.textContent = `${rows.length} ${rows.length === 1 ? 'lançamento' : 'lançamentos'} somando ${BV.brl(Math.round(soma * 100) / 100)}` +
     (Math.abs(soma - dreSel.valor) < 0.01 ? ', igual ao valor da DRE.' : ` (a célula mostra ${BV.brl(dreSel.valor)}).`);
   el.append(res);
+  if (caixa) {
+    // o que mudou em relação à competência, na mesma linha e no mesmo mês
+    const comp = (dash.data('dre_tabela').data || []).find((x) => x.codigo === dreSel.linha);
+    const cv = comp ? comp[dreSel.mes] : undefined;
+    const pc = document.createElement('p'); pc.className = 'bv-note';
+    pc.textContent = 'Caixa: cada conta na data em que foi paga ou recebida.' + (cv !== undefined && cv !== null ? ` Na competência, a mesma linha soma ${BV.brl(cv)} (diferença de ${BV.brl(Math.round((dreSel.valor - cv) * 100) / 100)}).` : '');
+    el.append(pc);
+  }
   const porOrigem = d3.rollups(rows, (rs) => ({ n: rs.length, v: d3.sum(rs, (r) => r.valor) }), (r) => r.origem).sort((a, b) => Math.abs(b[1].v) - Math.abs(a[1].v));
   if (porOrigem.length > 1) {
     const ul = document.createElement('ul'); ul.className = 'bv-dre-det-orig';
@@ -238,16 +248,19 @@ DRE_DES['dre-table'] = (el) => {
       b.append(pop); td0.append(document.createTextNode(' '), b);
     }
     tr.append(td0);
-    const linhaDet = fonte === 'dre_tabela' && r.codigo !== 'cupons' && (r.tipo === 'linha' ? r.codigo : (r.codigo === 'memo_compras' ? 'compras_producao' : null));
+    const linhaDet = fonte === 'dre_tabela'
+      ? (r.tipo === 'linha' ? r.codigo : (r.codigo === 'memo_compras' ? 'compras_producao' : null))
+      : (r.tipo === 'linha' || r.codigo === 'fora_entradas' || r.codigo === 'fora_saidas' ? r.codigo : null);
+    const ehCx = fonte === 'dre_tabela_caixa';
     for (const m of [...meses, 'total']) {
       const td = document.createElement('td'); const v = r[m];
       if (linhaDet && v !== 0 && v !== null && v !== undefined) {
         const b = document.createElement('button'); b.type = 'button'; b.className = 'bv-dre-cel';
-        if (dreSel && dreSel.linha === linhaDet && dreSel.mes === m) b.setAttribute('aria-pressed', 'true');
+        if (dreSel && dreSel.linha === linhaDet && dreSel.mes === m && !!dreSel.caixa === ehCx) b.setAttribute('aria-pressed', 'true');
         b.textContent = BV.brl(v);
         b.setAttribute('aria-label', 'Ver o que forma ' + r.nome + (m === 'total' ? ' no total' : ' em ' + BV.mesCurto(m)) + ': ' + BV.brl(v));
         b.addEventListener('click', () => {
-          dreSel = dreSel && dreSel.linha === linhaDet && dreSel.mes === m ? null : { linha: linhaDet, mes: m, nome: r.nome.replace(/\s*\([^()]*\)\s*$/, '') || r.nome, valor: v };
+          dreSel = dreSel && dreSel.linha === linhaDet && dreSel.mes === m && !!dreSel.caixa === ehCx ? null : { linha: linhaDet, mes: m, nome: r.nome.replace(/\s*\([^()]*\)\s*$/, '') || r.nome, valor: v, caixa: ehCx };
           dreRedesenha(true);
         });
         td.append(b);

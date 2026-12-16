@@ -435,7 +435,7 @@
         // trade marketing: kit de material para cada PDV novo + verba mensal por PDV ativo (degustação, reposição de material)
         trade: -(Math.max(0, nPdv - (nPdvAnt ?? nPdv)) * (P.trade_pdv_novo || 0) + nPdv * (P.trade_pdv_ativo || 0)),
       };
-      let saidas = 0;
+      let saidas = 0, saidasComp = 0;
       for (const s of d.saidas) {
         const tipo = s.calc === true ? 'pdv' : s.calc;
         const realS = ehReal(d, m) && s.valores && s.valores[m] !== undefined;
@@ -453,9 +453,16 @@
         }
         put('s:' + s.id, m, x); saidas += x;
         const k = 's:' + s.id;
+        // competência: Meta Ads pelo investimento do mês (não pela fatura do cartão); saídas com valor por competência
+        // digitado (ex.: adicional de IA da Polaris de dez, pago em jan) usam esse valor; as demais, o mesmo do caixa
+        const compDig = !realS && s.comp && s.comp[m] !== undefined ? Number(s.comp[m]) : null;
+        const xc = adsDet ? adsDet[0][1] : compDig !== null ? compDig : x;
+        put('c:' + s.id, m, xc); saidasComp += xc;
+        if (adsDet) D('c:' + s.id, m, 'Competência: o investimento do mês no Meta, mesmo que parte seja paga pelo cartão no mês seguinte.', [['Investimento planejado no mês', xc, 'brl'], ['Saída de caixa do mês (para comparar)', x, 'brl']]);
+        else if (compDig !== null) D('c:' + s.id, m, (d.notas && d.notas['c:' + s.id]) || 'Competência: o valor que se refere a este mês, mesmo que seja pago em outro.', [['Valor do mês (competência)', xc, 'brl'], ['Saída de caixa do mês (para comparar)', x, 'brl']]);
         if (realS) D(k, m, 'Realizado: contas a pagar do Bling pagas no mês (data de pagamento; em aberto, pelo vencimento), somadas pela categoria.', [], { contas: s.id });
         else if (adsDet) D(k, m, 'Saída de caixa do Meta Ads: o que passa de R$ 5 mil sai no mês; os R$ 5 mil do cartão InfinitPay saem no dia 10 do mês seguinte.', adsDet);
-        else if (!tipo) D(k, m, 'Valor digitado na projeção para o mês.', [['Valor digitado', x, 'brl']]);
+        else if (!tipo) D(k, m, 'Valor digitado na projeção para o mês.' + (d.notas && d.notas[k] ? ' ' + d.notas[k] : ''), [['Valor digitado (saída de caixa do mês)', x, 'brl']]);
         else if (tipo === 'producao' && pagProd) D(k, m, 'Soma das parcelas que vencem no mês, de cada fornecedor e de cada produção (a produção é feita ' + antec + ' mês antes da venda).', (pagProd.__det[m] || []));
         else if (tipo === 'producao') D(k, m, antec ? 'Custo de produção do que vai ser vendido e bonificado no mês seguinte.' : 'Custo de produção do que é vendido e bonificado no mês.', [['Custo de produção (unidades × custo por unidade)', x, 'brl']]);
         else if (tipo === 'embalagens') D(k, m, emb ? 'Parcelas das recompras de embalagem que vencem no mês (aba Estoque).' : 'Sem dados de estoque: embalagem dentro da produção.', emb ? (emb.pagDet[m] || []) : []);
@@ -472,6 +479,8 @@
         else if (tipo === 'comissao_rep') D(k, m, '− (receita de lojas + redes) × % vendido por representantes × comissão.', [['Lojas + redes', recLojas + recRedes, 'brl'], ['× vendido por representantes', Math.min(1, v(E.rep_pct, m)), 'pct'], ['× comissão', P.comissao_rep || 0, 'pct']]);
         else if (tipo === 'trade') D(k, m, '− PDVs novos × kit + PDVs ativos × verba mensal.', [['PDVs novos no mês', Math.max(0, nPdv - (nPdvAnt ?? nPdv)), 'dec'], ['× kit por PDV novo', P.trade_pdv_novo || 0, 'dec2'], ['PDVs ativos', nPdv, 'dec'], ['× verba por PDV ativo', P.trade_pdv_ativo || 0, 'dec2']]);
         else D(k, m, INFO_CALC[tipo] || '', [['Valor calculado', x, 'brl']]);
+        // mesma conta na competência quando o valor é igual ao do caixa
+        if (!adsDet && compDig === null && det[k] && det[k][m]) (det['c:' + s.id] = det['c:' + s.id] || {})[m] = det[k][m];
       }
       // investimento total em marketing (memória: o dinheiro já está nas saídas e, o produto, na produção)
       if (porDestino) {
@@ -524,13 +533,27 @@
         ecomAnt = recEcom; pdv7Ant = pdv7; pdv30Ant = pdv30; pdv60Ant2 = pdv60Ant; pdv60Ant = pdv60;
         put('recebido', m, recebido); put('a_receber', m, aReceber);
       }
+      // aportes combinados com os sócios fora do investidor (param aportes_socios: [{ mes, valor, quem }])
+      const apSoc = m > hojeSP().slice(0, 7) ? (P.aportes_socios || []).filter((a) => a.mes === m) : [];
+      const apSocV = apSoc.reduce((s, a) => s + (Number(a.valor) || 0), 0);
       if (APR && m >= APR.desde && E.aportes) {
         const cpvPago = -(((r['s:producao'] || {})[m] || 0) + ((r['s:embalagens'] || {})[m] || 0));
         const ap = Math.max(0, Math.min(aporteResta, cpvPago)); aporteResta -= ap;
-        E.aportes[m] = Math.round(ap * 100) / 100;
-        D('e:aportes', m, 'O investidor paga as produções do mês (fábrica, insumos e embalagens que vencem no mês) até completar ' + BV.brl0(Number(APR.valor)) + '.',
-          [['Produção e embalagens pagas no mês', cpvPago, 'brl'], ['Aporte que ainda faltava no começo do mês', aporteResta + ap, 'brl'], ['Resta do aporte depois do mês', aporteResta, 'brl']]);
+        E.aportes[m] = Math.round((ap + apSocV) * 100) / 100;
+        D('e:aportes', m, 'O investidor paga as produções do mês (fábrica, insumos e embalagens que vencem no mês) até completar ' + BV.brl0(Number(APR.valor)) + (apSoc.length ? ', mais os aportes combinados com os sócios.' : '.'),
+          [['Produção e embalagens pagas no mês', cpvPago, 'brl'], ['Aporte que ainda faltava no começo do mês', aporteResta + ap, 'brl'], ['= aporte do investidor no mês', ap, 'brl'], ['Resta do aporte depois do mês', aporteResta, 'brl'],
+            ...apSoc.map((a) => ['+ aporte de ' + (a.quem || 'sócio'), Number(a.valor) || 0, 'brl']), ['= total de aportes do mês', E.aportes[m], 'brl']]);
+      } else if (apSoc.length && E.aportes) {
+        E.aportes[m] = Math.round(apSocV * 100) / 100;
+        D('e:aportes', m, 'Aportes combinados com os sócios para o mês.', apSoc.map((a) => ['Aporte de ' + (a.quem || 'sócio'), Number(a.valor) || 0, 'brl']));
       }
+      put('cx_aportes', m, v(E.aportes, m));
+      D('cx_aportes', m, 'Dinheiro que o investidor e os sócios colocam no mês. Não é receita: fica fora do resultado e entra só na variação do caixa.',
+        ((det['e:aportes'] || {})[m] || {}).p || [['Aportes do mês', v(E.aportes, m), 'brl']]);
+      // DRE de caixa: receita = o que entrou das vendas no mês, já sem os cupons e sem a taxa da Vindi (retida no repasse)
+      put('cx_receita', m, recebido + cupom + gateway);
+      D('cx_receita', m, 'Visão de caixa: o dinheiro das vendas que entra no mês (e-commerce em 7 dias, PDV a 7, 30 e 60 dias), já sem os cupons e sem a taxa da Vindi, que fica retida no repasse.', [
+        ...(((det.recebido || {})[m] || {}).p || [['Vendas do mês (preço cheio)', recebido, 'brl']]), ['= recebido das vendas (preço cheio)', recebido, 'brl'], ['− cupons de desconto', cupom, 'brl'], ['− taxas da Vindi retidas', gateway, 'brl']]);
       const resultado = bruta - fat + recebido + v(E.aportes, m) + saidas;
       // DAS: alíquota digitada (planilha antiga) ou efetiva do Simples pela receita dos últimos 12 meses
       // receita bruta do Simples (LC 123, art. 3º, § 1º): vendas sem os descontos incondicionais (cupons e campanhas no pedido)
@@ -556,7 +579,7 @@
       put('cpv_comp', m, -cpvComp); put('cpv_un', m, unEcom + unPdv + unBonif);
       // mês realizado: o lucro por competência é o resultado da DRE do Financeiro (lançamentos do Bling pela competência)
       const finM = ehReal(d, m) && FIN ? FIN[m] : null;
-      const resComp = finM ? finRes(finM) : bruta + (saidas - prodCaixa + cpvComp) + das;
+      const resComp = finM ? finRes(finM) : bruta + (saidasComp - prodCaixa + cpvComp) + das;
       put('res_comp', m, resComp); put('res_comp_pct', m, fat > 0.5 ? resComp / fat : null);
       put('efeito_caixa', m, liquido - v(E.aportes, m) - resComp);
       // reserva de emergência pela premissa: % do lucro por competência, a partir de "desde", só em mês com lucro
@@ -646,7 +669,7 @@
         else D('res_comp', m, 'Lucro sem efeito de caixa: receita bruta − CPV do que foi vendido e bonificado − demais saídas − DAS. Fora: compras de produção e embalagem (trocadas pelo CPV), devolução de empréstimo e aportes.', [
           ['Receita bruta (após cupom, comissão e gateway)', bruta, 'brl'], ['CPV do mês (unidades vendidas e bonificadas × custo)', prodMes, 'brl'],
           ...(fatorPerda > 1 ? [[`Perda de produção (${nf0.format(perdaDe(P) * 100)}% sobre insumos e embalagens)`, cpvComp - prodMes, 'brl']] : []),
-          ['Demais saídas', saidas - prodCaixa, 'brl'], ['DAS', das, 'brl']]);
+          ['Demais saídas (por competência: Meta Ads pelo investimento do mês)', saidasComp - prodCaixa, 'brl'], ['DAS', das, 'brl']]);
         D('res_comp_pct', m, 'Lucro por competência ÷ faturamento.', [['Lucro por competência', resComp, 'brl'], ['÷ faturamento', fat, 'brl']]);
         D('efeito_caixa', m, 'Resultado de caixa sem aportes − lucro por competência.', [['Resultado líquido de caixa', liquido, 'brl'], ['− aportes', -v(E.aportes, m), 'brl'], ['− lucro por competência', -resComp, 'brl']]);
         D('saldo_ini', m, M.indexOf(m) ? 'Saldo final do mês anterior.' : 'Saldo inicial das premissas (caixa no começo do primeiro mês).', [['Saldo inicial', saldo, 'brl']]);
@@ -825,16 +848,26 @@
     taxas_pagamento: '(−) Taxas da Vindi', marketing: '(−) Marketing', bonificacoes: '(−) Marketing: bonificações enviadas', comerciais: '(−) Comerciais e logística fixa', administrativas: '(−) Administrativas',
     pessoal: '(−) Pessoal e pró-labore', sem_categoria: '(−) Sem categoria', financeiro: '(±) Resultado financeiro', impostos_lucro: '(−) IR e CSLL' };
   const finRes = (F) => FIN_ORDEM.reduce((s, c) => s + (Number(F[c]) || 0), 0);
+  // DRE de caixa do Financeiro (dre_caixa) e os lançamentos dela (dre_caixa_detalhe), com os códigos da DRE
+  let FINCX = null, FINCX_DET = null, cxVisto = null, cxDetVisto = null;
+  const CX_COD = { receita_caixa: 'receita_bruta', compras_producao: 'cmv' };
   const lerFin = () => {
-    const s1 = dash.data('dre'), s2 = dash.data('dre_detalhe');
+    const s1 = dash.data('dre'), s2 = dash.data('dre_detalhe'), s3 = dash.data('dre_caixa'), s4 = dash.data('dre_caixa_detalhe');
     const a = s1.status === 'ok' ? s1.data : null, b = s2.status === 'ok' ? s2.data : null;
-    if (a === finVisto && b === finDetVisto) return false;
+    const c = s3.status === 'ok' ? s3.data : null, e = s4.status === 'ok' ? s4.data : null;
+    if (a === finVisto && b === finDetVisto && c === cxVisto && e === cxDetVisto) return false;
+    cxVisto = c; cxDetVisto = e;
+    FINCX = c ? c.reduce((o, r) => { const k = CX_COD[r.linha] || r.linha; (o[r.mes] = o[r.mes] || {})[k] = (o[r.mes][k] || 0) + (Number(r.valor) || 0); return o; }, {}) : null;
+    FINCX_DET = e ? e.reduce((o, r) => { const k = r.mes + '|' + r.linha; (o[k] = o[k] || []).push(r); return o; }, {}) : null;
     finVisto = a; finDetVisto = b;
     FIN = a ? a.reduce((o, r) => { (o[r.mes] = o[r.mes] || {})[r.linha] = (o[r.mes][r.linha] || 0) + (Number(r.valor) || 0); return o; }, {}) : null;
     FIN_DET = b ? b.reduce((o, r) => { const k = r.mes + '|' + r.linha; (o[k] = o[k] || []).push(r); return o; }, {}) : null;
     return true;
   };
   let atualId = null, cheio = null, aporteModo = 'competencia';
+  // visão da DRE da projeção: competência (padrão) ou caixa
+  let dreVis = 'competencia';
+  try { dreVis = localStorage.getItem('bv_proj_dre_vis') === 'caixa' ? 'caixa' : 'competencia'; } catch (e) { /* sem armazenamento */ }
   // tela cheia: cada bloco da aba tem o seu botão (cheio = qual bloco está aberto)
   const clsCheio = (id) => (cheio === id ? ' bv-proj-cheia' : '');
   const btCheio = (id) => `<button type="button" class="dash-button bv-proj-expandir" data-acao="expandir" data-alvo="${id}" aria-pressed="${cheio === id}">${cheio === id ? '✕ Fechar tela cheia' : '⤢ Expandir visualização'}</button>`;
@@ -956,7 +989,9 @@
      Exatamente as linhas da DRE do Financeiro (base.js, dre_tabela), na mesma ordem e com os mesmos nomes.
      Vendas pelo mês do pedido, CPV do que foi vendido, despesas do mês. Fora: compras de produção e embalagem
      (viram CPV), aportes e empréstimos de sócios. */
-  function dreLinhas(res) {
+  function dreLinhas(res, vis) {
+    // vis 'caixa': as mesmas linhas, cada valor no mês em que o dinheiro entra ou sai (saídas s:); competência usa c:
+    const cx = vis === 'caixa', pre = cx ? 's:' : 'c:';
     const tem = (id) => d.saidas.some((s) => s.id === id);
     const nomeS = (id) => (d.saidas.find((s) => s.id === id) || {}).nome || id;
     const GR = {
@@ -968,30 +1003,44 @@
       pessoal: ['pessoal'],
     };
     const conhecidas = new Set(['producao', 'embalagens', 'emprestimo', ...Object.values(GR).flat()]);
-    const folhaS = (id, pai) => (tem(id) ? [{ id: 'dre:s:' + id, k: 's:' + id, nome: nomeS(id), pai }] : []);
+    const folhaS = (id, pai) => (tem(id) ? [{ id: 'dre:s:' + id, k: pre + id, nome: nomeS(id), pai }] : []);
     const grupo = (g) => GR[g].flatMap((id) => folhaS(id, 'dre:' + g));
     const ate = (c) => ORDEM.slice(0, ORDEM.indexOf(c)).map((x) => 'dre:' + x);
     const ORDEM = ['receita_bruta', 'cupons', 'das', 'deducoes', 'cmv', 'variaveis', 'taxas_pagamento', 'marketing', 'bonificacoes', 'comerciais', 'administrativas', 'pessoal', 'sem_categoria', 'financeiro', 'impostos_lucro'];
     const L = [
-      { id: 'dre:receita_bruta', k: 'fat', nome: 'Receita bruta (pedidos)', tipo: 'linha', info: 'Vendas do mês pelo pedido, a preço cheio (antes dos cupons): e-commerce + PDV.' },
-      { id: 'dre:ecom', k: 'rec_ecom', nome: 'E-commerce (site e venda orgânica)', pai: 'dre:receita_bruta' },
-      { id: 'dre:pdv', k: 'rec_pdv', nome: 'PDV', pai: 'dre:receita_bruta' },
-      ...(res.rec_lojas ? [{ id: 'dre:lojas', k: 'rec_lojas', nome: 'Lojas', pai: 'dre:pdv' }, { id: 'dre:redes', k: 'rec_redes', nome: 'Grandes redes', pai: 'dre:pdv' }, { id: 'dre:dist', k: 'rec_dist', nome: 'Distribuidor', pai: 'dre:pdv' }] : []),
-      { id: 'dre:cupons', k: 'cupom', nome: '(−) Cupons de desconto', tipo: 'linha', info: 'Descontos dos cupons nos pedidos: influência, internos e campanhas.' },
-      { id: 'dre:c1', k: 'cupom_infl', nome: 'Cupons de influência', pai: 'dre:cupons' }, { id: 'dre:c2', k: 'cupom_int', nome: 'Cupons internos', pai: 'dre:cupons' }, { id: 'dre:c3', k: 'cupom_camp', nome: 'Campanhas de desconto', pai: 'dre:cupons' },
-      { id: 'dre:das', k: 'das', nome: '(−) Simples Nacional (DAS)', tipo: 'linha', info: 'Alíquota efetiva do Simples × receita do mês sem os cupons.' },
+      ...(cx ? [
+        { id: 'dre:receita_bruta', k: 'cx_receita', nome: 'Receita bruta · no caixa: vendas recebidas', tipo: 'linha', info: 'Visão de caixa: o dinheiro das vendas no mês em que entra (e-commerce em 7 dias; PDV a 7, 30 e 60 dias), já sem os cupons e sem a taxa da Vindi, que fica retida no repasse.' },
+        { id: 'dre:cx_rec', k: 'recebido', nome: 'Recebido das vendas (preço cheio)', pai: 'dre:receita_bruta' },
+        { id: 'dre:cx_cup', k: 'cupom', nome: '− cupons (descontados do que entra)', pai: 'dre:receita_bruta' },
+        { id: 'dre:cx_tax', k: 'gateway', nome: '− taxas da Vindi (retidas no repasse)', pai: 'dre:receita_bruta' },
+        { id: 'dre:cupons', nome: '(−) Cupons de desconto', tipo: 'linha', zero: 1, info: 'Visão de caixa: fica em zero, porque o que entra no caixa já vem com o cupom descontado (está dentro da receita recebida).' },
+      ] : [
+        { id: 'dre:receita_bruta', k: 'fat', nome: 'Receita bruta (pedidos)', tipo: 'linha', info: 'Vendas do mês pelo pedido, a preço cheio (antes dos cupons): e-commerce + PDV.' },
+        { id: 'dre:ecom', k: 'rec_ecom', nome: 'E-commerce (site e venda orgânica)', pai: 'dre:receita_bruta' },
+        { id: 'dre:pdv', k: 'rec_pdv', nome: 'PDV', pai: 'dre:receita_bruta' },
+        ...(res.rec_lojas ? [{ id: 'dre:lojas', k: 'rec_lojas', nome: 'Lojas', pai: 'dre:pdv' }, { id: 'dre:redes', k: 'rec_redes', nome: 'Grandes redes', pai: 'dre:pdv' }, { id: 'dre:dist', k: 'rec_dist', nome: 'Distribuidor', pai: 'dre:pdv' }] : []),
+        { id: 'dre:cupons', k: 'cupom', nome: '(−) Cupons de desconto', tipo: 'linha', info: 'Descontos dos cupons nos pedidos: influência, internos e campanhas.' },
+        { id: 'dre:c1', k: 'cupom_infl', nome: 'Cupons de influência', pai: 'dre:cupons' }, { id: 'dre:c2', k: 'cupom_int', nome: 'Cupons internos', pai: 'dre:cupons' }, { id: 'dre:c3', k: 'cupom_camp', nome: 'Campanhas de desconto', pai: 'dre:cupons' },
+      ]),
+      { id: 'dre:das', k: 'das', nome: '(−) Simples Nacional (DAS)', tipo: 'linha', info: 'Alíquota efetiva do Simples × receita do mês sem os cupons.' + (cx ? ' Na projeção, o DAS fica no mês da venda nas duas visões (o pagamento real é no dia 20 do mês seguinte).' : '') },
       { id: 'dre:aliq', k: 'aliq_auto', nome: 'Alíquota efetiva', pai: 'dre:das', f: 'pct', semTot: 1 },
       { id: 'dre:deducoes', nome: '(−) Devoluções e descontos', tipo: 'linha', zero: 1, info: 'Devoluções de vendas. Não são projetadas: ficam em zero.' },
       { id: 'dre:receita_liquida', nome: 'Receita líquida', tipo: 'sub', soma: ate('cmv') },
-      { id: 'dre:cmv', k: 'dre_cpv_venda', nome: '(−) CPV (unidades vendidas × custo por unidade)', tipo: 'linha', info: 'Unidades vendidas no mês × custo por unidade (fábrica, insumos e embalagens), com a perda de produção. O produto bonificado fica em bonificações.' },
+      ...(cx ? [
+        { id: 'dre:cmv', nome: '(−) CPV · no caixa: compras de produção e embalagens pagas', tipo: 'linha', grupo: 1, info: 'Visão de caixa: no lugar do CPV entram as parcelas de produção (fábrica e insumos) e de embalagens que vencem no mês, inclusive o produto que será bonificado.' },
+        ...folhaS('producao', 'dre:cmv'), ...folhaS('embalagens', 'dre:cmv'),
+      ] : [
+        { id: 'dre:cmv', k: 'dre_cpv_venda', nome: '(−) CPV (unidades vendidas × custo por unidade)', tipo: 'linha', info: 'Unidades vendidas no mês × custo por unidade (fábrica, insumos e embalagens), com a perda de produção. O produto bonificado fica em bonificações.' },
+      ]),
       { id: 'dre:lucro_bruto', nome: 'Lucro bruto', tipo: 'sub', soma: ate('variaveis') },
       { id: 'dre:variaveis', nome: '(−) Despesas variáveis de venda', tipo: 'linha', grupo: 1, info: 'Comissões, frete de envio ao cliente, Cadência por pedido e custos do PDV.' },
       { id: 'dre:com', k: 'comissao', nome: 'Comissão de influenciadores', pai: 'dre:variaveis' }, ...grupo('variaveis'),
-      { id: 'dre:taxas_pagamento', k: 'gateway', nome: '(−) Taxas da Vindi (retidas no repasse)', tipo: 'linha', info: 'Taxa do gateway sobre as vendas do site.' },
+      cx ? { id: 'dre:taxas_pagamento', nome: '(−) Taxas da Vindi (retidas no repasse)', tipo: 'linha', zero: 1, info: 'Visão de caixa: fica em zero, porque a Vindi retém a taxa no repasse; ela já está descontada da receita recebida.' }
+        : { id: 'dre:taxas_pagamento', k: 'gateway', nome: '(−) Taxas da Vindi (retidas no repasse)', tipo: 'linha', info: 'Taxa do gateway sobre as vendas do site. É despesa variável de venda (como a taxa de cartão), não dedução da receita: por isso fica depois do lucro bruto e antes da margem de contribuição.' },
       { id: 'dre:margem_contribuicao', nome: 'Margem de contribuição', tipo: 'sub', soma: ate('marketing') },
       { id: 'dre:marketing', nome: '(−) Marketing (Meta Ads, conteúdo, influência…)', tipo: 'linha', grupo: 1, info: 'Anúncios, designer, conteúdo, eventos, trade e a Inbazz (plataforma de marketing de influência).' }, ...grupo('marketing'),
-      { id: 'dre:bonificacoes', nome: '(−) Marketing: bonificações enviadas', tipo: 'linha', grupo: 1, info: 'Produto bonificado (influenciadores, eventos e amostras) ao custo por unidade, mais o envio.' },
-      { id: 'dre:bonif_prod', k: 'dre_cpv_bonif', nome: 'Produto bonificado (ao custo)', pai: 'dre:bonificacoes' }, ...grupo('bonificacoes'),
+      { id: 'dre:bonificacoes', nome: '(−) Marketing: bonificações enviadas', tipo: 'linha', grupo: 1, info: cx ? 'Visão de caixa: só os fretes dos envios, quando são pagos. O produto bonificado já saiu do caixa nas compras de produção (linha do CPV).' : 'Produto bonificado (influenciadores, eventos e amostras) ao custo por unidade, mais o envio.' },
+      ...(cx ? [] : [{ id: 'dre:bonif_prod', k: 'dre_cpv_bonif', nome: 'Produto bonificado (ao custo)', pai: 'dre:bonificacoes' }]), ...grupo('bonificacoes'),
       { id: 'dre:comerciais', nome: '(−) Comerciais e logística fixa', tipo: 'linha', grupo: 1, info: 'Parte fixa da Cadência e deslocamento.' }, ...grupo('comerciais'),
       { id: 'dre:administrativas', nome: '(−) Administrativas', tipo: 'linha', grupo: 1, info: 'Softwares, contabilidade e jurídico.' }, ...grupo('administrativas'),
       { id: 'dre:pessoal', nome: '(−) Pessoal e pró-labore', tipo: 'linha', grupo: 1, info: 'Salários, encargos e pró-labore.' }, ...grupo('pessoal'),
@@ -1002,15 +1051,22 @@
       { id: 'dre:impostos_lucro', nome: '(−) IR e CSLL (no Simples, já inclusos no DAS)', tipo: 'linha', zero: 1, info: 'No Simples Nacional, IRPJ e CSLL já estão dentro do DAS.' },
       { id: 'dre:lucro_liquido', nome: 'Lucro líquido', tipo: 'tot', soma: ORDEM.map((x) => 'dre:' + x) },
       { id: 'dre:margem_liquida', nome: 'Margem líquida', tipo: 'pct', info: 'Lucro líquido ÷ receita bruta do mês.' },
+      ...(cx ? [
+        { id: 'dre:fora_entradas', k: 'cx_aportes', memo: 'fora_entradas', nome: 'Fora do resultado: aportes do investidor e dos sócios', tipo: 'memo', info: 'Dinheiro que entra sem ser venda: aportes de capital e empréstimos de sócios. Não é receita, por isso fica fora do lucro, mas entra no caixa.' },
+        { id: 'dre:fora_saidas', k: tem('emprestimo') ? 's:emprestimo' : null, zero: !tem('emprestimo'), memo: 'fora_saidas', nome: 'Fora do resultado: devolução de empréstimos', tipo: 'memo', info: 'Dinheiro que sai sem ser despesa: devolução de empréstimos aos sócios. Fica fora do lucro, mas sai do caixa.' },
+        { id: 'dre:variacao_caixa', nome: 'Variação do caixa no mês', tipo: 'memo', soma: ['dre:lucro_liquido', 'dre:fora_entradas', 'dre:fora_saidas'], info: 'Lucro líquido de caixa + aportes − devoluções de empréstimo. É o quanto o saldo de caixa sobe ou desce no mês (o mesmo "Resultado líquido" da tabela de caixa).' },
+      ] : []),
     ];
     // valores mês a mês
     const M = d.meses, por = Object.fromEntries(L.map((x) => [x.id, x]));
     for (const x of L) x.filhos = L.filter((y) => y.pai === x.id);
+    const FX = cx ? FINCX : FIN;
     const val = (x, m) => {
-      // mês realizado: cada linha da DRE vem da DRE do Financeiro; o detalhe da projeção não se aplica
-      const F = ehReal(d, m) && FIN ? FIN[m] : null;
+      // mês realizado: cada linha da DRE vem da DRE do Financeiro (competência ou caixa); o detalhe da projeção não se aplica
+      const F = ehReal(d, m) && FX ? FX[m] : null;
       if (F && x.pai) return null;
       if (F && x.tipo === 'linha') return Number(F[x.id.slice(4)] || 0);
+      if (F && x.memo) return Number(F[x.memo] || 0);
       if (x.zero) return 0;
       if (x.k) return Number((res[x.k] || {})[m] || 0);
       if (x.grupo) return x.filhos.reduce((s, y) => s + val(y, m), 0);
@@ -1023,7 +1079,8 @@
   }
 
   function dreTabela() {
-    const res = calcular(d), M = d.meses, L = dreLinhas(res), por = Object.fromEntries(L.map((x) => [x.id, x]));
+    const cx = dreVis === 'caixa', FX = cx ? FINCX : FIN;
+    const res = calcular(d), M = d.meses, L = dreLinhas(res, dreVis), por = Object.fromEntries(L.map((x) => [x.id, x]));
     // total de um ano cheio: os 12 primeiros meses da projeção (ou todos, se forem menos de 12)
     const P12 = M.slice(0, 12), rotP12 = `${rotMes(P12[0])} a ${rotMes(P12[P12.length - 1])}`;
     const nivel = (x) => (x.pai ? 1 + nivel(por[x.pai] || {}) : 0);
@@ -1034,20 +1091,22 @@
     for (const x of L) {
       if (!visivel(x)) continue;
       const nv = nivel(x), f = x.f || (x.tipo === 'pct' ? 'pct' : 'brl'), temF = L.some((y) => y.pai === x.id);
-      const cls = ['bv-proj-l', x.tipo === 'sub' ? 'bv-proj-forte1' : '', x.tipo === 'tot' ? 'bv-proj-forte2 bv-proj-chave' : '', nv ? 'bv-proj-sub' : ''].join(' ');
+      const cls = ['bv-proj-l', x.tipo === 'sub' ? 'bv-proj-forte1' : '', x.tipo === 'tot' ? 'bv-proj-forte2 bv-proj-chave' : '', x.tipo === 'memo' ? 'bv-proj-memo' + (x.id === 'dre:fora_entradas' ? ' bv-proj-memo-ini' : '') : '', nv ? 'bv-proj-sub' : ''].join(' ');
       const bt = temF ? `<button type="button" class="bv-proj-tg" data-tg="${x.id}" aria-expanded="${aberto(x.id)}" aria-label="${aberto(x.id) ? 'Fechar' : 'Abrir'} o detalhe de ${esc(x.nome)}">${aberto(x.id) ? '▾' : '▸'}</button>` : nv ? '<span class="bv-proj-tg-vazio"></span>' : '';
       h += `<tr class="${cls}" style="--g:var(--bv-proj-neutro)"><th scope="row" class="bv-proj-item" style="padding-left:${8 + nv * 16}px">${bt}${esc(x.nome)}${x.info ? ' ' + info(x.info, x.nome) : ''}</th>`;
       for (const m of M) {
         const v0 = x.vals[m], t = v0 === null ? '–' : fmt[f](v0);
         const mr = ehReal(d, m) ? ' bv-proj-mreal' : '', neg = v0 < -0.004 ? ' bv-proj-neg' : '', pos = x.tipo === 'tot' && v0 > 0.004 ? ' bv-proj-pos' : '';
-        if (ehReal(d, m) && FIN && FIN[m] && (x.pai || x.tipo === 'linha')) {
+        if (ehReal(d, m) && FX && FX[m] && (x.pai || x.tipo === 'linha' || x.memo)) {
           // realizado: o detalhe fica na linha do grupo, com os lançamentos da DRE do Financeiro
           if (x.pai) { h += `<td class="bv-num${mr}" title="Mês realizado: o detalhe está na linha de cima, com os lançamentos do Bling">·</td>`; continue; }
-          const cod = x.id.slice(4), lanc = (FIN_DET || {})[m + '|' + cod] || [];
-          const ORIG = { receita_bruta: 'Pedidos do Bling no mês (sem bonificações), a preço cheio, antes dos cupons.', cmv: 'Unidades vendidas no mês × custo real de cada produto (fichas técnicas e compras).', taxas_pagamento: 'Taxas da Vindi retidas nos repasses do mês.', cupons: 'Descontos de cupom nos pedidos do mês.', das: 'DAS do mês (lançado no Bling ou estimado pelo painel).' };
+          const cod = x.memo || x.id.slice(4), lanc = ((cx ? FINCX_DET : FIN_DET) || {})[m + '|' + cod] || [];
+          const ORIG = cx
+            ? { receita_bruta: 'Vendas que entraram no caixa no mês: pedidos pagos na hora (Shopify, PDV à vista) pela data do pedido e vendas a prazo pela data do recebimento. A lista pedido a pedido está no Financeiro, visão Caixa (clique no valor).', cupons: 'Fica em zero: o cupom já vem descontado do que entra.', taxas_pagamento: 'Fica em zero: a Vindi retém a taxa no repasse.', cmv: 'Compras de produção e embalagens pagas no mês:' }
+            : { receita_bruta: 'Pedidos do Bling no mês (sem bonificações), a preço cheio, antes dos cupons.', cmv: 'Unidades vendidas no mês × custo real de cada produto (fichas técnicas e compras).', taxas_pagamento: 'Taxas da Vindi retidas nos repasses do mês.', cupons: 'Descontos de cupom nos pedidos do mês.', das: 'DAS do mês (lançado no Bling ou estimado pelo painel).' };
           const p = lanc.slice(0, 40).map((r) => [[String(r.data || '').slice(8, 10) + '/' + String(r.data || '').slice(5, 7), r.contraparte, r.descricao].filter(Boolean).join(' · '), Number(r.valor) || 0, 'brl']);
           if (lanc.length > 40) p.push([`+ ${lanc.length - 40} lançamentos menores`, lanc.slice(40).reduce((s, r) => s + (Number(r.valor) || 0), 0), 'brl']);
-          const calc = { t: x.nome, s: rotMes(m) + ' · realizado', v: v0, fmt: f, f: 'Mês realizado: mesmo valor da DRE do Financeiro (competência: cada conta no mês a que se refere; Meta Ads pelo gasto real). ' + (ORIG[cod] || (lanc.length ? 'Lançamentos do Bling que formam a linha:' : '')), p: p.length ? p : [[x.nome, v0, f]] };
+          const calc = { t: x.nome, s: rotMes(m) + ' · realizado' + (cx ? ' · caixa' : ''), v: v0, fmt: f, f: (cx ? 'Mês realizado: mesmo valor da DRE de caixa do Financeiro (cada conta na data em que foi paga ou recebida). ' : 'Mês realizado: mesmo valor da DRE do Financeiro (competência: cada conta no mês a que se refere; Meta Ads pelo gasto real). ') + (ORIG[cod] || (lanc.length ? 'Lançamentos do Bling que formam a linha:' : '')), p: p.length ? p : [[x.nome, v0, f]] };
           h += `<td class="bv-num${neg}${mr}" data-calc="${esc(JSON.stringify(calc))}">${v0 === null ? '–' : fmt[f](v0)}</td>`;
           continue;
         }
@@ -1066,7 +1125,7 @@
           calc = { t: x.nome, s: 'Total ' + rotP12, v: t, fmt: 'pct', f: 'Lucro líquido dos ' + P12.length + ' meses ÷ receita bruta dos ' + P12.length + ' meses.', p: [['Lucro líquido', ro, 'brl'], ['÷ receita bruta', rb, 'brl']] };
         } else if (!x.semTot) {
           t = P12.reduce((s, m) => s + (x.vals[m] || 0), 0);
-          calc = { t: x.nome, s: 'Total ' + rotP12, v: t, fmt: f, f: 'Soma dos ' + P12.length + ' meses (um ano cheio, de ' + rotP12 + '). Clique em cada mês para ver a conta do mês.' + (x.pai && FIN && P12.some((m) => ehReal(d, m) && FIN[m]) ? ' Os meses realizados ficam de fora deste detalhe: neles, só a linha do grupo, que vem da DRE do Financeiro.' : ''), p: P12.map((m) => [rotMes(m) + (ehReal(d, m) ? ' (realizado)' : ''), x.vals[m] || 0, f]).filter((p) => Math.abs(p[1]) > 0.004) };
+          calc = { t: x.nome, s: 'Total ' + rotP12, v: t, fmt: f, f: 'Soma dos ' + P12.length + ' meses (um ano cheio, de ' + rotP12 + '). Clique em cada mês para ver a conta do mês.' + (x.pai && FX && P12.some((m) => ehReal(d, m) && FX[m]) ? ' Os meses realizados ficam de fora deste detalhe: neles, só a linha do grupo, que vem da DRE do Financeiro.' : ''), p: P12.map((m) => [rotMes(m) + (ehReal(d, m) ? ' (realizado)' : ''), x.vals[m] || 0, f]).filter((p) => Math.abs(p[1]) > 0.004) };
         } else t = null;
         h += t === null ? '<td class="bv-num bv-proj-tot">·</td>' : `<td class="bv-num bv-proj-tot${t < -0.004 ? ' bv-proj-neg' : ''}" data-calc="${esc(JSON.stringify(calc))}">${fmt[f](t)}</td>`;
       }
@@ -1190,9 +1249,16 @@
         <div class="bv-tw bv-proj-tw"><table class="bv-table bv-proj-tab">${tabela()}</table></div>
         <p class="bv-note"><b>Esta tabela é de caixa:</b> entradas pela data em que o dinheiro entra (PDV a prazo, e-commerce em 7 dias) e saídas pela data de pagamento (produção paga antes da venda, parcelas de fornecedor). O resultado por competência está na linha "Lucro por competência (DRE)". Valores em reais. ${editando ? 'Digite nas células claras; saídas viram negativas sozinhas. O resto é calculado.' : 'Linhas com fundo claro são premissas digitadas; as demais são calculadas a partir delas.'} As linhas "realizado" mostram o que aconteceu nos meses que já têm dados no Bling e no Meta, com a diferença em relação ao projetado. Os totais de unidades e valores somam os meses do ano; o saldo final mostra o último mês do ano.</p></div>
       <div class="bv-card bv-proj-tabcard${clsCheio('dre')}">
-        <div class="bv-proj-tabtopo"><span class="bv-eyebrow">Projeção em formato de DRE (competência) ${info('As mesmas linhas da DRE do Financeiro, com a projeção: vendas pelo mês do pedido, CPV do que foi vendido, despesas do mês. Compras de produção e embalagem não entram (viram CPV quando o produto é vendido), nem aportes e empréstimos. Nos meses realizados, os valores são os da DRE do Financeiro (lançamentos do Bling pela competência e Meta Ads pelo gasto real); clique no valor para ver os lançamentos. Clique em ▸ para abrir o detalhe de cada linha e em qualquer valor para ver a conta.', 'a DRE da projeção')}</span>${btCheio('dre')}</div>
+        <div class="bv-proj-tabtopo"><span class="bv-eyebrow">Projeção em formato de DRE (${dreVis === 'caixa' ? 'caixa' : 'competência'}) ${dreVis === 'caixa'
+          ? info('As mesmas linhas da DRE de competência, com cada valor no mês em que o dinheiro entra ou sai: vendas pelo recebimento (já sem cupons e sem a taxa da Vindi), compras de produção e embalagens no lugar do CPV, Meta Ads pela fatura do cartão. Embaixo do lucro, fora do resultado, os aportes e as devoluções de empréstimo, que fecham com a variação do caixa. Nos meses realizados, os valores são os da DRE de caixa do Financeiro. Clique em ▸ para abrir cada linha e em qualquer valor para ver a conta.', 'a DRE de caixa da projeção')
+          : info('As mesmas linhas da DRE do Financeiro, com a projeção: vendas pelo mês do pedido, CPV do que foi vendido, despesas do mês a que se referem (Meta Ads pelo investimento do mês, não pela fatura do cartão). Compras de produção e embalagem não entram (viram CPV quando o produto é vendido), nem aportes e empréstimos. Nos meses realizados, os valores são os da DRE do Financeiro (lançamentos do Bling pela competência e Meta Ads pelo gasto real); clique no valor para ver os lançamentos. Clique em ▸ para abrir o detalhe de cada linha e em qualquer valor para ver a conta.', 'a DRE da projeção')}</span>
+          <div class="bv-proj-escolha bv-proj-dre-vis" role="radiogroup" aria-label="Visão da DRE da projeção">
+            <button type="button" role="radio" class="bv-proj-opt" data-dre-vis="competencia" aria-checked="${dreVis !== 'caixa'}">Competência</button>
+            <button type="button" role="radio" class="bv-proj-opt" data-dre-vis="caixa" aria-checked="${dreVis === 'caixa'}">Caixa</button></div>${btCheio('dre')}</div>
         <div class="bv-tw bv-proj-tw"><table class="bv-table bv-proj-tab bv-proj-dre">${dreTabela()}</table></div>
-        <p class="bv-note">O resultado operacional é o mesmo da linha "Lucro por competência" da tabela de caixa. A diferença para o caixa está na linha "Efeito de caixa": produção paga antes da venda e PDV a prazo.</p></div>
+        <p class="bv-note">${dreVis === 'caixa'
+          ? 'Visão de caixa: nos meses projetados, a "Variação do caixa no mês" é o mesmo "Resultado líquido" da tabela de caixa acima. Nos realizados, vem da DRE de caixa do Financeiro (contas pela data de pagamento). A diferença para a competência está em quando cada valor entra: produção paga antes da venda, PDV a prazo e a fatura do cartão do Meta no mês seguinte.'
+          : 'O resultado operacional é o mesmo da linha "Lucro por competência" da tabela de caixa. A diferença para o caixa está na linha "Efeito de caixa": produção paga antes da venda e PDV a prazo.'}</p></div>
       ${usoAporte()}
       <div class="bv-card${clsCheio('premissas')}"><div class="bv-proj-tabtopo"><span class="bv-eyebrow">Premissas fixas (aba Parâmetros)</span>${btCheio('premissas')}</div><dl class="bv-proj-ps">${premissas()}</dl></div>`;
   }
@@ -1316,6 +1382,7 @@
     el.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && ev.target.matches('input')) { ev.preventDefault(); ev.target.blur(); } });
     el.addEventListener('click', (ev) => {
       const b = ev.target.closest('button'); if (!b || b.classList.contains('bv-info')) return;
+      if (b.dataset.dreVis) { dreVis = b.dataset.dreVis; try { localStorage.setItem('bv_proj_dre_vis', dreVis); } catch (e) { /* sem armazenamento */ } redesenhar(); return; }
       const a = b.dataset.acao;
       if (b.dataset.tg) { const id = b.dataset.tg; if (abertos.has(id)) abertos.delete(id); else abertos.add(id); salvarAbertos(); redesenhar(); return; }
       if (a === 'abrir-tudo') { const tem = (arvore.ultimo || arvore(d)).filter((L) => L.temFilhos).map((L) => L.id); const todos = tem.every((id) => abertos.has(id)); abertos = todos ? new Set() : new Set(tem); salvarAbertos(); redesenhar(); return; }
@@ -1399,7 +1466,7 @@
       if (dtE) { txt = dtE.f; partes = dtE.p; }
     } else {
       // nome da linha: tabela de caixa; senão, a DRE da projeção (CPV, produto bonificado, tipos de cupom)
-      const L = LINHAS(d).find((x) => x.k === chave) || dreLinhas(res).find((x) => x.k === chave) || {};
+      const L = LINHAS(d).find((x) => x.k === chave) || dreLinhas(res).find((x) => x.k === chave) || dreLinhas(res, 'caixa').find((x) => x.k === chave) || {};
       nome = L.nome || chave; f = L.f || 'brl'; valor = (res[chave] || {})[m];
       const dt = ((res.__det || {})[chave] || {})[m];
       if (dt) { txt = dt.f; partes = dt.p; contas = dt.contas || null; } else txt = L.info || '';
