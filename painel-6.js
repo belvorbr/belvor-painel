@@ -278,6 +278,14 @@ DRE_DES['dre-table'] = (el) => {
         const txt = def ? def.textContent.replace(/\s+/g, ' ').trim() : 'Valor da linha pelo caixa.';
         td.dataset.calc = JSON.stringify({ t: r.nome, s: rotM + ' · caixa', v, fmt: 'brl', f: txt, p: [['Pelo caixa', v, 'brl'], ...(comp && comp[m] !== undefined ? [['Na competência (mesma linha)', comp[m], 'brl'], ['Diferença (caixa − competência)', Math.round((v - comp[m]) * 100) / 100, 'brl']] : [])] });
       }
+      // subtotais com a porcentagem sobre a receita bruta (o total vendido), como a margem líquida
+      if ((r.tipo === 'sub' || r.tipo === 'tot') && v !== null && v !== undefined) {
+        const rbL = porCod('receita_bruta'), base = rbL ? rbL[m] : null;
+        if (base > 0.5) {
+          const sm = document.createElement('small'); sm.className = 'bv-dre-pct'; sm.title = '% da receita bruta'; sm.textContent = BV.pct(v / base); td.append(sm);
+          if (td.dataset.calc) { const c = JSON.parse(td.dataset.calc); c.p.push(['÷ receita bruta', base, 'brl'], ['= % da receita bruta', v / base, 'pct']); td.dataset.calc = JSON.stringify(c); }
+        }
+      }
       if (r.tipo !== 'pct' && r.tipo !== 'linha') BV.sinal(td, v);
       if (r.tipo === 'pct' && v !== null) BV.sinal(td, v);
       if (m !== 'total' && m > atual) td.classList.add('bv-fut');

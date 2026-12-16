@@ -1088,6 +1088,13 @@
     let h = '<thead><tr><th class="bv-proj-item">Linha</th>' + M.map((m) => `<th class="bv-num${ehReal(d, m) ? ' bv-proj-mreal' : ''}">${rotMes(m)}${ehReal(d, m) ? '<small>realizado</small>' : ''}</th>`).join('')
       + `<th class="bv-num bv-proj-tot" title="Soma de ${P12.length} meses: ${rotP12}">Total</th></tr></thead><tbody>`;
     const visivel = (x) => !x.pai || (aberto(x.pai) && visivel(por[x.pai] || {}));
+    // subtotais com a porcentagem sobre a receita bruta (o total vendido), como a margem líquida
+    const basePct = () => 'dre:receita_bruta';
+    const pctSub = (x, v, base) => {
+      if ((x.tipo !== 'sub' && x.tipo !== 'tot') || v === null || !(base > 0.5)) return null;
+      const p = v / base, rot = 'receita bruta';
+      return { h: `<small class="bv-proj-pct" title="% da ${rot}">${fmt.pct(p)}</small>`, p: [['÷ ' + rot, base, 'brl'], ['= % da ' + rot, p, 'pct']] };
+    };
     for (const x of L) {
       if (!visivel(x)) continue;
       const nv = nivel(x), f = x.f || (x.tipo === 'pct' ? 'pct' : 'brl'), temF = L.some((y) => y.pai === x.id);
@@ -1116,7 +1123,8 @@
         const partes = x.grupo ? x.filhos.flatMap((y) => { const o = detDe(y); return Math.abs(y.vals[m] || 0) < 0.005 ? [] : [[y.nome, y.vals[m], 'brl'], ...(o ? o.p.map(([r, v0, f0]) => [r, v0, f0 || 'brl', 1]) : [])]; }) : x.soma ? x.soma.map((c) => [por[c] ? por[c].nome : c, por[c] ? por[c].vals[m] : 0, 'brl'])
           : x.tipo === 'pct' ? [['Lucro líquido', por['dre:lucro_liquido'].vals[m], 'brl'], ['÷ receita bruta', por['dre:receita_bruta'].vals[m], 'brl']] : [[x.nome, v0, f]];
         const calc = { t: x.nome, s: rotMes(m), v: v0, fmt: f, f: x.grupo ? 'Soma das linhas deste grupo. Abaixo de cada linha, a conta dela (quantidades, preços e fretes).' : x.soma ? 'Soma das linhas da DRE acima (custos já negativos).' : x.tipo === 'pct' ? 'Lucro líquido ÷ receita bruta.' : (x.info || ''), p: partes.filter((p) => p[1] !== null && Math.abs(p[1]) > 0.004) };
-        h += `<td class="bv-num${neg}${pos}${mr}" data-calc="${esc(JSON.stringify(calc))}">${t}</td>`;
+        const pc = pctSub(x, v0, por[basePct(x)].vals[m]); if (pc) calc.p.push(...pc.p);
+        h += `<td class="bv-num${neg}${pos}${mr}" data-calc="${esc(JSON.stringify(calc))}">${t}${pc ? pc.h : ''}</td>`;
       }
       {
         let t, calc;
@@ -1127,7 +1135,8 @@
           t = P12.reduce((s, m) => s + (x.vals[m] || 0), 0);
           calc = { t: x.nome, s: 'Total ' + rotP12, v: t, fmt: f, f: 'Soma dos ' + P12.length + ' meses (um ano cheio, de ' + rotP12 + '). Clique em cada mês para ver a conta do mês.' + (x.pai && FX && P12.some((m) => ehReal(d, m) && FX[m]) ? ' Os meses realizados ficam de fora deste detalhe: neles, só a linha do grupo, que vem da DRE do Financeiro.' : ''), p: P12.map((m) => [rotMes(m) + (ehReal(d, m) ? ' (realizado)' : ''), x.vals[m] || 0, f]).filter((p) => Math.abs(p[1]) > 0.004) };
         } else t = null;
-        h += t === null ? '<td class="bv-num bv-proj-tot">·</td>' : `<td class="bv-num bv-proj-tot${t < -0.004 ? ' bv-proj-neg' : ''}" data-calc="${esc(JSON.stringify(calc))}">${fmt[f](t)}</td>`;
+        const pcT = t === null || x.tipo === 'pct' ? null : pctSub(x, t, P12.reduce((s, m) => s + (por[basePct(x)].vals[m] || 0), 0)); if (pcT) calc.p.push(...pcT.p);
+        h += t === null ? '<td class="bv-num bv-proj-tot">·</td>' : `<td class="bv-num bv-proj-tot${t < -0.004 ? ' bv-proj-neg' : ''}" data-calc="${esc(JSON.stringify(calc))}">${fmt[f](t)}${pcT ? pcT.h : ''}</td>`;
       }
       h += '</tr>';
     }
