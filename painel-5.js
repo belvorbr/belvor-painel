@@ -122,9 +122,10 @@
     pdv_30d_pct: ['PDV vendido a 30 dias (%)', 'pct', 'Parte das vendas ao PDV com pagamento em 30 dias; o resto é a 7 dias. Hoje a maioria é a 7 dias; com a escala a partir de março, a maioria passa a 30.'],
     infl_retorno: ['Venda com cupom por unidade enviada (R$)', 'dec2', 'Qualidade das ativações: quanto cada unidade enviada a influenciadores volta em vendas com cupom. Não é custo. Quanto maior, menos produto é preciso enviar para bater a meta. Medido por creator da Inbazz (vendas com o cupom dele ÷ unidades que ele recebeu): creators que receberam em out: R$ 1,47 por unidade (228 un, R$ 334); em nov: R$ 8,79 (204 un, R$ 1.793, 5 de 9 vendendo); média: R$ 4,66. O plano começa em R$ 7,14 em jan/27 (meta de R$ 3.000 com 420 unidades, número do Victor) e sobe até R$ 11,34 em out/27, com a conversão melhorando. Regra: nenhum mês envia menos que o anterior; as unidades sobem de leve (420 em jan, 425 em fev, 430 em mar e +10 por mês até 500 em out) e a meta cresce mais rápido que os envios.'],
     meta_infl: ['Meta MKT influência (R$)', 'brl', 'Vendas com cupom de influência no mês: creators da Inbazz e cupons pessoais (LARABC, MATHEUS15, CAROL10, HUNGRIA, SOSO, LUFO). Já estão dentro das vendas Shopify; aqui servem para calcular quantos produtos enviar. Nos meses realizados, o que foi vendido com cupom.'],
-    bonif_eventos: ['Eventos e degustação (un)', 'un', 'Unidades para degustação em eventos e envios a Curitiba, já sem o que volta para venda. Jan/27: 60 (número do Victor). Nunca menos que o mês anterior: 60 em fev, 72 de mar a mai, 84 em jun e jul, 96 de ago a out. Nos meses realizados, o usado em Curitiba.'],
-    bonif_amostras: ['Amostras para PDV (un)', 'un', 'Amostras para prospectar novos PDVs no mês anterior à entrada: 1 de cada sabor por ponto visitado, cerca de 2 pontos visitados por PDV novo (8 unidades por PDV novo). Jan/27: 36 (número do Victor). Sobe a cada mês com a entrada de PDVs, nunca menos que o mês anterior: 48 em fev, 60 em mar, 72 em abr e +8 por mês até 120 em out.'],
-    bonif_outros: ['Parcerias e outros (un)', 'un', 'Brindes, parcerias e degustação dos sócios. 18 por mês a partir de jan/27 (número do Victor).'],
+    bonif_eventos: ['Eventos e degustação (un)', 'un', 'Unidades para degustação em eventos e envios a Curitiba, já sem o que volta para venda. Jan/27: 60 e, a partir de fev, 100 por mês (números do Victor). Nos meses realizados, o usado em Curitiba.'],
+    bonif_amostras: ['Amostras para PDV (un)', 'un', 'Amostras para prospectar novos PDVs no mês anterior à entrada: 1 de cada sabor por ponto visitado, cerca de 2 pontos visitados por PDV novo (8 unidades por PDV novo). Jan/27: 48 (número do Victor). Sobe com a entrada de PDVs, no mesmo ritmo de antes: +12 por mês até abr (84) e +8 por mês até 132 em out.'],
+    bonif_outros: ['Parcerias e outros (un)', 'un', 'Brindes, parcerias e degustação dos sócios. Jan/27: 18 (número do Victor), +8 por mês.'],
+    bonif_audiovisual: ['Sessões audiovisuais (un)', 'un', '30 produtos para cada sessão da Polaris (fotos e vídeo). Só nos meses com sessão: dez, jan, mar, abr, jun, jul, set e out.'],
     org_receita: ['Venda orgânica (R$)', 'brl', 'Meta de receita de venda orgânica no mês (loja "Vendas orgânicas" do Bling: venda direta, WhatsApp, indicação), em reais. Soma na receita e-commerce.'],
     caixas_org: ['Caixas orgânicas no site (12 un)', 'dec', 'Caixas de 12 vendidas no site sem anúncio no mês (orgânico, indicação, influência).'],
     desconto_ecom: ['Desconto médio no site (%)', 'pct', 'Desconto sobre o preço cheio no mês. Na planilha, novembro (Black Friday) tem 10%.'],
@@ -406,7 +407,7 @@
       const retorno = E.infl_retorno && E.infl_retorno[m] !== undefined ? v(E.infl_retorno, m) : P.infl_venda_por_un;
       const manual = E.un_infl_plano && E.un_infl_plano[m] !== undefined && E.un_infl_plano[m] !== null;
       const unInfl = porDestino ? ou(m, 'un_infl', manual ? v(E.un_infl_plano, m) : retorno > 0 ? v(E.meta_infl, m) / retorno : 0) : 0;
-      const unBonif = porDestino ? unInfl + v(E.bonif_eventos, m) + v(E.bonif_amostras, m) + v(E.bonif_outros, m) : v(E.un_bonif, m);
+      const unBonif = porDestino ? unInfl + v(E.bonif_eventos, m) + v(E.bonif_amostras, m) + v(E.bonif_outros, m) + v(E.bonif_audiovisual, m) : v(E.un_bonif, m);
       // custo das bonificações por destino: CPV do formato + frete
       // (influenciador: caixa de e-commerce, enviada da Cadência em Barueri direto ao creator;
       //  eventos, amostras e parcerias: CPV do PDV + frete Barueri → Curitiba por unidade)
@@ -609,7 +610,7 @@
               : [['Meta de vendas com cupom de influência', metaCupom, 'brl'], ['÷ venda com cupom esperada por unidade enviada (R$)', retorno || 0, 'dec2'], ['= unidades para influenciadores', unInfl, 'un']];
           D('dre_cpv_bonif', m, 'Quantos produtos vão ser bonificados e quanto custam. Influenciadores recebem caixa de e-commerce (12 unidades por creator) e são contados pelo CPV da caixa; eventos, amostras e parcerias vão em display, pelo CPV do PDV. O frete desses envios está nas linhas de frete das bonificações, logo abaixo.', [
             ...infl, ['= envios (caixas de 12, 1 por creator)', unInfl / 12, 'dec'], ['× CPV da caixa de e-commerce (R$/un)', cpvE, 'dec2'], ['= produto para influenciadores', cpvInfl, 'brl'],
-            ['Unidades para eventos', v(E.bonif_eventos, m), 'un'], ['+ amostras', v(E.bonif_amostras, m), 'un'], ['+ parcerias e outras', v(E.bonif_outros, m), 'un'],
+            ['Unidades para eventos', v(E.bonif_eventos, m), 'un'], ['+ amostras', v(E.bonif_amostras, m), 'un'], ['+ parcerias e outras', v(E.bonif_outros, m), 'un'], ['+ produtos para sessões audiovisuais', v(E.bonif_audiovisual, m), 'un'],
             ['= unidades de eventos, amostras e parcerias', unCuritiba, 'un'], ['× CPV do PDV (R$/un)', cpvP, 'dec2'], ['= produto de eventos e amostras', cpvCuritiba, 'brl'],
             ['Total de unidades bonificadas', unInfl + unCuritiba, 'un'], ['Custo sem a perda', cpvInfl + cpvCuritiba, 'brl'], ...perdaP]);
         } else {
@@ -1551,6 +1552,7 @@
     ['eventos', 'Eventos e degustação', 'var(--bv-pdv)', 'Degustação em eventos (caixas fechadas de 48) e o que vai a Curitiba, já sem o que volta para venda.'],
     ['amostras', 'Amostras para PDV', 'var(--bv-org)', 'Amostras para prospectar PDVs novos no mês anterior à entrada: 8 unidades por PDV novo (1 de cada sabor em cerca de 2 pontos visitados).'],
     ['outros', 'Parcerias e outros', 'var(--bv-perf)', 'Brindes, parcerias e degustação dos sócios.'],
+    ['audiovisual', 'Sessões audiovisuais', 'var(--bv-ecom)', '30 produtos para cada sessão de fotos e vídeo da Polaris (meses com sessão: 2 meses com e 1 sem).'],
   ];
   function planoBonif(d) {
     const P = d.param || {}, E = d.entradas || {}, R = d.real || {}, real = new Set(d.realizados || []);
@@ -1558,9 +1560,9 @@
       const ret = E.infl_retorno && E.infl_retorno[m] !== undefined ? v(E.infl_retorno, m) : Number(P.infl_venda_por_un || 0);
       const manual = E.un_infl_plano && E.un_infl_plano[m] != null;
       const infl = real.has(m) && R[m] && R[m].un_infl != null ? Number(R[m].un_infl) : manual ? v(E.un_infl_plano, m) : ret > 0 ? v(E.meta_infl, m) / ret : 0;
-      const o = { m, real: real.has(m), meta: v(E.meta_infl, m), ret, manual, infl, eventos: v(E.bonif_eventos, m), amostras: v(E.bonif_amostras, m), outros: v(E.bonif_outros, m),
+      const o = { m, real: real.has(m), meta: v(E.meta_infl, m), ret, manual, infl, eventos: v(E.bonif_eventos, m), amostras: v(E.bonif_amostras, m), outros: v(E.bonif_outros, m), audiovisual: v(E.bonif_audiovisual, m),
         anuncios: -v(d.anuncios || {}, m) };
-      o.total = o.infl + o.eventos + o.amostras + o.outros;
+      o.total = o.infl + o.eventos + o.amostras + o.outros + o.audiovisual;
       const curitiba = o.total - o.infl;
       o.custo = o.infl * (P.cpv_ecom || 0) + (o.infl / 12) * (P.frete_envio_infl || 0) + curitiba * ((P.cpv_pdv || 0) + (P.frete_curitiba_un || 0));
       return o;
@@ -1606,7 +1608,7 @@
   const podeEditarMkt = () => !!(window.bvSupabase && window.bvEu && (window.bvEu.papeis || []).some((p) => ['admin', 'financeiro', 'influencia', 'performance'].includes(p)));
 
   // campos editáveis por setor (o de influenciadores vira correção manual de unidades)
-  const CAMPO = { infl: 'un_infl_plano', eventos: 'bonif_eventos', amostras: 'bonif_amostras', outros: 'bonif_outros' };
+  const CAMPO = { infl: 'un_infl_plano', eventos: 'bonif_eventos', amostras: 'bonif_amostras', outros: 'bonif_outros', audiovisual: 'bonif_audiovisual' };
 
   async function salvarCampo(mes, campo, valor) {
     mktMsg = 'Salvando…'; dash.redesenhar && dash.redesenhar();
@@ -1661,13 +1663,13 @@
     // tabela por setor
     const inp = (campo, val, rot) => `<input class="bv-proj-in" inputmode="decimal" data-mkt-campo="${campo}" value="${campo === 'infl_retorno' || campo === 'roas' ? nf2.format(val) : nf0.format(Math.round(Math.abs(val))).replace(/\./g, '')}" aria-label="${esc(rot)}">`;
     const setores = AREAS.map(([k, nome, cor, txt]) => {
-      const plano = o[k], real = k === 'eventos' ? feito.eventos : k === 'amostras' ? null : feito[k];
+      const plano = o[k], real = k === 'eventos' ? feito.eventos : k === 'amostras' || k === 'audiovisual' ? null : feito[k];
       const pct = real != null && plano > 0 && feito.temDado ? real / plano : null;
       const custo = k === 'infl' ? plano * (mktDados.param.cpv_ecom || 0) + (plano / 12) * (mktDados.param.frete_envio_infl || 0) : plano * ((mktDados.param.cpv_pdv || 0) + (mktDados.param.frete_curitiba_un || 0));
       return `<tr><th scope="row"><span class="bv-sw" style="background:${cor}"></span> ${esc(nome)} ${info(txt, nome)}${k === 'infl' && o.manual ? ' <small>(ajustado à mão)</small>' : ''}</th>
         <td class="bv-num">${edita ? inp(CAMPO[k], plano, nome) : `<b>${nf0.format(plano)}</b>`}${k === 'infl' ? ` <small>${nf1.format(plano / 12)} cx</small>` : ''}</td>
         <td class="bv-num">${nf0.format(plano / 4)}</td>
-        <td class="bv-num">${real == null ? '<small>em eventos</small>' : feito.temDado ? nf0.format(real) : '·'}</td>
+        <td class="bv-num">${real == null ? (k === 'audiovisual' ? '<small>em parcerias</small>' : '<small>em eventos</small>') : feito.temDado ? nf0.format(real) : '·'}</td>
         <td class="bv-num">${pct == null ? '·' : nf0.format(pct * 100) + '%'}</td>
         <td class="bv-num">${BV.brl0(custo)}</td></tr>`;
     }).join('');
@@ -1696,7 +1698,7 @@
       ['mkt_designer', 'Designer', 'designer', 'Plano de créditos: 25 créditos por R$ 1.000 até 100 créditos por R$ 3.000 por mês.'],
       ['mkt_ads', 'Verba de ads (Meta)', 'anuncios', 'Investimento no Meta. Com o ROAS do mês, define quanto a loja Shopify vende: verba × ROAS. Mudar a verba muda o faturamento da projeção.'],
       ['mkt_infl', 'Influenciadores (produtos + frete)', null, 'Unidades para influenciadores (tabela por setor abaixo) × CPV da caixa de e-commerce + envios × frete médio.'],
-      ['mkt_amostras', 'Produtos de amostra (eventos, PDV, parcerias)', null, 'Unidades de eventos, amostras e parcerias (tabela por setor abaixo) × CPV do PDV + frete a Curitiba.'],
+      ['mkt_amostras', 'Produtos de amostra (eventos, PDV, parcerias, sessões)', null, 'Unidades de eventos, amostras, parcerias e sessões audiovisuais (tabela por setor abaixo) × CPV do PDV + frete a Curitiba.'],
       ['mkt_eventos', 'Eventos e PR (staff, taxas e estrutura)', 'eventos', 'Dinheiro gasto para fazer os eventos acontecerem, sem o produto: staff (mordomo), taxas de participação, estrutura e PR. O produto da degustação está em Produtos de amostra.'],
       ['mkt_trade', 'Trade marketing nos PDVs', null, 'Material de PDV e promotora, sem o produto: kit por PDV novo (wobbler, adesivo, tag de preço) + verba por PDV ativo (reposição e diária de promotora). O produto da degustação está em Produtos de amostra. Cresce com o número de PDVs.'],
       ['mkt_inbazz', 'Inbazz (plataforma de influência)', 'inbazz', 'Assinatura da Inbazz, a plataforma que gerencia os creators e os cupons de influência. Saiu de softwares porque só serve ao marketing de influência.'],
