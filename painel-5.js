@@ -793,7 +793,7 @@
     ['g:s_log', 'Frete e logística', ['frete', 'cadencia_fixo', 'cadencia'], 'Frete de envio ao cliente (Mandaê) e o fulfillment da Cadência.'],
     ['g:s_mkt', 'Marketing', ['anuncios', 'designer', 'conteudo', 'eventos', 'trade', 'inbazz', 'envio_infl', 'frete_bonif'], 'Anúncios, designer, conteúdo, eventos, trade marketing, Inbazz (plataforma de influência) e fretes das bonificações. O produto bonificado está na produção.'],
     ['g:s_com', 'Comercial', ['comissao_rep'], 'Comissão dos representantes.'],
-    ['g:s_adm', 'Administrativo e pessoal', ['softwares', 'contabilidade', 'juridico', 'pessoal', 'deslocamento'], 'Softwares, contabilidade, jurídico, salários e deslocamento.'],
+    ['g:s_adm', 'Administrativo e pessoal', ['softwares', 'contabilidade', 'juridico', 'pessoal', 'prolabore', 'deslocamento'], 'Softwares, contabilidade, jurídico, salários, pró-labore dos sócios e deslocamento.'],
     ['g:s_fin', 'Empréstimos de sócios', ['emprestimo'], 'Devolução de empréstimos de sócios: sai do caixa, mas não é custo.'],
     ['g:s_out', 'Outras saídas', [], 'Linhas de saída criadas na projeção que não estão em nenhum grupo.'],
   ];
@@ -1001,7 +1001,7 @@
       bonificacoes: ['envio_infl', 'frete_bonif'],
       comerciais: ['cadencia_fixo', 'deslocamento'],
       administrativas: ['softwares', 'contabilidade', 'juridico'],
-      pessoal: ['pessoal'],
+      pessoal: ['pessoal', 'prolabore'],
     };
     const conhecidas = new Set(['producao', 'embalagens', 'emprestimo', ...Object.values(GR).flat()]);
     const folhaS = (id, pai) => (tem(id) ? [{ id: 'dre:s:' + id, k: pre + id, nome: nomeS(id), pai }] : []);
