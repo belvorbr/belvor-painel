@@ -120,6 +120,8 @@
     dist_pct: ['Distribuidor (% da receita PDV)', 'pct', 'Parte da receita PDV vendida a distribuidores, em teste a partir de julho.'],
     rep_pct: ['Vendido por representantes (% de lojas e redes)', 'pct', 'Parte das vendas a lojas e redes feita por representantes comerciais, que ganham comissão. Entrada em abril.'],
     pdv_30d_pct: ['PDV vendido a 30 dias (%)', 'pct', 'Parte das vendas ao PDV com pagamento em 30 dias; o resto é a 7 dias. Hoje a maioria é a 7 dias; com a escala a partir de março, a maioria passa a 30.'],
+    redes_60_pct: ['Grandes redes pagas em 60 dias (%)', 'pct', 'Parte da receita de grandes redes e pedidos grandes (10 ou mais caixas master) paga em 60 dias. O resto paga em 30, menos a parte em 90 dias.'],
+    redes_90_pct: ['Grandes redes pagas em 90 dias (%)', 'pct', 'Parte da receita de grandes redes e pedidos muito grandes paga em 90 dias.'],
     infl_retorno: ['Venda com cupom por unidade enviada (R$)', 'dec2', 'Qualidade das ativações: quanto cada unidade enviada a influenciadores volta em vendas com cupom. Não é custo. Quanto maior, menos produto é preciso enviar para bater a meta. Medido por creator da Inbazz (vendas com o cupom dele ÷ unidades que ele recebeu): creators que receberam em out: R$ 1,47 por unidade (228 un, R$ 334); em nov: R$ 8,79 (204 un, R$ 1.793, 5 de 9 vendendo); média: R$ 4,66. O plano começa em R$ 7,14 em jan/27 (meta de R$ 3.000 com 420 unidades, número do Victor) e sobe até R$ 11,34 em out/27, com a conversão melhorando. Regra: nenhum mês envia menos que o anterior; as unidades sobem de leve (420 em jan, 425 em fev, 430 em mar e +10 por mês até 500 em out) e a meta cresce mais rápido que os envios.'],
     meta_infl: ['Meta MKT influência (R$)', 'brl', 'Vendas com cupom de influência no mês: creators da Inbazz e cupons pessoais (LARABC, MATHEUS15, CAROL10, HUNGRIA, SOSO, LUFO). Já estão dentro das vendas Shopify; aqui servem para calcular quantos produtos enviar. Nos meses realizados, o que foi vendido com cupom.'],
     bonif_eventos: ['Eventos e degustação (un)', 'un', 'Unidades para degustação em eventos e envios a Curitiba, já sem o que volta para venda. Jan/27: 60 e, a partir de fev, 100 por mês (números do Victor). Nos meses realizados, o usado em Curitiba.'],
@@ -338,7 +340,7 @@
     // prazo de recebimento: parte das vendas do mês só entra no caixa no mês seguinte
     const usaPrazo = P.prazo_ecom_dias !== undefined;
     const fracProx = (dias) => Math.min(1, Math.max(0, (Number(dias) || 0) / 30));
-    let ecomAnt = Number((P.fat_antes || {})[mesAnt(M[0], 1)] || 0), pdv7Ant = 0, pdv30Ant = 0, pdv60Ant = 0, pdv60Ant2 = 0, aReceber = 0, nPdvAnt = null;
+    let ecomAnt = Number((P.fat_antes || {})[mesAnt(M[0], 1)] || 0), pdv7Ant = 0, pdv30Ant = 0, pdv60Ant = 0, pdv60Ant2 = 0, pdv90Ant = 0, pdv90Ant2 = 0, pdv90Ant3 = 0, aReceber = 0, nPdvAnt = null;
     // valor real do mês (meses realizados), senão o calculado
     const ou = (m, k, x) => (ehReal(d, m) && R[m] && R[m][k] !== undefined ? Number(R[m][k]) : x);
     const anunc = d.saidas.find((s) => s.id === 'anuncios');
@@ -515,23 +517,27 @@
       let recebido = fat;
       if (usaPrazo) {
         const f7 = fracProx(P.prazo_ecom_dias), p30 = Math.min(1, Math.max(0, v(E.pdv_30d_pct, m)));
-        // lojas: parte a 7 dias e parte a 30; distribuidor: 30 dias; grandes redes: metade em 30 e metade em 60 dias
+        // lojas: parte a 7 dias e parte a 30; distribuidor: 30 dias; grandes redes e pedidos grandes (10+ masters):
+        // parte em 30, parte em 60 e parte em 90 dias (redes_60_pct e redes_90_pct; sem elas, metade em 30 e metade em 60)
         const baseLojas = porCanalPdv ? recLojas : recPdv;
-        const pdv7 = baseLojas * (1 - p30), pdv30 = baseLojas * p30 + (porCanalPdv ? recDist + recRedes * 0.5 : 0), pdv60 = porCanalPdv ? recRedes * 0.5 : 0;
+        const cl = (x) => Math.min(1, Math.max(0, x));
+        const r60 = E.redes_60_pct ? cl(v(E.redes_60_pct, m)) : 0.5, r90 = E.redes_90_pct ? cl(Math.min(1 - r60, v(E.redes_90_pct, m))) : 0, r30 = 1 - r60 - r90;
+        const pdv7 = baseLojas * (1 - p30), pdv30 = baseLojas * p30 + (porCanalPdv ? recDist + recRedes * r30 : 0), pdv60 = porCanalPdv ? recRedes * r60 : 0, pdv90 = porCanalPdv ? recRedes * r90 : 0;
         const fp = fracProx(P.prazo_pdv_dias ?? P.prazo_ecom_dias);
-        recebido = recEcom * (1 - f7) + ecomAnt * f7 + pdv7 * (1 - fp) + pdv7Ant * fp + pdv30Ant + pdv60Ant2;
-        aReceber = recEcom * f7 + pdv7 * fp + pdv30 + pdv60 + pdv60Ant;
+        recebido = recEcom * (1 - f7) + ecomAnt * f7 + pdv7 * (1 - fp) + pdv7Ant * fp + pdv30Ant + pdv60Ant2 + pdv90Ant3;
+        aReceber = recEcom * f7 + pdv7 * fp + pdv30 + pdv60 + pdv60Ant + pdv90 + pdv90Ant + pdv90Ant2;
         D('recebido', m, 'O que entra no caixa no mês, pelos prazos de cada canal.', [
           [`E-commerce do mês (${nf0.format((1 - f7) * 100)}% entra no mês; prazo de ${P.prazo_ecom_dias} dias)`, recEcom * (1 - f7), 'brl'],
           [`E-commerce do mês anterior (${nf0.format(f7 * 100)}% que ficou para este mês)`, ecomAnt * f7, 'brl'],
           [`PDV a 7 dias do mês (${nf0.format((1 - p30) * 100)}% das lojas)`, pdv7 * (1 - fp), 'brl'],
           ['PDV a 7 dias do mês anterior (o que ficou para este mês)', pdv7Ant * fp, 'brl'],
-          ['PDV a 30 dias vendido no mês anterior (lojas a prazo, distribuidor e metade das redes)', pdv30Ant, 'brl'],
-          ['Grandes redes: segunda metade, vendida 2 meses antes (60 dias)', pdv60Ant2, 'brl']]);
+          ['PDV a 30 dias vendido no mês anterior (lojas a prazo, distribuidor e redes a 30 dias)', pdv30Ant, 'brl'],
+          ['Grandes redes a 60 dias, vendidas 2 meses antes', pdv60Ant2, 'brl'], ['Grandes redes a 90 dias, vendidas 3 meses antes', pdv90Ant3, 'brl']]);
         D('a_receber', m, 'Vendas já feitas que ainda vão entrar no caixa nos próximos meses.', [
           ['E-commerce do mês ainda no prazo', recEcom * f7, 'brl'], ['PDV a 7 dias ainda no prazo', pdv7 * fp, 'brl'],
-          ['PDV a 30 dias do mês', pdv30, 'brl'], ['Redes a 60 dias do mês', pdv60, 'brl'], ['Redes a 60 dias do mês anterior', pdv60Ant, 'brl']]);
-        ecomAnt = recEcom; pdv7Ant = pdv7; pdv30Ant = pdv30; pdv60Ant2 = pdv60Ant; pdv60Ant = pdv60;
+          ['PDV a 30 dias do mês', pdv30, 'brl'], ['Redes a 60 dias do mês', pdv60, 'brl'], ['Redes a 60 dias do mês anterior', pdv60Ant, 'brl'],
+          ['Redes a 90 dias do mês', pdv90, 'brl'], ['Redes a 90 dias dos 2 meses anteriores', pdv90Ant + pdv90Ant2, 'brl']]);
+        ecomAnt = recEcom; pdv7Ant = pdv7; pdv30Ant = pdv30; pdv60Ant2 = pdv60Ant; pdv60Ant = pdv60; pdv90Ant3 = pdv90Ant2; pdv90Ant2 = pdv90Ant; pdv90Ant = pdv90;
         put('recebido', m, recebido); put('a_receber', m, aReceber);
       }
       // aportes combinados com os sócios fora do investidor (param aportes_socios: [{ mes, valor, quem }])
@@ -745,6 +751,8 @@
     { k: 'cresc_pdv', nome: 'Crescimento PDV', f: 'pct', sub: 1, tot: 'nenhum', info: 'Receita PDV do mês ÷ receita PDV do mês anterior − 1.' },
     { k: 'cresc_fat', nome: 'Crescimento do faturamento', f: 'pct', sub: 1, tot: 'nenhum', info: 'Faturamento do mês ÷ faturamento do mês anterior − 1.' },
     { e: 'pdv_30d_pct', sub: 1, tot: 'nenhum' },
+    { e: 'redes_60_pct', sub: 1, tot: 'nenhum' },
+    { e: 'redes_90_pct', sub: 1, tot: 'nenhum' },
     { k: 'bruta', nome: 'Total receita bruta', f: 'brl', forte: 1, info: 'Receita e-commerce + receita PDV, já descontados cupom, comissão e gateway (como na planilha).' },
     { sec: '2. Aportes', cor: 'var(--bv-org)' },
     { e: 'aportes', nota: 'aportes' },
@@ -783,7 +791,7 @@
     cupom: 'g:ded', comissao: 'g:ded', gateway: 'g:ded', cupom_infl: 'cupom', cupom_int: 'cupom', cupom_camp: 'cupom', 'e:desc_campanha': 'cupom',
     rec_lojas: 'rec_pdv', rec_redes: 'rec_pdv', rec_dist: 'rec_pdv', 'g:pdv_ind': 'rec_pdv',
     un_pdv: 'g:pdv_ind', 'e:caixas_m': 'g:pdv_ind', 'e:pdv_receita': 'g:pdv_ind', 'e:redes_pct': 'g:pdv_ind', 'e:dist_pct': 'g:pdv_ind', preco_medio_pdv: 'g:pdv_ind',
-    caixas_m_calc: 'g:pdv_ind', 'e:rep_pct': 'g:pdv_ind', n_pdv: 'g:pdv_ind', 'e:pdv_30d_pct': 'g:pdv_ind', cresc_pdv: 'g:pdv_ind',
+    caixas_m_calc: 'g:pdv_ind', 'e:rep_pct': 'g:pdv_ind', n_pdv: 'g:pdv_ind', 'e:pdv_30d_pct': 'g:pdv_ind', 'e:redes_60_pct': 'g:pdv_ind', 'e:redes_90_pct': 'g:pdv_ind', cresc_pdv: 'g:pdv_ind',
     un_total: 'fat', fat_acum: 'fat', cresc_fat: 'fat',
     a_receber: 'recebido', aliq_auto: 'das', res_comp_pct: 'res_comp', efeito_caixa: 'res_comp', 'e:un_bonif': 'g:s_prod',
   };
