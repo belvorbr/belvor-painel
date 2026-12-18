@@ -91,7 +91,7 @@
     ['custo_pdv_caixa', 'Custo PDV por caixa master (R$)', 'dec2', 'Custo de levar cada caixa master ao PDV (frete, material).'],
     ['custo_pdv_pct', 'Custo PDV (% da receita PDV)', 'pct', 'Custo variável sobre a receita PDV recebida no mês.'],
     ['custo_unidade', 'Custo de produção por unidade (R$)', 'dec2', 'Quanto custa produzir cada unidade (fábrica, insumos e embalagem; média dos formatos do CPV). A linha de produção compra o que foi vendido mais o que foi bonificado no mês.'],
-    ['preco_redes', 'Preço para grandes redes (R$/un)', 'dec2', 'Faixa de 10 ou mais masters da política comercial B2B: R$ 8,70 por unidade.'],
+    ['preco_redes', 'Preço para grandes redes (R$/un)', 'dec2', 'Faixa de 10 ou mais masters da política comercial B2B: R$ 8,70 por unidade. É o preço líquido: para a rede que pedir o desconto da CBS, a tabela é R$ 9,72 com 10,5% de desconto, que dá os mesmos R$ 8,70 (decisão de 18/12: ficar no Simples e entrar no híbrido quando fizer sentido).'],
     ['preco_dist', 'Preço para distribuidor (R$/un)', 'dec2', 'Condição de distribuidor da política comercial: R$ 7,90 por unidade, a partir de 10 masters.'],
     ['comissao_rep', 'Comissão dos representantes (%)', 'pct', 'Comissão sobre as vendas a lojas e redes feitas pelos representantes. Referência de mercado em alimentos: 5% a 10%.'],
     ['trade_pdv_novo', 'Trade: kit por PDV novo (R$)', 'dec2', 'Material de ponto de venda para cada PDV que entra: wobbler, adesivo de vitrine e tag de preço.'],
@@ -120,6 +120,7 @@
     dist_pct: ['Distribuidor (% da receita PDV)', 'pct', 'Parte da receita PDV vendida a distribuidores, em teste a partir de julho.'],
     rep_pct: ['Vendido por representantes (% de lojas e redes)', 'pct', 'Parte das vendas a lojas e redes feita por representantes comerciais, que ganham comissão. Entrada em abril.'],
     pdv_30d_pct: ['PDV vendido a 30 dias (%)', 'pct', 'Parte das vendas ao PDV com pagamento em 30 dias; o resto é a 7 dias. Hoje a maioria é a 7 dias; com a escala a partir de março, a maioria passa a 30.'],
+    simples_hibrido: ['Simples híbrido ligado (1 = sim, 0 = não)', 'un', 'Decisão de 18/12: a Bëlvor fica no Simples e passa ao Simples híbrido quando as grandes contas exigirem o crédito cheio da CBS. Com 1 no mês, a CBS e o IBS saem do DAS e são pagos por fora: o DAS perde a parte de PIS e Cofins e entra a CBS das vendas a consumidor e lojas, menos o crédito das compras de produção. A opção é feita em março e vale a partir de julho.'],
     redes_60_pct: ['Grandes redes pagas em 60 dias (%)', 'pct', 'Parte da receita de grandes redes e pedidos grandes (10 ou mais caixas master) paga em 60 dias. O resto paga em 30, menos a parte em 90 dias.'],
     redes_90_pct: ['Grandes redes pagas em 90 dias (%)', 'pct', 'Parte da receita de grandes redes e pedidos muito grandes paga em 90 dias.'],
     infl_retorno: ['Venda com cupom por unidade enviada (R$)', 'dec2', 'Qualidade das ativações: quanto cada unidade enviada a influenciadores volta em vendas com cupom. Não é custo. Quanto maior, menos produto é preciso enviar para bater a meta. Medido por creator da Inbazz (vendas com o cupom dele ÷ unidades que ele recebeu): creators que receberam em out: R$ 1,47 por unidade (228 un, R$ 334); em nov: R$ 8,79 (204 un, R$ 1.793, 5 de 9 vendendo); média: R$ 4,66. O plano começa em R$ 7,14 em jan/27 (meta de R$ 3.000 com 420 unidades, número do Victor) e sobe até R$ 11,34 em out/27, com a conversão melhorando. Regra: nenhum mês envia menos que o anterior; as unidades sobem de leve (420 em jan, 425 em fev, 430 em mar e +10 por mês até 500 em out) e a meta cresce mais rápido que os envios.'],
@@ -579,7 +580,22 @@
         aliq = aliqEfetiva(rbt12);
         put('aliq_auto', m, aliq);
       }
-      const das = ou(m, 'das', -aliq * (P.das_auto ? baseDas : bruta));
+      let das = ou(m, 'das', -aliq * (P.das_auto ? baseDas : bruta));
+      // Simples híbrido (entrada simples_hibrido = 1 no mês): CBS e IBS por fora do DAS. O DAS perde a parte de PIS e Cofins e a Bëlvor paga a CBS
+      // das vendas a consumidor e lojas (preço final mantido), menos o crédito das compras de produção. Às redes e ao distribuidor a CBS vai
+      // destacada na nota e paga pelo cliente, que toma o crédito: não muda o resultado.
+      const hib = !ehReal(d, m) && v(E.simples_hibrido, m) >= 0.5;
+      let hibMemo = null;
+      if (hib) {
+        const T = { cbs: 0.105, das_cbs: 0.14, cred_share: 0.9, ...(P.trib || {}) }, kc = T.cbs / (1 + T.cbs);
+        const lojasM = r.rec_lojas && r.rec_lojas[m] !== undefined ? r.rec_lojas[m] : recPdv, baseCbs = Math.max(0, recEcom + cupom + lojasM);
+        const compras = -(((r['s:producao'] || {})[m]) || 0), deb = kc * baseCbs, cred = kc * T.cred_share * compras, dasRed = das * (1 - T.das_cbs), cbsF = -(deb - cred);
+        hibMemo = [['DAS pela alíquota efetiva', das, 'brl'], ['× (1 − parte de PIS e Cofins do DAS)', 1 - T.das_cbs, 'pct'], ['= DAS do híbrido', dasRed, 'brl'],
+          ['Vendas a consumidor e lojas (preço final mantido)', baseCbs, 'brl'], ['× CBS + IBS embutidos (10,5% ÷ 1,105)', kc, 'pct'], ['= CBS das vendas', -deb, 'brl'],
+          ['Compras de produção do mês', compras, 'brl'], ['× parte com crédito cheio', T.cred_share, 'pct'], ['+ crédito de CBS', cred, 'brl'], ['= CBS por fora', cbsF, 'brl'], ['= DAS + CBS por fora', dasRed + cbsF, 'brl']];
+        put('cbs_fora', m, cbsF); D('cbs_fora', m, 'Simples híbrido: CBS das vendas a consumidor e lojas menos o crédito das compras de produção. Às redes, a CBS vai na nota e o cliente paga.', hibMemo.slice(3, 10));
+        das = dasRed + cbsF;
+      }
       const liquido = resultado + das;
       // resultado por competência: troca a compra de produção (antecipada ou real do mês) pelo CPV do que foi vendido e
       // bonificado no mês, e o recebido pelo faturado; sem aportes. Mostra se a operação dá lucro, sem o efeito do caixa.
@@ -677,6 +693,7 @@
             ...(n === 0 ? [['× 12 = RBT12', rbt12, 'brl']] : n < 12 ? [[`÷ ${n} × 12 = RBT12`, rbt12, 'brl']] : [['= RBT12', rbt12, 'brl']]), ['Alíquota efetiva', aliq, 'pct']]);
         }
         D('das', m, rl('das') ? REALTXT + ' DAS do mês (lançado no Bling ou estimado pelo painel).' : '− alíquota efetiva × receita do mês (faturamento − cupons e descontos, que são descontos incondicionais e não entram na receita bruta do Simples).', rl('das') ? [['DAS', das, 'brl']] : [...(P.das_auto ? [['Faturamento', fat, 'brl'], ['− cupons e descontos', cupom, 'brl']] : []), [P.das_auto ? '= receita do Simples' : 'Receita bruta', P.das_auto ? baseDas : bruta, 'brl'], ['× alíquota', aliq, 'pct']]);
+        if (hibMemo) D('das', m, 'Simples híbrido ligado no mês: DAS sem a parte de PIS e Cofins + CBS e IBS pagos por fora.', hibMemo);
         D('liquido', m, 'Resultado do mês + DAS.', [['Resultado do mês', resultado, 'brl'], ['DAS', das, 'brl']]);
         if (finM) D('res_comp', m, 'Mês realizado: resultado da DRE do Financeiro (competência), linha a linha. É o mesmo número do lucro líquido da DRE da projeção.', FIN_ORDEM.filter((c) => Math.abs(finM[c] || 0) > 0.004).map((c) => [FIN_NOME[c] || c, finM[c], 'brl']));
         else D('res_comp', m, 'Lucro sem efeito de caixa: receita bruta − CPV do que foi vendido e bonificado − demais saídas − DAS. Fora: compras de produção e embalagem (trocadas pelo CPV), devolução de empréstimo e aportes.', [
@@ -778,7 +795,9 @@
     { k: 'resultado', nome: 'Resultado do mês', f: 'brl', forte: 1, info: d.param.prazo_ecom_dias !== undefined ? 'Recebido no mês − comissão e taxas + aportes + total saídas (resultado de caixa).' : 'Total receita bruta + aportes + total saídas.' },
     { sec: '5. Impostos (DAS Simples Nacional)', cor: 'var(--bv-infl)' },
     d.param.das_auto ? { k: 'aliq_auto', nome: 'Alíquota efetiva do DAS', f: 'pct', tot: 'nenhum', info: 'Alíquota efetiva do Simples Nacional (Anexo II) pela receita bruta acumulada (RBT12). Com menos de 12 meses de atividade, RBT12 = média mensal da receita desde a abertura (abr/26), contando os meses sem venda, × 12; a partir do 13º mês, a soma dos 12 meses anteriores (Resolução CGSN 140/2018, art. 22). Não é a média dos últimos 3 meses. Sobe sozinha conforme o faturamento cresce.' } : { e: 'aliquota_das', tot: 'nenhum' },
-    { k: 'das', nome: 'DAS Simples Nacional', f: 'brl', info: d.param.das_auto ? '− alíquota efetiva × receita do mês (faturamento − cupons e descontos, que não entram na receita bruta do Simples). Nos meses realizados, o DAS do painel (real ou estimado).' : '− alíquota do mês × total receita bruta.' },
+    { e: 'simples_hibrido', tot: 'nenhum' },
+    { k: 'das', nome: 'DAS Simples Nacional', f: 'brl', info: 'Nos meses com o Simples híbrido ligado, inclui a CBS paga por fora. ' + (d.param.das_auto ? '− alíquota efetiva × receita do mês (faturamento − cupons e descontos, que não entram na receita bruta do Simples). Nos meses realizados, o DAS do painel (real ou estimado).' : '− alíquota do mês × total receita bruta.') },
+    ...(Object.values((d.entradas || {}).simples_hibrido || {}).some((x) => Number(x) >= 0.5) ? [{ k: 'cbs_fora', nome: 'dos quais CBS por fora (Simples híbrido)', f: 'brl', sub: 1, info: 'CBS e IBS das vendas a consumidor e lojas, menos o crédito das compras de produção. Às redes e ao distribuidor a CBS vai destacada na nota e quem paga é o cliente.' }] : []),
     { k: 'liquido', nome: 'Resultado líquido (após impostos)', f: 'brl', forte: 1, info: 'Resultado do mês + DAS.' },
     ...(d.param.prazo_ecom_dias !== undefined ? [
       { k: 'res_comp', nome: 'Lucro por competência (DRE)', f: 'brl', forte: 1, info: 'Resultado da operação no mês, sem efeito de caixa: faturamento − comissão e taxas − CPV do que foi vendido e bonificado no mês − demais saídas − DAS. Sem aportes. Se este número é positivo e o resultado de caixa é negativo, o que falta é capital de giro.' },
@@ -1669,7 +1688,14 @@
     const linha = s.data.find((r) => r.id === 'nova');
     if (!linha) { el.innerHTML = '<p class="bv-note">Sem projeção nova para analisar.</p>'; return; }
     if (tribVer !== String(linha.atualizado_em)) {
-      try { const dd = preparar(clone(linha.dados)); tribRes = { d: dd, R: cenariosTrib(dd, calcular(dd)) }; } catch (e) { console.error('regime-trib', e); tribRes = null; }
+      try {
+        // os cenários partem do Simples sem híbrido; o mês em que a projeção liga o híbrido vira o início do cenário C
+        const raw = typeof linha.dados === 'string' ? JSON.parse(linha.dados) : linha.dados, hibE = (raw.entradas || {}).simples_hibrido || {};
+        const hibDesde = Object.keys(hibE).sort().find((m) => Number(hibE[m]) >= 0.5) || null;
+        const d0 = clone(raw); if (d0.entradas) delete d0.entradas.simples_hibrido;
+        const dd = preparar(d0); if (hibDesde) dd.param = { ...dd.param, trib: { ...((dd.param || {}).trib || {}), hibrido_desde: hibDesde } };
+        tribRes = { d: dd, hibDesde, R: cenariosTrib(dd, calcular(dd)) };
+      } catch (e) { console.error('regime-trib', e); tribRes = null; }
       tribVer = String(linha.atualizado_em);
     }
     const tit = '<h3 class="bv-h3">Regime tributário 2027: Simples ou Lucro Real? ' + info('Refaz os impostos da projeção nova em cinco cenários: Simples como hoje, Simples dando o desconto da CBS às grandes redes, Simples híbrido (CBS por fora a partir de julho), Lucro Real e Lucro Presumido. Mesmas vendas, custos e despesas da aba Projeção; muda só o que é imposto, desconto e encargo.', 'Regime tributário 2027') + '</h3>';
@@ -1712,6 +1738,9 @@
       const prem = TRIB_TXT.map(([kk, nome, f, txt]) => `<tr><th scope="row">${esc(nome)} ${info(txt, nome)}</th><td class="bv-num">${f === 'pct' ? nf2.format(T[kk] * 100) + '%' : f === 'brl' ? BV.brl0(T[kk]) : rotMes(T[kk])}</td></tr>`).join('');
       const irCalc = { t: 'IRPJ e CSLL do Lucro Real no ano', s: ini + ' a ' + fim, v: R.irpj + R.csll, fmt: 'brl', f: 'Lucro do ano no regime regular (antes de IRPJ e CSLL) × 15% + 10% sobre o que passa de R$ 20 mil por mês + CSLL 9%.', p: [['Lucro antes de IRPJ e CSLL', R.base, 'brl'], ['IRPJ 15% + adicional', R.irpj, 'brl'], ['CSLL 9%', R.csll, 'brl']] };
       box.innerHTML = tit + bt + `
+        <p class="bv-note"><b>Decisão de 18/12:</b> ficar no Simples e passar ao Simples híbrido quando as grandes contas exigirem o crédito cheio da CBS. Na projeção, o híbrido está ${tribRes.hibDesde ? `ligado a partir de ${rotMes(tribRes.hibDesde)}` : 'desligado'} (linha Simples híbrido ligado, na seção de impostos). Às redes que pedirem o desconto, a tabela é R\$ 9,72 com 10,5% de desconto.</p>
+        <h4 class="bv-h4">Gatilho: grandes contas na receita ${info('Grandes redes + distribuidor ÷ receita do mês. Até uns 30%, o Simples (com a tabela de R$ 9,72 ou o híbrido) ganha do Lucro Real. Acima disso, vale refazer a conta do Lucro Real com o contador.', 'Gatilho')}</h4>
+        <div class="bv-tw"><table class="bv-table"><tr><th scope="col">Mês</th>${R.L.map((o) => `<th scope="col" class="bv-num">${rotMes(o.m)}</th>`).join('')}</tr><tr><th scope="row">Redes + distribuidor (% da receita)</th>${R.L.map((o) => cel({ t: 'Grandes contas na receita', s: rotMes(o.m), v: o.receita > 0 ? o.b2bReal / o.receita : 0, fmt: 'pct', f: 'Receita de grandes redes e distribuidor ÷ receita do mês. Limite para reavaliar o Lucro Real: 30%.', p: [['Grandes redes', o.redes, 'brl'], ['+ distribuidor', o.dist, 'brl'], ['÷ receita do mês', o.receita, 'brl']] }, false)).join('')}</tr></table></div>
         <p class="bv-note">Período: ${ini} a ${fim} (o que a projeção cobre). Mesmas vendas, custos e despesas da aba Projeção; muda só imposto, desconto às redes e encargos. Grandes redes + distribuidor no período: ${BV.brl0(R.b2bReal)} de ${BV.brl0(R.receita)} de receita.</p>
         <div class="bv-kpis">${kpis}</div>
         <h4 class="bv-h4">Lucro acumulado no ano ${info('Soma do lucro mês a mês em cada cenário. Passe o mouse nos pontos para ver o valor.', 'Lucro acumulado')}</h4>
