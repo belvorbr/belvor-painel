@@ -128,6 +128,7 @@
     bonif_amostras: ['Amostras para PDV (un)', 'un', 'Amostras para prospectar novos PDVs no mês anterior à entrada: 1 de cada sabor por ponto visitado, cerca de 2 pontos visitados por PDV novo (8 unidades por PDV novo). Jan/27: 48 (número do Victor). Sobe com a entrada de PDVs, no mesmo ritmo de antes: +12 por mês até abr (84) e +8 por mês até 132 em out.'],
     bonif_outros: ['Parcerias e outros (un)', 'un', 'Brindes, parcerias e degustação dos sócios. Jan/27: 18 (número do Victor), +8 por mês.'],
     bonif_audiovisual: ['Sessões audiovisuais (un)', 'un', '30 produtos para cada sessão da Polaris (fotos e vídeo). Só nos meses com sessão: dez, jan, mar, abr, jun, jul, set e out.'],
+    un_infl_tiktok: ['Influenciadores · TikTok (un)', 'un', 'Parte das unidades para influenciadores que vai para creators do TikTok, canal irmão do Instagram aberto em ago/27 (Victor, 18/12). O Instagram fica com o resto.'],
     org_receita: ['Venda orgânica (R$)', 'brl', 'Meta de receita de venda orgânica no mês (loja "Vendas orgânicas" do Bling: venda direta, WhatsApp, indicação), em reais. Soma na receita e-commerce.'],
     caixas_org: ['Caixas orgânicas no site (12 un)', 'dec', 'Caixas de 12 vendidas no site sem anúncio no mês (orgânico, indicação, influência).'],
     desconto_ecom: ['Desconto médio no site (%)', 'pct', 'Desconto sobre o preço cheio no mês. Na planilha, novembro (Black Friday) tem 10%.'],
@@ -488,8 +489,10 @@
       // investimento total em marketing (memória: o dinheiro já está nas saídas e, o produto, na produção)
       if (porDestino) {
         const s = (id) => -((r['s:' + id] || {})[m] || 0);
+        // TikTok: parte dos envios a influenciadores que vai para creators do TikTok (canal irmão do Instagram, a partir de ago/27)
+        const unTik = Math.min(unInfl, Math.max(0, v(E.un_infl_tiktok, m))), shTik = unInfl > 0 ? unTik / unInfl : 0;
         const mk = { mkt_audiovisual: s('conteudo'), mkt_designer: s('designer'), mkt_ads: ehReal(d, m) ? s('anuncios') : -(anunc ? v(anunc.valores, m) : 0),
-          mkt_infl: -(cpvInfl + envioInfl), mkt_amostras: -cpvCuritiba + (d.saidas.some((o) => o.id === 'frete_bonif') ? s('frete_bonif') : -freteCuritiba), mkt_eventos: s('eventos'), mkt_trade: s('trade'), mkt_inbazz: s('inbazz') };
+          mkt_infl: -(cpvInfl + envioInfl) * (1 - shTik), mkt_tiktok: -(cpvInfl + envioInfl) * shTik, mkt_amostras: -cpvCuritiba + (d.saidas.some((o) => o.id === 'frete_bonif') ? s('frete_bonif') : -freteCuritiba), mkt_eventos: s('eventos'), mkt_trade: s('trade'), mkt_inbazz: s('inbazz') };
         mk.mkt_total = Object.values(mk).reduce((a, x) => a + x, 0);
         mk.mkt_pct = fat > 0.5 ? mk.mkt_total / fat : null;
         Object.entries(mk).forEach(([k, x]) => put(k, m, x));
@@ -505,12 +508,15 @@
         D('mkt_infl', m, 'Produto: unidades para influenciadores × CPV da caixa de e-commerce. Frete: envios (1 caixa de 12 por creator) × frete por envio. Unidades = meta de vendas com cupom ÷ venda por unidade enviada.', [
           ['Meta de vendas com cupom', metaCupom, 'brl'], ['÷ venda com cupom por unidade enviada', v(E.infl_retorno, m) || P.infl_venda_por_un || 0, 'dec2'],
           ['= unidades para influenciadores', unInfl, 'un'], ['× CPV da caixa de e-commerce', P.cpv_ecom || P.custo_unidade || 0, 'dec2'], ['= produto', -cpvInfl, 'brl'],
-          ['Envios (unidades ÷ 12)', unInfl / 12, 'dec'], ['× frete por envio', P.frete_envio_infl || 0, 'dec2'], ['= frete', -envioInfl, 'brl']]);
+          ['Envios (unidades ÷ 12)', unInfl / 12, 'dec'], ['× frete por envio', P.frete_envio_infl || 0, 'dec2'], ['= frete', -envioInfl, 'brl'], ['− parte dos creators do TikTok', -(cpvInfl + envioInfl) * shTik, 'brl'], ['= Instagram', mk.mkt_infl, 'brl']]);
+        D('mkt_tiktok', m, 'Envios a creators do TikTok (canal irmão do Instagram, aberto em ago/27): produto pelo CPV da caixa de e-commerce + frete por envio. É um canal de margem apertada e muito envio.', [
+          ['Unidades para creators do TikTok', unTik, 'un'], ['× CPV da caixa de e-commerce', P.cpv_ecom || P.custo_unidade || 0, 'dec2'], ['= produto', unTik * (P.cpv_ecom || P.custo_unidade || 0), 'brl'],
+          ['Envios (unidades ÷ 12)', unTik / 12, 'dec'], ['× frete por envio', P.frete_envio_infl || 0, 'dec2'], ['= frete', (unTik / 12) * (P.frete_envio_infl || 0), 'brl']]);
         D('mkt_amostras', m, 'Produto: unidades de eventos, amostras e parcerias × CPV do PDV. Frete: linha Frete Cadência → Curitiba da Projeção.', [
           ['Unidades de eventos, amostras e parcerias', unCuritiba, 'un'], ['× CPV do PDV', P.cpv_pdv || P.custo_unidade || 0, 'dec2'], ['= produto', -cpvCuritiba, 'brl'],
           ['+ frete Cadência → Curitiba', mk.mkt_amostras + cpvCuritiba, 'brl']]);
         D('mkt_total', m, 'Soma dos itens da verba de marketing do mês.', [['Audiovisual (Polaris)', mk.mkt_audiovisual, 'brl'], ['Designer', mk.mkt_designer, 'brl'], ['Verba de ads (Meta)', mk.mkt_ads, 'brl'],
-          ['Influenciadores (produtos + frete)', mk.mkt_infl, 'brl'], ['Produtos de amostra', mk.mkt_amostras, 'brl'], ['Eventos e PR', mk.mkt_eventos, 'brl'], ['Trade marketing', mk.mkt_trade, 'brl'], ['Inbazz (plataforma de influência)', mk.mkt_inbazz, 'brl']]);
+          ['Influenciadores · Instagram', mk.mkt_infl, 'brl'], ['Influenciadores · TikTok', mk.mkt_tiktok, 'brl'], ['Produtos de amostra', mk.mkt_amostras, 'brl'], ['Eventos e PR', mk.mkt_eventos, 'brl'], ['Trade marketing', mk.mkt_trade, 'brl'], ['Inbazz (plataforma de influência)', mk.mkt_inbazz, 'brl']]);
         D('mkt_pct', m, 'Verba total de marketing ÷ faturamento do mês.', [['Verba total de marketing', mk.mkt_total, 'brl'], ['÷ faturamento', fat, 'brl']]);
       }
       // caixa: com prazos, troca o faturamento do mês pelo que de fato entra no mês
@@ -727,7 +733,7 @@
       { e: 'redes_pct', sub: 1, tot: 'nenhum' },
       { e: 'dist_pct', sub: 1, tot: 'nenhum' },
       { k: 'rec_lojas', nome: 'PDV · lojas (R$)', f: 'brl', sub: 1, info: 'Meta de receita PDV − grandes redes − distribuidor. Vendidas a R$ 9,90 por unidade (faixa de 1 a 3 masters).' },
-      { k: 'rec_redes', nome: 'PDV · grandes redes (R$)', f: 'brl', sub: 1, info: 'Meta de receita PDV × % de grandes redes. Preço da faixa de 10 ou mais masters; recebe metade em 30 e metade em 60 dias.' },
+      { k: 'rec_redes', nome: 'PDV · grandes redes (R$)', f: 'brl', sub: 1, info: 'Meta de receita PDV × % de grandes redes. Preço da faixa de 10 ou mais masters; recebe em 30, 60 ou 90 dias, pelas linhas de prazo das redes.' },
       { k: 'rec_dist', nome: 'PDV · distribuidor (R$)', f: 'brl', sub: 1, info: 'Meta de receita PDV × % de distribuidor. Preço de distribuidor (a partir de 10 masters); recebe em 30 dias.' },
       { k: 'preco_medio_pdv', nome: 'Preço médio PDV (R$/un)', f: 'dec2', sub: 1, tot: 'nenhum', info: 'Receita PDV ÷ unidades PDV: cai conforme entram redes e distribuidor, que compram mais barato. Com o mesmo faturamento, sai mais produto, e a margem é menor.' },
       { k: 'caixas_m_calc', nome: 'N Caixas M', f: 'dec', sub: 1, info: 'Unidades PDV ÷ 48.' },
@@ -1551,12 +1557,187 @@
     redesenhar();
   });
 
+  /* ---------- Regime tributário: Simples × Lucro Real (2027) ----------
+     Usa a projeção nova (os mesmos números da aba Projeção) e refaz os impostos de cada mês em cinco cenários.
+     Premissas em TRIB0 (podem ser trocadas em param.trib da projeção). Todo valor abre a conta ao clicar. */
+  const TRIB0 = {
+    ano: '2027', cbs: 0.105, icms_b2c: 0.18, icms_b2b: 0.12, icms_cred: 0.12, cred_share: 0.9, desconto: 0.105,
+    das_cbs: 0.14, hibrido_desde: '2027-07', inss_pl: 0.20, enc_sal: 0.278, contab_extra: 1000, pres_ir: 0.08 * 0.15 + 0.12 * 0.09,
+  };
+  const TRIB_TXT = [
+    ['cbs', 'CBS + IBS na nota', 'pct', 'CBS de 10,4% + IBS de 0,1% em 2027 (Resolução do Senado nº 61/2026). Vai por fora do preço: quem é do regime regular destaca na nota e o cliente do regime regular toma o crédito.'],
+    ['desconto', 'Desconto pedido pelas grandes redes ao Simples', 'pct', 'Desconto que redes do Lucro Real pedem a fornecedor do Simples, porque não conseguem o crédito cheio da CBS. Aplicado às grandes redes e ao distribuidor.'],
+    ['das_cbs', 'Parte do DAS que vira CBS', 'pct', 'Parte do DAS (Anexo II) que hoje é PIS e Cofins (11,51% + 2,49%). No Simples, é só esse pedaço que o cliente consegue de crédito. No Simples híbrido, sai do DAS e a CBS passa a ser paga por fora.'],
+    ['hibrido_desde', 'Simples híbrido a partir de', 'mes', 'A opção de pagar CBS e IBS por fora do DAS é feita em março e vale a partir de julho (a janela de setembro, para o 1º semestre, já fechou).'],
+    ['icms_b2c', 'ICMS na venda ao consumidor', 'pct', 'Fora do Simples. 18% dentro de SP (a Bëlvor está em Barueri); para outros estados, 12% + diferencial de alíquota do destino, que dá perto disso.'],
+    ['icms_b2b', 'ICMS na venda a PDVs', 'pct', 'Fora do Simples. 12% interestadual: a maior parte dos PDVs está fora de SP. Dentro de SP seria 18%.'],
+    ['icms_cred', 'Crédito de ICMS sobre as compras', 'pct', 'Fora do Simples. Crédito sobre a produção (fábrica e insumos), como na planilha do contador.'],
+    ['cred_share', 'Compras com crédito cheio de CBS', 'pct', 'Parte das compras de produção que vem de fornecedores fora do Simples (Favo de Mel, Happy Frost, Doremus, Aplinova, Shinoda). Embalagens e frete vêm do Simples e dão pouco crédito.'],
+    ['inss_pl', 'INSS patronal sobre pró-labore', 'pct', 'Fora do Simples a empresa paga 20% sobre o pró-labore. No Simples (Anexo II) esse INSS já está no DAS.'],
+    ['enc_sal', 'Encargos sobre salários', 'pct', 'Fora do Simples: INSS 20% + RAT e terceiros (cerca de 7,8%). FGTS fica de fora porque existe nos dois regimes.'],
+    ['contab_extra', 'Contabilidade a mais por mês', 'brl', 'Estimativa do custo a mais de contabilidade e obrigações fiscais fora do Simples (SPED, apuração de ICMS e CBS). Confirmar com o contador.'],
+    ['pres_ir', 'IRPJ + CSLL no Lucro Presumido', 'pct', 'Lucro Presumido: 8% da receita × IRPJ 15% + 12% da receita × CSLL 9% = 2,28% da receita, com ou sem lucro.'],
+  ];
+  const CEN = [
+    ['A', 'Simples, sem desconto', 'var(--bv-org)', 'Como hoje: tudo no DAS. Só vale se as grandes redes aceitarem comprar sem o crédito da CBS.'],
+    ['B', 'Simples + desconto às redes', 'var(--bv-pdv)', 'Fica no Simples e dá o desconto pedido às grandes redes e ao distribuidor (o resto dos clientes segue igual).'],
+    ['C', 'Simples híbrido (CBS por fora a partir de jul)', 'var(--bv-infl)', 'Até junho, igual ao B. A partir de julho, paga CBS e IBS por fora do DAS: as redes tomam crédito cheio e não precisam de desconto; ICMS, IR e INSS seguem no DAS.'],
+    ['D', 'Lucro Real', 'var(--bv-perf)', 'Sai do Simples em janeiro: ICMS e CBS no regime regular (com créditos das compras), IRPJ e CSLL sobre o lucro do ano, INSS patronal sobre a folha. Redes e distribuidor sem desconto.'],
+    ['E', 'Lucro Presumido', 'var(--bv-ecom)', 'Igual ao Lucro Real no ICMS, na CBS e no INSS, mas o IRPJ e a CSLL são 2,28% da receita, tenha lucro ou não.'],
+  ];
+  function cenariosTrib(d, res) {
+    const T = { ...TRIB0, ...((d.param || {}).trib || {}) };
+    const M = d.meses.filter((m) => m.startsWith(T.ano));
+    const g = (k, m) => Number(((res[k] || {})[m]) || 0);
+    const k = T.cbs / (1 + T.cbs);
+    const L = M.map((m) => {
+      const b2c = g('rec_ecom', m) + g('cupom', m);
+      const lojas = res.rec_lojas ? g('rec_lojas', m) : g('rec_pdv', m), redes = g('rec_redes', m), dist = g('rec_dist', m);
+      const receita = b2c + lojas + redes + dist, b2bReal = redes + dist;
+      const das = -g('das', m), aliq = receita > 0 ? das / receita : 0;
+      const cpv = Math.abs(g('cpv_comp', m)), lucroS = g('res_comp', m);
+      const pl = -g('s:prolabore', m), sal = -g('s:pessoal', m);
+      const desc = T.desconto * b2bReal, dasB = das - aliq * desc;
+      const icmsDeb = T.icms_b2c * b2c + T.icms_b2b * (lojas + b2bReal), icmsCred = T.icms_cred * cpv, icms = icmsDeb - icmsCred;
+      const cbsAbs = k * (b2c + lojas), cbsCred = k * T.cred_share * cpv, cbs = cbsAbs - cbsCred;
+      const enc = T.inss_pl * pl + T.enc_sal * sal;
+      const baseLucro = lucroS + das - icms - cbs - enc - T.contab_extra;
+      const hib = m >= T.hibrido_desde;
+      const dasC = hib ? das * (1 - T.das_cbs) : dasB, cbsC = hib ? cbs : 0, descC = hib ? 0 : desc;
+      const o = { m, b2c, lojas, redes, dist, receita, b2bReal, das, aliq, cpv, lucroS, pl, sal, desc, dasB, icmsDeb, icmsCred, icms, cbsAbs, cbsCred, cbs, enc, baseLucro, hib, dasC, cbsC, descC };
+      o.irPres = T.pres_ir * receita;
+      o.custo = { A: das, B: dasB + desc, C: dasC + cbsC + descC };
+      o.lucro = { A: lucroS, B: lucroS - (o.custo.B - das), C: lucroS - (o.custo.C - das) };
+      return o;
+    });
+    // IRPJ e CSLL do Lucro Real: apuração anual (prejuízo de um mês compensa o lucro de outro), dividida pelos meses com lucro
+    const base = L.reduce((s, o) => s + o.baseLucro, 0), n = L.length;
+    const irpj = 0.15 * Math.max(0, base) + 0.10 * Math.max(0, base - 20000 * n), csll = 0.09 * Math.max(0, base);
+    const pos = L.reduce((s, o) => s + Math.max(0, o.baseLucro), 0);
+    L.forEach((o) => {
+      o.irReal = pos > 0 ? (irpj + csll) * Math.max(0, o.baseLucro) / pos : 0;
+      o.custo.D = o.icms + o.cbs + o.enc + T.contab_extra + o.irReal; o.lucro.D = o.lucroS + o.das - o.custo.D;
+      o.custo.E = o.icms + o.cbs + o.enc + T.contab_extra + o.irPres; o.lucro.E = o.lucroS + o.das - o.custo.E;
+    });
+    const tot = (f) => L.reduce((s, o) => s + f(o), 0);
+    const soma = {}; for (const [c] of CEN) soma[c] = { custo: tot((o) => o.custo[c]), lucro: tot((o) => o.lucro[c]) };
+    return { T, L, irpj, csll, base, soma, receita: tot((o) => o.receita), b2bReal: tot((o) => o.b2bReal) };
+  }
+  // memória de cálculo de cada célula (custo e lucro de cada cenário no mês)
+  function memoTrib(R, o, c, tipo) {
+    const T = R.T, s = rotMes(o.m), k = T.cbs / (1 + T.cbs);
+    const base = [['Lucro por competência no Simples (aba Projeção)', o.lucroS, 'brl'], ['+ DAS do mês (sai do cálculo)', o.das, 'brl']];
+    let p, f;
+    if (c === 'A') { f = 'DAS do mês, como na aba Projeção: alíquota efetiva × receita.'; p = [['Receita do mês', o.receita, 'brl'], ['× alíquota efetiva do DAS', o.aliq, 'pct'], ['= DAS', o.das, 'brl']]; }
+    else if (c === 'B') { f = 'DAS sobre a receita com desconto + o desconto dado às grandes redes e ao distribuidor.'; p = [['Grandes redes + distribuidor', o.b2bReal, 'brl'], ['× desconto pedido', T.desconto, 'pct'], ['= desconto', o.desc, 'brl'], ['DAS sobre a receita menor', o.dasB, 'brl'], ['= imposto + desconto', o.custo.B, 'brl']]; }
+    else if (c === 'C') {
+      f = o.hib ? 'Simples híbrido: DAS sem a parte de PIS e Cofins + CBS por fora. Redes sem desconto (tomam o crédito cheio).' : 'Antes de ' + rotMes(T.hibrido_desde) + ' o híbrido ainda não vale: igual ao cenário B.';
+      p = o.hib ? [['DAS do mês', o.das, 'brl'], ['× (1 − parte do DAS que vira CBS)', 1 - T.das_cbs, 'pct'], ['= DAS sem PIS e Cofins', o.dasC, 'brl'],
+        ['CBS embutida nas vendas ao consumidor e às lojas (preço final mantido)', o.cbsAbs, 'brl'], ['− crédito de CBS das compras', -o.cbsCred, 'brl'], ['= CBS a pagar que fica com a Bëlvor', o.cbsC, 'brl'], ['= total', o.custo.C, 'brl']]
+        : [['Desconto às redes', o.desc, 'brl'], ['DAS sobre a receita menor', o.dasB, 'brl'], ['= total', o.custo.C, 'brl']];
+    } else {
+      f = (c === 'D' ? 'Lucro Real' : 'Lucro Presumido') + ': ICMS e CBS do regime regular (com créditos), INSS patronal, contabilidade a mais e ' + (c === 'D' ? 'IRPJ e CSLL sobre o lucro do ano, divididos pelos meses com lucro.' : 'IRPJ e CSLL de 2,28% da receita.');
+      p = [['ICMS das vendas ao consumidor', T.icms_b2c * o.b2c, 'brl'], ['+ ICMS das vendas a PDVs', T.icms_b2b * (o.lojas + o.b2bReal), 'brl'], ['− crédito de ICMS das compras', -o.icmsCred, 'brl'],
+        ['+ CBS embutida no preço ao consumidor e às lojas', o.cbsAbs, 'brl'], ['− crédito de CBS das compras', -o.cbsCred, 'brl'],
+        ['+ INSS patronal sobre pró-labore e salários', o.enc, 'brl'], ['+ contabilidade a mais', T.contab_extra, 'brl'],
+        [c === 'D' ? '+ IRPJ e CSLL (parte do mês no ano)' : '+ IRPJ e CSLL presumidos (2,28% da receita)', c === 'D' ? o.irReal : o.irPres, 'brl'], ['= total', o.custo[c], 'brl']];
+    }
+    if (tipo === 'lucro') return { t: 'Lucro · ' + CEN.find((x) => x[0] === c)[1], s, v: o.lucro[c], fmt: 'brl', f: 'Lucro do mês neste cenário: lucro do Simples + DAS − impostos e custos do cenário.', p: [...base, ['− impostos e custos do cenário', -o.custo[c], 'brl'], ...p.map(([a, b, x]) => ['   ' + a, b, x])] };
+    return { t: 'Impostos e custos · ' + CEN.find((x) => x[0] === c)[1], s, v: o.custo[c], fmt: 'brl', f, p };
+  }
+  function graficoTrib(box, R) {
+    if (!box || !window.d3) return;
+    const d3 = window.d3, W = Math.max(320, box.clientWidth || 600), H = 240, mg = { t: 16, r: 10, b: 26, l: 58 };
+    const ser = CEN.map(([c, nome, cor]) => { let a = 0; return { c, nome, cor, pts: R.L.map((o) => ({ m: o.m, v: (a += o.lucro[c]) })) }; });
+    const todos = ser.flatMap((s) => s.pts.map((p) => p.v));
+    const x = d3.scalePoint().domain(R.L.map((o) => o.m)).range([mg.l, W - mg.r]).padding(0.3);
+    const y = d3.scaleLinear().domain([Math.min(0, d3.min(todos)), Math.max(0, d3.max(todos))]).nice().range([H - mg.b, mg.t]);
+    const svg = d3.create('svg').attr('viewBox', `0 0 ${W} ${H}`).attr('class', 'bv-proj-svg').attr('role', 'img').attr('aria-label', 'Lucro acumulado do ano em cada cenário tributário');
+    svg.append('g').attr('class', 'bv-proj-eixo').attr('transform', `translate(${mg.l},0)`).call(d3.axisLeft(y).ticks(5).tickSize(-(W - mg.l - mg.r)).tickFormat((t) => BV.brl0(t))).call((g) => g.select('.domain').remove());
+    svg.append('g').attr('class', 'bv-proj-eixo').attr('transform', `translate(0,${H - mg.b})`).call(d3.axisBottom(x).tickSize(0).tickPadding(8).tickFormat(rotMes)).call((g) => g.select('.domain').remove());
+    const ln = d3.line().x((p) => x(p.m)).y((p) => y(p.v));
+    for (const s of ser) {
+      svg.append('path').attr('d', ln(s.pts)).attr('fill', 'none').attr('stroke', s.cor).attr('stroke-width', 2.5);
+      for (const p of s.pts) svg.append('circle').attr('cx', x(p.m)).attr('cy', y(p.v)).attr('r', 3).attr('fill', s.cor).append('title').text(`${s.nome} · até ${rotMes(p.m)}: ${BV.brl0(p.v)}`);
+    }
+    box.replaceChildren(svg.node());
+  }
+  let tribAberto = false, tribVer = null, tribRes = null;
+  dash.draw('regime-trib', (el) => {
+    const s = dash.data('projecao');
+    if (s.status !== 'ok') { el.innerHTML = '<p class="bv-note">' + (s.status === 'loading' ? 'Carregando a projeção…' : 'A análise tributária usa a projeção, que não foi liberada para o seu perfil.') + '</p>'; return; }
+    const linha = s.data.find((r) => r.id === 'nova');
+    if (!linha) { el.innerHTML = '<p class="bv-note">Sem projeção nova para analisar.</p>'; return; }
+    if (tribVer !== String(linha.atualizado_em)) {
+      try { const dd = preparar(clone(linha.dados)); tribRes = { d: dd, R: cenariosTrib(dd, calcular(dd)) }; } catch (e) { console.error('regime-trib', e); tribRes = null; }
+      tribVer = String(linha.atualizado_em);
+    }
+    const tit = '<h3 class="bv-h3">Regime tributário 2027: Simples ou Lucro Real? ' + info('Refaz os impostos da projeção nova em cinco cenários: Simples como hoje, Simples dando o desconto da CBS às grandes redes, Simples híbrido (CBS por fora a partir de julho), Lucro Real e Lucro Presumido. Mesmas vendas, custos e despesas da aba Projeção; muda só o que é imposto, desconto e encargo.', 'Regime tributário 2027') + '</h3>';
+    if (!el.dataset.ligado) { el.dataset.ligado = '1'; el.addEventListener('click', (ev) => { if (ev.target.closest('[data-trib-bt]')) { tribAberto = !tribAberto; desenharTrib(el); } }); }
+    desenharTrib(el);
+    function desenharTrib(box) {
+      const bt = `<button type="button" class="bv-an-chip" data-trib-bt aria-expanded="${tribAberto}">${tribAberto ? 'Fechar a análise' : 'Ver a análise tributária'}</button>`;
+      if (!tribAberto || !tribRes) { box.innerHTML = tit + bt + (tribRes ? '' : '<p class="bv-note">Não foi possível calcular os cenários.</p>'); return; }
+      const R = tribRes.R, T = R.T, ini = rotMes(R.L[0].m), fim = rotMes(R.L[R.L.length - 1].m);
+      const cel = (calc, neg) => `<td class="bv-num${(neg ?? calc.v < -0.004) ? ' bv-proj-neg' : ''}" data-calc="${esc(JSON.stringify(calc))}">${calc.fmt === 'pct' ? nf1.format(calc.v * 100) + '%' : calc.dec ? 'R$ ' + nf2.format(calc.v) : BV.brl0(calc.v)}</td>`;
+      const melhor = CEN.reduce((a, x) => (R.soma[x[0]].lucro > R.soma[a[0]].lucro ? x : a), CEN[0]);
+      const kpis = CEN.map(([c, nome, cor, txt]) => {
+        const so = R.soma[c], dif = so.lucro - R.soma.A.lucro;
+        const calc = { t: 'Lucro ' + ini + ' a ' + fim + ' · ' + nome, s: T.ano, v: so.lucro, fmt: 'brl', f: 'Soma do lucro dos meses neste cenário.', p: R.L.map((o) => [rotMes(o.m), o.lucro[c], 'brl']) };
+        return `<div class="bv-kpi"${c === melhor[0] ? ' style="outline:2px solid currentColor"' : ''}><span class="bv-kpi-label"><span class="bv-sw" style="background:${cor}"></span> ${esc(nome)} ${info(txt, nome)}</span>
+          <span class="bv-kpi-val" data-calc="${esc(JSON.stringify(calc))}">${BV.brl0(so.lucro)}</span>
+          <span class="bv-kpi-sub">impostos e custos: ${BV.brl0(so.custo)}${c === 'A' ? '' : ` · ${dif >= 0 ? '+' : '−'}${BV.brl0(Math.abs(dif))} vs. hoje`}</span></div>`;
+      }).join('');
+      const cab = '<tr><th scope="col">Mês</th>' + CEN.map(([c, nome]) => `<th scope="col" class="bv-num">${esc(nome)}</th>`).join('') + '</tr>';
+      const corpo = (tipo) => R.L.map((o) => `<tr><th scope="row">${rotMes(o.m)}</th>${CEN.map(([c]) => cel(memoTrib(R, o, c, tipo))).join('')}</tr>`).join('')
+        + `<tr class="bv-proj-tot"><th scope="row">Total</th>${CEN.map(([c, nome]) => cel({ t: (tipo === 'lucro' ? 'Lucro' : 'Impostos e custos') + ' · ' + nome, s: ini + ' a ' + fim, v: R.soma[c][tipo], fmt: 'brl', f: 'Soma dos meses.', p: R.L.map((o) => [rotMes(o.m), tipo === 'lucro' ? o.lucro[c] : o.custo[c], 'brl']) })).join('')}</tr>`;
+      // por unidade: uma unidade vendida a grande rede e uma no e-commerce
+      const P = tribRes.d.param || {}, aliqMed = R.receita > 0 ? R.soma.A.custo / R.receita : 0, kc = T.cbs / (1 + T.cbs);
+      const pr = Number(P.preco_redes || 8.7), cpvP = Number(P.cpv_pdv || P.custo_unidade || 0), pe = Number(P.preco_ecom || 15), cpvE = Number(P.cpv_ecom || P.custo_unidade || 0);
+      const credUn = (cpv) => T.icms_cred * cpv + kc * T.cred_share * cpv;
+      const un = [
+        ['Grande rede (R$ ' + nf2.format(pr) + ')', [
+          ['A', pr - aliqMed * pr - cpvP, [['Preço às redes', pr, 'brl'], ['− DAS (alíquota média do ano)', -aliqMed * pr, 'brl'], ['− CPV do PDV', -cpvP, 'brl']]],
+          ['B', pr * (1 - T.desconto) * (1 - aliqMed) - cpvP, [['Preço às redes', pr, 'brl'], ['− desconto da CBS', -pr * T.desconto, 'brl'], ['− DAS sobre o preço com desconto', -pr * (1 - T.desconto) * aliqMed, 'brl'], ['− CPV do PDV', -cpvP, 'brl']]],
+          ['D', pr - T.icms_b2b * pr + credUn(cpvP) - cpvP, [['Preço às redes (a CBS vai por fora e a rede toma o crédito)', pr, 'brl'], ['− ICMS da venda', -T.icms_b2b * pr, 'brl'], ['+ créditos de ICMS e CBS do custo', credUn(cpvP), 'brl'], ['− CPV do PDV', -cpvP, 'brl'], ['(IRPJ e CSLL ficam no lucro do ano)', 0, 'brl']]]]],
+        ['E-commerce (R$ ' + nf2.format(pe) + ')', [
+          ['A', pe - aliqMed * pe - cpvE, [['Preço no site', pe, 'brl'], ['− DAS (alíquota média do ano)', -aliqMed * pe, 'brl'], ['− CPV da caixa de e-commerce', -cpvE, 'brl']]],
+          ['B', pe - aliqMed * pe - cpvE, [['Igual ao Simples: o desconto é só para as redes', pe - aliqMed * pe - cpvE, 'brl']]],
+          ['D', pe - T.icms_b2c * pe - kc * pe + credUn(cpvE) - cpvE, [['Preço no site (preço final mantido)', pe, 'brl'], ['− ICMS da venda', -T.icms_b2c * pe, 'brl'], ['− CBS embutida no preço', -kc * pe, 'brl'], ['+ créditos de ICMS e CBS do custo', credUn(cpvE), 'brl'], ['− CPV da caixa de e-commerce', -cpvE, 'brl']]]]],
+      ];
+      const nomeC = (c) => CEN.find((x) => x[0] === c)[1];
+      const linhasUn = un.map(([rot, cs]) => `<tr><th scope="row">${esc(rot)}</th>${cs.map(([c, v, p]) => cel({ t: 'Margem por unidade · ' + rot, s: nomeC(c), v, fmt: 'brl', dec: 1, f: 'Preço − impostos − custo do produto, por unidade (antes das despesas fixas).', p })).join('')}</tr>`).join('');
+      const margA = un[0][1][0][1], precoMin = (margA + cpvP) / ((1 - T.desconto) * (1 - aliqMed));
+      const precoCalc = { t: 'Preço às redes para dar o desconto sem perder margem', s: 'Simples', v: precoMin, fmt: 'brl', f: '(margem de hoje + CPV) ÷ ((1 − desconto) × (1 − alíquota do DAS)).', p: [['Margem por unidade hoje (Simples, sem desconto)', margA, 'brl'], ['+ CPV do PDV', cpvP, 'brl'], ['÷ (1 − desconto)', 1 - T.desconto, 'pct'], ['÷ (1 − alíquota média do DAS)', 1 - aliqMed, 'pct']] };
+      const prem = TRIB_TXT.map(([kk, nome, f, txt]) => `<tr><th scope="row">${esc(nome)} ${info(txt, nome)}</th><td class="bv-num">${f === 'pct' ? nf2.format(T[kk] * 100) + '%' : f === 'brl' ? BV.brl0(T[kk]) : rotMes(T[kk])}</td></tr>`).join('');
+      const irCalc = { t: 'IRPJ e CSLL do Lucro Real no ano', s: ini + ' a ' + fim, v: R.irpj + R.csll, fmt: 'brl', f: 'Lucro do ano no regime regular (antes de IRPJ e CSLL) × 15% + 10% sobre o que passa de R$ 20 mil por mês + CSLL 9%.', p: [['Lucro antes de IRPJ e CSLL', R.base, 'brl'], ['IRPJ 15% + adicional', R.irpj, 'brl'], ['CSLL 9%', R.csll, 'brl']] };
+      box.innerHTML = tit + bt + `
+        <p class="bv-note">Período: ${ini} a ${fim} (o que a projeção cobre). Mesmas vendas, custos e despesas da aba Projeção; muda só imposto, desconto às redes e encargos. Grandes redes + distribuidor no período: ${BV.brl0(R.b2bReal)} de ${BV.brl0(R.receita)} de receita.</p>
+        <div class="bv-kpis">${kpis}</div>
+        <h4 class="bv-h4">Lucro acumulado no ano ${info('Soma do lucro mês a mês em cada cenário. Passe o mouse nos pontos para ver o valor.', 'Lucro acumulado')}</h4>
+        <div class="bv-chart bv-trib-graf"></div>
+        <p class="bv-note">${CEN.map(([, nome, cor]) => `<span class="bv-sw" style="background:${cor}"></span> ${esc(nome)}`).join(' · ')}</p>
+        <h4 class="bv-h4">Lucro por mês ${info('Lucro por competência de cada mês em cada cenário. Clique no valor para ver a conta.', 'Lucro por mês')}</h4>
+        <div class="bv-tw"><table class="bv-table">${cab}${corpo('lucro')}</table></div>
+        <h4 class="bv-h4">Impostos, descontos e encargos por mês ${info('Tudo o que muda entre os cenários: DAS, desconto às redes, ICMS e CBS (já com créditos), INSS patronal, contabilidade a mais e IRPJ/CSLL.', 'Impostos por mês')}</h4>
+        <div class="bv-tw"><table class="bv-table">${cab}${corpo('custo')}</table></div>
+        <p class="bv-note">IRPJ e CSLL do Lucro Real no período: <b data-calc="${esc(JSON.stringify(irCalc))}">${BV.brl0(irCalc.v)}</b>.</p>
+        <h4 class="bv-h4">Margem por unidade ${info('Quanto sobra de cada unidade depois do imposto e do custo do produto, antes das despesas fixas. Mostra onde cada regime ganha: nas redes ou no consumidor final.', 'Margem por unidade')}</h4>
+        <div class="bv-tw"><table class="bv-table"><tr><th scope="col">Venda</th><th scope="col" class="bv-num">${esc(nomeC('A'))}</th><th scope="col" class="bv-num">${esc(nomeC('B'))}</th><th scope="col" class="bv-num">${esc(nomeC('D'))}</th></tr>${linhasUn}</table></div>
+        <p class="bv-note">Para dar o desconto de ${nf1.format(T.desconto * 100)}% às redes no Simples sem perder margem, o preço às redes teria de ir de ${BV.brl2 ? BV.brl2(pr) : 'R$ ' + nf2.format(pr)} para <b data-calc="${esc(JSON.stringify(precoCalc))}">R$ ${nf2.format(precoMin)}</b>.</p>
+        <h4 class="bv-h4">Premissas ${info('Valores usados nas contas. Ficam na projeção e podem ser ajustados com o contador.', 'Premissas')}</h4>
+        <div class="bv-tw"><table class="bv-table">${prem}</table></div>`;
+      try { graficoTrib(box.querySelector('.bv-trib-graf'), R); } catch (e) { console.error('grafico trib', e); }
+    }
+  });
+
   /* ---------- Marketing: plano de produtos para bonificação, por área e mês ----------
      Lê só a parte de bonificações da projeção nova (dataset plano_bonif) e compara com o que
      já saiu (bonif_destino_mes). Mesma conta da aba Projeção. */
   dash.loader('plano_bonif', { description: 'Lê o plano de bonificações da projeção nova (metas de influência, retorno por unidade, eventos, amostras e parcerias).', fn: lerProj });
   const AREAS = [
-    ['infl', 'Influenciadores', 'var(--bv-infl)', 'Meta de MKT influência ÷ venda com cupom por unidade enviada. Caixas de e-commerce enviadas da Cadência direto ao creator.'],
+    ['infl', 'Influenciadores · Instagram', 'var(--bv-infl)', 'Meta de MKT influência ÷ venda com cupom por unidade enviada, menos o que vai para o TikTok. Caixas de e-commerce enviadas da Cadência direto ao creator.'],
+    ['tiktok', 'Influenciadores · TikTok', 'var(--bv-proj-saida)', 'Canal irmão do Instagram, aberto em ago/27. Parte dos envios a influenciadores que vai para creators do TikTok: margem apertada e muito envio.'],
     ['eventos', 'Eventos e degustação', 'var(--bv-pdv)', 'Degustação em eventos (caixas fechadas de 48) e o que vai a Curitiba, já sem o que volta para venda.'],
     ['amostras', 'Amostras para PDV', 'var(--bv-org)', 'Amostras para prospectar PDVs novos no mês anterior à entrada: 8 unidades por PDV novo (1 de cada sabor em cerca de 2 pontos visitados).'],
     ['outros', 'Parcerias e outros', 'var(--bv-perf)', 'Brindes, parcerias e degustação dos sócios.'],
@@ -1568,11 +1749,12 @@
       const ret = E.infl_retorno && E.infl_retorno[m] !== undefined ? v(E.infl_retorno, m) : Number(P.infl_venda_por_un || 0);
       const manual = E.un_infl_plano && E.un_infl_plano[m] != null;
       const infl = real.has(m) && R[m] && R[m].un_infl != null ? Number(R[m].un_infl) : manual ? v(E.un_infl_plano, m) : ret > 0 ? v(E.meta_infl, m) / ret : 0;
-      const o = { m, real: real.has(m), meta: v(E.meta_infl, m), ret, manual, infl, eventos: v(E.bonif_eventos, m), amostras: v(E.bonif_amostras, m), outros: v(E.bonif_outros, m), audiovisual: v(E.bonif_audiovisual, m),
+      const tiktok = Math.min(infl, Math.max(0, v(E.un_infl_tiktok, m)));
+      const o = { m, real: real.has(m), meta: v(E.meta_infl, m), ret, manual, infl: infl - tiktok, tiktok, eventos: v(E.bonif_eventos, m), amostras: v(E.bonif_amostras, m), outros: v(E.bonif_outros, m), audiovisual: v(E.bonif_audiovisual, m),
         anuncios: -v(d.anuncios || {}, m) };
-      o.total = o.infl + o.eventos + o.amostras + o.outros + o.audiovisual;
-      const curitiba = o.total - o.infl;
-      o.custo = o.infl * (P.cpv_ecom || 0) + (o.infl / 12) * (P.frete_envio_infl || 0) + curitiba * ((P.cpv_pdv || 0) + (P.frete_curitiba_un || 0));
+      o.total = o.infl + o.tiktok + o.eventos + o.amostras + o.outros + o.audiovisual;
+      const curitiba = o.total - o.infl - o.tiktok;
+      o.custo = (o.infl + o.tiktok) * (P.cpv_ecom || 0) + ((o.infl + o.tiktok) / 12) * (P.frete_envio_infl || 0) + curitiba * ((P.cpv_pdv || 0) + (P.frete_curitiba_un || 0));
       return o;
     });
   }
@@ -1616,7 +1798,7 @@
   const podeEditarMkt = () => !!(window.bvSupabase && window.bvEu && (window.bvEu.papeis || []).some((p) => ['admin', 'financeiro', 'influencia', 'performance'].includes(p)));
 
   // campos editáveis por setor (o de influenciadores vira correção manual de unidades)
-  const CAMPO = { infl: 'un_infl_plano', eventos: 'bonif_eventos', amostras: 'bonif_amostras', outros: 'bonif_outros', audiovisual: 'bonif_audiovisual' };
+  const CAMPO = { infl: 'un_infl_plano', tiktok: 'un_infl_tiktok', eventos: 'bonif_eventos', amostras: 'bonif_amostras', outros: 'bonif_outros', audiovisual: 'bonif_audiovisual' };
 
   async function salvarCampo(mes, campo, valor) {
     mktMsg = 'Salvando…'; dash.redesenhar && dash.redesenhar();
@@ -1669,15 +1851,15 @@
     ].join('');
 
     // tabela por setor
-    const inp = (campo, val, rot) => `<input class="bv-proj-in" inputmode="decimal" data-mkt-campo="${campo}" value="${campo === 'infl_retorno' || campo === 'roas' ? nf2.format(val) : nf0.format(Math.round(Math.abs(val))).replace(/\./g, '')}" aria-label="${esc(rot)}">`;
+    const inp = (campo, val, rot, somar) => `<input class="bv-proj-in" inputmode="decimal" data-mkt-campo="${campo}"${somar ? ` data-somar="${Math.round(somar)}"` : ''} value="${campo === 'infl_retorno' || campo === 'roas' ? nf2.format(val) : nf0.format(Math.round(Math.abs(val))).replace(/\./g, '')}" aria-label="${esc(rot)}">`;
     const setores = AREAS.map(([k, nome, cor, txt]) => {
-      const plano = o[k], real = k === 'eventos' ? feito.eventos : k === 'amostras' || k === 'audiovisual' ? null : feito[k];
+      const plano = o[k], real = k === 'eventos' ? feito.eventos : k === 'amostras' || k === 'audiovisual' || k === 'tiktok' ? null : feito[k];
       const pct = real != null && plano > 0 && feito.temDado ? real / plano : null;
-      const custo = k === 'infl' ? plano * (mktDados.param.cpv_ecom || 0) + (plano / 12) * (mktDados.param.frete_envio_infl || 0) : plano * ((mktDados.param.cpv_pdv || 0) + (mktDados.param.frete_curitiba_un || 0));
+      const custo = k === 'infl' || k === 'tiktok' ? plano * (mktDados.param.cpv_ecom || 0) + (plano / 12) * (mktDados.param.frete_envio_infl || 0) : plano * ((mktDados.param.cpv_pdv || 0) + (mktDados.param.frete_curitiba_un || 0));
       return `<tr><th scope="row"><span class="bv-sw" style="background:${cor}"></span> ${esc(nome)} ${info(txt, nome)}${k === 'infl' && o.manual ? ' <small>(ajustado à mão)</small>' : ''}</th>
-        <td class="bv-num">${edita ? inp(CAMPO[k], plano, nome) : `<b>${nf0.format(plano)}</b>`}${k === 'infl' ? ` <small>${nf1.format(plano / 12)} cx</small>` : ''}</td>
+        <td class="bv-num">${edita ? inp(CAMPO[k], plano, nome, k === 'infl' ? o.tiktok : 0) : `<b>${nf0.format(plano)}</b>`}${k === 'infl' || k === 'tiktok' ? ` <small>${nf1.format(plano / 12)} cx</small>` : ''}</td>
         <td class="bv-num">${nf0.format(plano / 4)}</td>
-        <td class="bv-num">${real == null ? (k === 'audiovisual' ? '<small>em parcerias</small>' : '<small>em eventos</small>') : feito.temDado ? nf0.format(real) : '·'}</td>
+        <td class="bv-num">${real == null ? (k === 'audiovisual' ? '<small>em parcerias</small>' : k === 'tiktok' ? '<small>no Instagram</small>' : '<small>em eventos</small>') : feito.temDado ? nf0.format(real) : '·'}</td>
         <td class="bv-num">${pct == null ? '·' : nf0.format(pct * 100) + '%'}</td>
         <td class="bv-num">${BV.brl0(custo)}</td></tr>`;
     }).join('');
@@ -1705,7 +1887,8 @@
       ['mkt_audiovisual', 'Audiovisual (Polaris)', 'conteudo', 'Produção de conteúdo e audiovisual no mês.'],
       ['mkt_designer', 'Designer', 'designer', 'Plano de créditos: 25 créditos por R$ 1.000 até 100 créditos por R$ 3.000 por mês.'],
       ['mkt_ads', 'Verba de ads (Meta)', 'anuncios', 'Investimento no Meta. Com o ROAS do mês, define quanto a loja Shopify vende: verba × ROAS. Mudar a verba muda o faturamento da projeção.'],
-      ['mkt_infl', 'Influenciadores (produtos + frete)', null, 'Unidades para influenciadores (tabela por setor abaixo) × CPV da caixa de e-commerce + envios × frete médio.'],
+      ['mkt_infl', 'Influenciadores · Instagram (produtos + frete)', null, 'Unidades para creators do Instagram (tabela por setor abaixo) × CPV da caixa de e-commerce + envios × frete médio.'],
+      ['mkt_tiktok', 'Influenciadores · TikTok (produtos + frete)', null, 'Canal irmão do Instagram, aberto em ago/27: unidades para creators do TikTok × CPV da caixa de e-commerce + envios × frete médio. Margem apertada e muito envio.'],
       ['mkt_amostras', 'Produtos de amostra (eventos, PDV, parcerias, sessões)', null, 'Unidades de eventos, amostras, parcerias e sessões audiovisuais (tabela por setor abaixo) × CPV do PDV + frete a Curitiba.'],
       ['mkt_eventos', 'Eventos e PR (staff, taxas e estrutura)', 'eventos', 'Dinheiro gasto para fazer os eventos acontecerem, sem o produto: staff (mordomo), taxas de participação, estrutura e PR. O produto da degustação está em Produtos de amostra.'],
       ['mkt_trade', 'Trade marketing nos PDVs', null, 'Material de PDV e promotora, sem o produto: kit por PDV novo (wobbler, adesivo, tag de preço) + verba por PDV ativo (reposição e diária de promotora). O produto da degustação está em Produtos de amostra. Cresce com o número de PDVs.'],
@@ -1734,6 +1917,7 @@
           f: 'Bonificações de eventos, amostras e parcerias que já saíram (produto + envio), menos o que voltou, mais o frete de Curitiba pago no mês.' }; })(),
       mkt_eventos: { ...doBling('eventos'), f: 'Contas a pagar do Bling da categoria Eventos e Representação (staff, taxas, estrutura), pela data de pagamento.' },
       mkt_trade: null,
+      mkt_tiktok: null,
       mkt_inbazz: { ...doBling('inbazz'), f: 'Contas a pagar do Bling da Inbazz, pela data de pagamento (em aberto, pelo vencimento).' },
     };
     const realTot = Object.values(REAL).reduce((s, x) => s + (x ? x.v : 0), 0);
@@ -1807,7 +1991,8 @@
         else if (t.matches('[data-mkt-campo]')) {
           const n = num(t.value);
           if (!isFinite(n) || n < 0) { t.classList.add('bv-proj-erro'); return; }
-          salvarCampo(mktMes, t.dataset.mktCampo, n);
+          // Instagram: o campo guarda o total de influenciadores (Instagram + TikTok)
+          salvarCampo(mktMes, t.dataset.mktCampo, n + (Number(t.dataset.somar) || 0));
         }
       });
       el.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && ev.target.matches('input')) { ev.preventDefault(); ev.target.blur(); } });
