@@ -628,6 +628,23 @@
       {
         const unV = unEcom + unPdv, unT = unV + unBonif, cpvV = unT > 0 ? cpvComp * (porDestino ? (cpvComp - (cpvInfl + cpvCuritiba) * fatorPerda) / cpvComp : unV / unT) : 0;
         put('dre_cpv_venda', m, cpvV); put('dre_cpv_bonif', m, cpvComp - cpvV); put('dre_base_das', m, baseDas);
+        // bonificações por canal (DRE): produto ao custo + frete de cada canal; na visão de caixa, só os fretes pagos
+        {
+          const g = (k) => ((r[k] || {})[m]) || 0, cpvE = Number(P.cpv_ecom || P.custo_unidade || 0);
+          const unTk = Math.min(unInfl, Math.max(0, v(E.un_infl_tiktok, m))), shTk = unInfl > 0 ? unTk / unInfl : 0;
+          const bon = cpvComp - cpvV, pI = porDestino && Math.abs(cpvInfl + cpvCuritiba) > 0.005 ? cpvInfl / (cpvInfl + cpvCuritiba) : 0;
+          for (const [suf, pre, prod] of [['', 'c:', 1], ['_cx', 's:', 0]]) {
+            const env = g(pre + 'envio_infl'), fc = g(pre + 'frete_bonif'), bI = prod ? bon * pI : 0, bA = prod ? bon - bI : 0;
+            const vis = prod ? 'Competência.' : 'Visão de caixa: só o frete pago no mês; o produto já saiu nas compras de produção.';
+            put('dre_bonif_insta' + suf, m, (bI + env) * (1 - shTk)); put('dre_bonif_tiktok' + suf, m, (bI + env) * shTk); put('dre_bonif_amostras' + suf, m, bA + fc);
+            D('dre_bonif_insta' + suf, m, 'Envios a creators do Instagram: produto ao custo (com a perda de produção) + frete dos envios, na parte que não é do TikTok. ' + vis, [
+              ['Unidades a influenciadores', unInfl, 'un'], ['× parte do Instagram', 1 - shTk, 'pct'], ...(prod ? [['Produto dos influenciadores (ao custo)', bI, 'brl']] : []), ['Frete dos envios a influenciadores', env, 'brl'], ['= Instagram', (bI + env) * (1 - shTk), 'brl']]);
+            D('dre_bonif_tiktok' + suf, m, 'Envios a creators do TikTok (canal irmão do Instagram, aberto em ago/27): produto ao custo + frete. ' + vis, [
+              ['Unidades para creators do TikTok', unTk, 'un'], ['÷ unidades a influenciadores', unInfl, 'un'], ['= parte do TikTok', shTk, 'pct'], ...(prod ? [['Produto dos influenciadores (ao custo)', bI, 'brl']] : []), ['Frete dos envios a influenciadores', env, 'brl'], ['= TikTok', (bI + env) * shTk, 'brl']]);
+            D('dre_bonif_amostras' + suf, m, 'Eventos, amostras e parcerias: produto em display ao custo (com a perda) + frete Cadência → Curitiba. ' + vis, [
+              ['Unidades de eventos, amostras e parcerias', unCuritiba, 'un'], ...(prod ? [['Produto (ao custo)', bA, 'brl']] : []), ['Frete Cadência → Curitiba', fc, 'brl'], ['= amostras e eventos', bA + fc, 'brl']]);
+          }
+        }
         // memória de cálculo: quantas unidades, a que custo, e a perda de produção
         const cu = Number(P.custo_unidade || 0), ehR = ehReal(d, m) && R[m];
         const perdaP = fatorPerda > 1 ? [[`× perda de produção (${nf0.format(perdaDe(P) * 100)}% sobre insumos e embalagens, que são ${nf0.format((1 - fabUnP / (cu || 1)) * 100)}% do custo)`, fatorPerda, 'x']] : [];
@@ -1080,8 +1097,10 @@
         : { id: 'dre:taxas_pagamento', k: 'gateway', nome: '(−) Taxas da Vindi (retidas no repasse)', tipo: 'linha', info: 'Taxa do gateway sobre as vendas do site. É despesa variável de venda (como a taxa de cartão), não dedução da receita: por isso fica depois do lucro bruto e antes da margem de contribuição.' },
       { id: 'dre:margem_contribuicao', nome: 'Margem de contribuição', tipo: 'sub', soma: ate('marketing') },
       { id: 'dre:marketing', nome: '(−) Marketing (Meta Ads, conteúdo, influência…)', tipo: 'linha', grupo: 1, info: 'Anúncios, designer, conteúdo, eventos, trade e a Inbazz (plataforma de marketing de influência).' }, ...grupo('marketing'),
-      { id: 'dre:bonificacoes', nome: '(−) Marketing: bonificações enviadas', tipo: 'linha', grupo: 1, info: cx ? 'Visão de caixa: só os fretes dos envios, quando são pagos. O produto bonificado já saiu do caixa nas compras de produção (linha do CPV).' : 'Produto bonificado (influenciadores, eventos e amostras) ao custo por unidade, mais o envio.' },
-      ...(cx ? [] : [{ id: 'dre:bonif_prod', k: 'dre_cpv_bonif', nome: 'Produto bonificado (ao custo)', pai: 'dre:bonificacoes' }]), ...grupo('bonificacoes'),
+      { id: 'dre:bonificacoes', nome: '(−) Marketing: bonificações por canal', tipo: 'linha', grupo: 1, info: cx ? 'Visão de caixa: só os fretes dos envios, quando são pagos, por canal (Instagram, TikTok, eventos e amostras). O produto bonificado já saiu do caixa nas compras de produção (linha do CPV).' : 'Produto bonificado ao custo por unidade mais o frete, aberto por canal: influenciadores do Instagram, do TikTok e eventos, amostras e parcerias.' },
+      { id: 'dre:bon_ig', k: 'dre_bonif_insta' + (cx ? '_cx' : ''), nome: 'Influenciadores · Instagram', pai: 'dre:bonificacoes' },
+      { id: 'dre:bon_tk', k: 'dre_bonif_tiktok' + (cx ? '_cx' : ''), nome: 'Influenciadores · TikTok', pai: 'dre:bonificacoes' },
+      { id: 'dre:bon_am', k: 'dre_bonif_amostras' + (cx ? '_cx' : ''), nome: 'Eventos, amostras e parcerias', pai: 'dre:bonificacoes' },
       { id: 'dre:comerciais', nome: '(−) Comerciais e logística fixa', tipo: 'linha', grupo: 1, info: 'Parte fixa da Cadência e deslocamento.' }, ...grupo('comerciais'),
       { id: 'dre:administrativas', nome: '(−) Administrativas', tipo: 'linha', grupo: 1, info: 'Softwares, contabilidade e jurídico.' }, ...grupo('administrativas'),
       { id: 'dre:pessoal', nome: '(−) Pessoal e pró-labore', tipo: 'linha', grupo: 1, info: 'Salários, encargos e pró-labore.' }, ...grupo('pessoal'),
