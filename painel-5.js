@@ -73,7 +73,7 @@
   /* premissas fixas (aba Parâmetros da planilha) */
   const PARAM = [
     ['saldo_inicial', 'Saldo inicial (caixa no 1º mês)', 'brl', 'Dinheiro em caixa no começo do primeiro mês da projeção.'],
-    ['preco_ecom', 'Preço e-commerce (R$/un)', 'dec2', 'Preço cheio de cada unidade vendida no site. Receita e-commerce = unidades × este preço × (1 − desconto do mês).'],
+    ['preco_ecom', 'Preço cheio e-commerce (R$/un)', 'dec2', 'Preço de tabela de cada unidade no site, sem nenhum desconto: caixa mista de 12 a R$ 219,90 = R$ 18,33 por unidade. Unidades = receita a preço cheio ÷ este preço. Todos os descontos (cupons e campanhas) saem na primeira dedução.'],
     ['preco_pdv', 'Preço PDV (R$/un)', 'dec2', 'Preço por unidade para o ponto de venda.'],
     ['pdv_15d', 'PDV recebe em 15 dias (%)', 'pct', 'Parte da venda ao PDV que entra no próprio mês.'],
     ['pdv_30d', 'PDV recebe em 30 dias (%)', 'pct', 'Parte da venda ao PDV que entra no mês seguinte.'],
@@ -81,7 +81,7 @@
     ['cupom_pct', 'Custo do cupom (% da venda com cupom)', 'pct', 'Desconto do cupom mais a perda do canal. Na planilha: 8% (cupom de 5% e 3% de perda de canal).'],
     ['comissao', 'Comissão (% da receita e-commerce após cupom)', 'pct', 'Comissão dos influenciadores sobre a receita e-commerce já sem o cupom.'],
     ['cupom_desc_infl', 'Desconto médio dos cupons de influência (%)', 'pct', 'Desconto médio que o comprador ganha nos cupons de influência: creators da Inbazz (5%) e cupons pessoais (LARABC 10%, MATHEUS15 15%, CAROL10 10% etc.). Em nov, R$ 494 de desconto sobre R$ 4.815 vendidos: 9,3% do preço cheio.'],
-    ['cupom_interno_mes', 'Cupons internos e de campanha (R$ por mês)', 'brl', 'Desconto dos cupons que não são de influência: diretoria (40%), fundadores, leve 2 ou 3 caixas. Realizado: R$ 182 em out, R$ 829 em nov e R$ 220 até 11/12. Premissa: R$ 500 por mês.'],
+    ['cupom_interno_mes', 'Cupons internos (R$ por mês)', 'brl', 'Desconto dos cupons que não são de influência: diretoria (40%), fundadores, leve 2 ou 3 caixas. Realizado: R$ 182 em out, R$ 829 em nov e R$ 220 até 11/12. Premissa: R$ 500 por mês.'],
     ['comissao_infl', 'Comissão dos creators (% da venda com cupom)', 'pct', 'Comissão paga ao creator na Inbazz sobre a venda com o cupom dele. Começou em 10% e desde 19/11 está em 5%. Aplicada sobre toda a meta, cupons pessoais inclusos, por segurança.'],
     ['estoque_seguranca', 'Estoque de segurança (% da saída do mês seguinte)', 'pct', 'Reserva de produto acabado que sobra no fim de cada mês, a partir de jan/27, além da saída do mês seguinte. 30% da saída do mês seguinte, cerca de 9 dias de venda. A conta estatística pura (1,65 de fator para 95% de chance de não faltar × 39% de variação mensal das saídas de out a dez × reposição em 1 mês) daria 64%, mas os lotes mínimos de 4.800 já deixam em média ~2.400 unidades a mais por produção, que funcionam como reserva extra. Definido com o Victor em 14/12.'],
     ['gateway', 'Taxa do gateway (% da receita e-commerce após cupom)', 'pct', 'Taxa média do meio de pagamento sobre a receita e-commerce já sem o cupom.'],
@@ -133,7 +133,8 @@
     org_receita: ['Venda orgânica (R$)', 'brl', 'Meta de receita de venda orgânica no mês (loja "Vendas orgânicas" do Bling: venda direta, WhatsApp, indicação), em reais. Soma na receita e-commerce.'],
     caixas_org: ['Caixas orgânicas no site (12 un)', 'dec', 'Caixas de 12 vendidas no site sem anúncio no mês (orgânico, indicação, influência).'],
     desconto_ecom: ['Desconto médio no site (%)', 'pct', 'Desconto sobre o preço cheio no mês. Na planilha, novembro (Black Friday) tem 10%.'],
-    desc_campanha: ['Campanhas de desconto no site (%)', 'pct', 'Em aberto para preencher: desconto médio das campanhas do mês (Black Friday, Natal, Dia das Mães, leve 3) sobre as vendas do site, sem contar os cupons de influência, que já estão na meta. Exemplo: campanha de 20% em metade das vendas do mês = 10%. A receita continua bruta e o desconto sai na linha de cupons.'],
+    desc_campanha: ['Campanhas de desconto no site (%)', 'pct', 'Desconto da campanha do mês sobre o preço cheio (ex.: 20% em março). Vale só para a parte das vendas da linha abaixo. A receita continua bruta e o desconto sai na primeira dedução.'],
+    desc_campanha_alcance: ['Vendas do site que compram com a campanha (%)', 'pct', 'Amostra da receita do site (fora os cupons de influência) que compra com o desconto da campanha do mês. Referência do Bling: em out/26, 20% da receita do site teve algum desconto; em nov/26 (Black Friday), 75%.'],
     aportes: ['Aportes sócios', 'brl', 'Dinheiro que os sócios colocam no mês (aportes e empréstimos). Até o mês atual vem do Bling: contas a receber nas categorias Aporte de Capital e Empréstimo de sócios, pela data do recebimento. Nos meses seguintes, o planejado.'],
     aliquota_das: ['Alíquota do DAS (%)', 'pct', 'Alíquota do Simples Nacional usada no mês (aba Parâmetros da planilha: 4,5% até novembro e 7,8% depois).'],
     reserva: ['Reserva de emergência', 'brl', 'Valor separado do caixa no mês para a reserva. Sai do saldo final. Com a premissa de % do lucro, é calculada: a partir de abr/27, só em mês com lucro por competência.'],
@@ -369,19 +370,23 @@
         comissao_rep: -(recLojas + recRedes) * Math.min(1, v(E.rep_pct, m)) * (P.comissao_rep || 0) }).forEach(([k, x]) => put(k, m, x));
       // venda orgânica: em R$ (org_receita) ou, na planilha antiga, em caixas de 12
       const doAnuncio = -(anunc ? v(anunc.valores, m) : 0) * v(E.roas, m);
-      const unEcom = ou(m, 'un_ecom', E.org_receita ? (doAnuncio + v(E.org_receita, m)) / P.preco_ecom : doAnuncio / P.preco_ecom + v(E.caixas_org, m) * 12);
-      // receita sempre bruta (preço cheio, sem cupom) e os cupons descontados depois, na linha do cupom.
-      // Cupom de influência (creators da Inbazz e cupons pessoais) pela meta de vendas com cupom: o comprador ganha o
-      // desconto e o creator a comissão. Mais os cupons internos e de campanha (diretoria, fundadores, leve 2 ou 3).
-      // A venda pelo ROAS já vem sem desconto; os descontos voltam para a receita bruta e saem na linha do cupom.
+      // vendas do site no mês (o que os clientes pagam): anúncios × ROAS + venda orgânica
+      const vendaPaga = E.org_receita ? doAnuncio + v(E.org_receita, m) : doAnuncio + v(E.caixas_org, m) * 12 * P.preco_ecom;
+      // receita sempre bruta (preço cheio de tabela, sem nenhum desconto); todos os descontos saem na linha de cupons e descontos,
+      // a primeira dedução. Cupom de influência (creators da Inbazz e cupons pessoais) pela meta de vendas com cupom: o comprador
+      // ganha o desconto e o creator a comissão. Mais os cupons internos e as campanhas do mês.
       const pelaMeta = !!E.meta_infl && P.cupom_desc_infl !== undefined;
       const metaCupom = pelaMeta ? v(E.meta_infl, m) : 0, dI = Number(P.cupom_desc_infl || 0);
       const descInfl = pelaMeta && dI < 1 ? metaCupom * dI / (1 - dI) : 0;
       const descInterno = pelaMeta ? Number(P.cupom_interno_mes || 0) : 0;
-      const vendaSite = unEcom * P.preco_ecom * (1 - v(E.desconto_ecom, m));
-      // campanhas de desconto (em aberto, digitadas mês a mês): % sobre as vendas do site, sai na linha de cupons
-      const descCamp = vendaSite * Math.min(0.9, Math.max(0, v(E.desc_campanha, m)));
-      const recEcom = ou(m, 'rec_ecom', vendaSite + descInfl + descInterno);
+      // campanhas: % de desconto do mês só sobre a parte das vendas (fora os cupons de influência) que compra na campanha
+      const pctCamp = Math.min(0.9, Math.max(0, v(E.desc_campanha, m))), alcCamp = E.desc_campanha_alcance ? Math.min(1, Math.max(0, v(E.desc_campanha_alcance, m))) : 1;
+      const baseCamp = Math.max(0, vendaPaga - metaCupom), apCamp = pctCamp * alcCamp;
+      const descCamp = apCamp < 1 ? baseCamp * apCamp / (1 - apCamp) : 0;
+      // unidades = receita a preço cheio ÷ preço cheio
+      const unEcom = ou(m, 'un_ecom', (vendaPaga + descInfl + descInterno + descCamp) / P.preco_ecom);
+      const vendaSite = unEcom * P.preco_ecom;
+      const recEcom = ou(m, 'rec_ecom', vendaSite);
       const cupom = ou(m, 'cupom', pelaMeta ? -descInfl - descInterno - descCamp : -(recEcom * (P.cupom_alcance || 0)) * (P.cupom_pct || 0) - descCamp);
       {
         const real = ehReal(d, m) && R[m] && R[m].cupom !== undefined, tot = -descInfl - descInterno - descCamp;
@@ -389,15 +394,14 @@
         const k = real && Math.abs(tot) > 0.5 ? cupom / tot : 1;
         put('cupom_infl', m, real && Math.abs(tot) <= 0.5 ? cupom : -descInfl * k); put('cupom_int', m, -descInterno * k); put('cupom_camp', m, -descCamp * k);
         // memória de cálculo de cada tipo de cupom
-        const pctCamp = Math.min(0.9, Math.max(0, v(E.desc_campanha, m)));
         const prop = real ? [['Cupons do mês (realizado, pedidos do Bling)', cupom, 'brl'], ['Cupons projetados para o mês (todos os tipos)', tot, 'brl']] : [];
         const txtReal = real ? ' Mês realizado: o total de cupons é o dos pedidos; a divisão entre os tipos segue a proporção do projetado.' : '';
         D('cupom_infl', m, 'Desconto dos cupons de influência (creators da Inbazz e cupons pessoais). A meta de vendas com cupom já vem com o desconto: desconto = meta × desconto médio ÷ (1 − desconto).' + txtReal, [
           ['Meta de vendas com cupom', metaCupom, 'brl'], ['× desconto médio dos cupons', dI, 'pct'], ['÷ (1 − desconto médio)', 1 - dI, 'pct'], ['= desconto projetado', -descInfl, 'brl'],
           ...prop, ...(real && Math.abs(tot) > 0.5 ? [['× parte de influência no projetado', descInfl / -tot, 'pct']] : [])]);
         D('cupom_int', m, 'Cupons internos e de fundadores: valor fixo por mês (premissa).' + txtReal, [['Cupons internos por mês (premissa)', -descInterno, 'brl'], ...prop, ...(real && Math.abs(tot) > 0.5 ? [['× parte dos internos no projetado', descInterno / -tot, 'pct']] : [])]);
-        D('cupom_camp', m, 'Campanhas de desconto do mês (leve 2 ou 3, datas especiais): vendas do site × % de desconto da campanha digitado para o mês.' + txtReal, [
-          ['Vendas do site no mês', vendaSite, 'brl'], ['× desconto de campanha do mês', pctCamp, 'pct'], ['= desconto projetado', -descCamp, 'brl'], ...prop, ...(real && Math.abs(tot) > 0.5 ? [['× parte das campanhas no projetado', descCamp / -tot, 'pct']] : [])]);
+        D('cupom_camp', m, 'Campanhas de desconto do mês: só a parte das vendas que compra na campanha ganha o desconto. As vendas já vêm com desconto, então o desconto sobre o preço cheio = vendas da campanha × % ÷ (1 − %).' + txtReal, [
+          ['Vendas do site sem os cupons de influência', baseCamp, 'brl'], ['× parte das vendas que compra na campanha', alcCamp, 'pct'], ['× desconto da campanha', pctCamp, 'pct'], ['÷ (1 − parte × desconto)', 1 - apCamp, 'pct'], ['= desconto projetado', -descCamp, 'brl'], ...prop, ...(real && Math.abs(tot) > 0.5 ? [['× parte das campanhas no projetado', descCamp / -tot, 'pct']] : [])]);
       }
       const comissao = ou(m, 'comissao', pelaMeta ? -metaCupom * (P.comissao_infl || 0) : -(recEcom + cupom) * (P.comissao || 0));
       const gateway = ou(m, 'gateway', -(recEcom + cupom) * (P.gateway || 0));
@@ -652,9 +656,9 @@
         const rl = (k) => ehReal(d, m) && R[m] && R[m][k] !== undefined;
         const REALTXT = 'Realizado: número do mês fechado, vindo dos pedidos do Bling.';
         D('un_ecom', m, rl('un_ecom') ? REALTXT + ' Unidades vendidas fora do PDV (Shopify e vendas orgânicas).'
-          : E.org_receita ? '(Anúncios × ROAS + venda orgânica) ÷ preço médio e-commerce.' : 'Anúncios × ROAS ÷ preço + caixas orgânicas × 12.',
+          : 'Receita bruta e-commerce (vendas do site + todos os descontos, a preço cheio) ÷ preço cheio.',
           rl('un_ecom') ? [['Unidades', unEcom, 'un']] : [['Anúncios do mês', -(anunc ? v(anunc.valores, m) : 0), 'brl'], ['× ROAS', v(E.roas, m), 'x'], ['= vendas Shopify', doAnuncio, 'brl'],
-            ...(E.org_receita ? [['+ venda orgânica', v(E.org_receita, m), 'brl']] : [['+ caixas orgânicas × 12', v(E.caixas_org, m) * 12, 'un']]), ['÷ preço e-commerce', P.preco_ecom, 'dec2']]);
+            ...(E.org_receita ? [['+ venda orgânica', v(E.org_receita, m), 'brl']] : [['+ caixas orgânicas × 12', v(E.caixas_org, m) * 12, 'un']]), ['+ cupons e descontos (volta ao preço cheio)', descInfl + descInterno + descCamp, 'brl'], ['÷ preço cheio', P.preco_ecom, 'dec2']]);
         D('un_pdv', m, rl('un_pdv') ? REALTXT + ' Unidades dos pedidos da loja PDV.' : 'Receita de cada tipo de cliente ÷ o preço dele.',
           rl('un_pdv') ? [['Unidades', unPdv, 'un']] : porCanalPdv ? [['Lojas ÷ R$ ' + nf2.format(P.preco_pdv), recLojas / (P.preco_pdv || 1), 'un'], ['Grandes redes ÷ R$ ' + nf2.format(P.preco_redes || P.preco_pdv), recRedes / (P.preco_redes || P.preco_pdv || 1), 'un'], ['Distribuidor ÷ R$ ' + nf2.format(P.preco_dist || P.preco_pdv), recDist / (P.preco_dist || P.preco_pdv || 1), 'un']]
             : [['Caixas master', cx, 'dec'], ['× displays por caixa', P.displays_por_caixa, 'dec'], ['× unidades por display', P.un_por_display, 'dec']]);
@@ -668,10 +672,10 @@
         D('n_pdv', m, 'Unidades de lojas e redes ÷ 48 × PDVs por caixa master.', [['Caixas master de lojas e redes', porCanalPdv ? (recLojas / (P.preco_pdv || 1) + recRedes / (P.preco_redes || P.preco_pdv || 1)) / 48 : cx, 'dec'], ['× PDVs por caixa', P.pdv_por_caixa, 'dec']]);
         D('preco_medio_pdv', m, 'Receita PDV ÷ unidades PDV.', [['Receita PDV', recPdv, 'brl'], ['÷ unidades PDV', unPdv, 'un']]);
         if (E.org_receita) D('rec_shop', m, 'Receita e-commerce − venda orgânica.', [['Receita e-commerce', recEcom, 'brl'], ['− venda orgânica', -v(E.org_receita, m), 'brl']]);
-        D('rec_ecom', m, rl('rec_ecom') ? REALTXT + ' Pedidos do Shopify e de vendas orgânicas, valor cheio: total dos pedidos no Bling + descontos de cupom (que saem na linha do cupom).' : 'Unidades e-commerce × preço × (1 − desconto).',
-          rl('rec_ecom') ? [['Receita realizada', recEcom, 'brl']] : [['Unidades e-commerce', unEcom, 'un'], ['× preço', P.preco_ecom, 'dec2'], ['× (1 − desconto)', 1 - v(E.desconto_ecom, m), 'pct'], ...(pelaMeta ? [['+ cupons de influência (volta ao preço cheio)', descInfl, 'brl'], ['+ cupons internos e de campanha', descInterno, 'brl']] : [])]);
-        if (pelaMeta && !rl('cupom')) D('cupom', m, '− cupons do mês. Influência: meta de vendas com cupom × desconto médio ÷ (1 − desconto); a meta é o valor já com desconto e o desconto é sobre o preço cheio. Internos e de campanha (diretoria, fundadores, leve 2 ou 3): valor fixo por mês.',
-          [['Meta de vendas com cupom (creators e cupons pessoais)', metaCupom, 'brl'], ['Desconto médio dos cupons de influência', dI, 'pct'], ['= desconto de influência', -descInfl, 'brl'], ['Cupons internos e de campanha', -descInterno, 'brl']]);
+        D('rec_ecom', m, rl('rec_ecom') ? REALTXT + ' Pedidos do Shopify e de vendas orgânicas, valor cheio: total dos pedidos no Bling + descontos de cupom (que saem na linha do cupom).' : 'Vendas do site (o que os clientes pagam) + todos os descontos = receita a preço cheio de tabela. Os descontos saem logo abaixo, na primeira dedução.',
+          rl('rec_ecom') ? [['Receita realizada', recEcom, 'brl']] : [['Vendas do site (anúncios × ROAS + orgânica)', vendaPaga, 'brl'], ['+ cupons de influência', descInfl, 'brl'], ['+ cupons internos', descInterno, 'brl'], ['+ descontos de campanha', descCamp, 'brl'], ['= receita a preço cheio', recEcom, 'brl'], ['÷ preço cheio', P.preco_ecom, 'dec2'], ['= unidades', unEcom, 'un']]);
+        if (pelaMeta && !rl('cupom')) D('cupom', m, '− cupons do mês. Influência: meta de vendas com cupom × desconto médio ÷ (1 − desconto); a meta é o valor já com desconto e o desconto é sobre o preço cheio. Internos: valor fixo por mês. Campanhas: % do mês sobre a parte das vendas que compra com desconto.',
+          [['Meta de vendas com cupom (creators e cupons pessoais)', metaCupom, 'brl'], ['Desconto médio dos cupons de influência', dI, 'pct'], ['= desconto de influência', -descInfl, 'brl'], ['Cupons internos', -descInterno, 'brl'], ['Descontos de campanha', -descCamp, 'brl']]);
         else D('cupom', m, rl('cupom') ? REALTXT + ' Soma dos descontos dos pedidos com cupom no mês (creators, cupons pessoais, internos e de campanha), cada um pelo % do cupom cadastrado. A receita e-commerce do mês está com esses descontos somados de volta.' :'− receita e-commerce × vendas com cupom × custo do cupom.', rl('cupom') ? [['Cupom realizado', cupom, 'brl']] : [['Receita e-commerce', recEcom, 'brl'], ['× vendas com cupom', P.cupom_alcance || 0, 'pct'], ['× custo do cupom', P.cupom_pct || 0, 'pct']]);
         if (pelaMeta && !rl('comissao')) D('comissao', m, '− meta de vendas com cupom × comissão dos creators na Inbazz.', [['Meta de vendas com cupom (Inbazz)', metaCupom, 'brl'], ['× comissão', P.comissao_infl || 0, 'pct']]);
         else D('comissao', m, rl('comissao') ? REALTXT + ' Comissões de influenciadores pagas no mês.' : '− (receita e-commerce + cupom) × comissão.', rl('comissao') ? [['Comissão realizada', comissao, 'brl']] : [['Receita e-commerce + cupom', recEcom + cupom, 'brl'], ['× comissão', P.comissao || 0, 'pct']]);
@@ -815,7 +819,7 @@
   const idDe = (L) => L.g || (L.e ? 'e:' + L.e : L.k);
   const PAI = {
     un_ecom: 'rec_ecom', 'e:roas': 'rec_ecom', 'e:caixas_org': 'rec_ecom', 'e:org_receita': 'rec_ecom', rec_shop: 'rec_ecom', 'e:desconto_ecom': 'rec_ecom', cresc_ecom: 'rec_ecom',
-    comissao: 'g:com', gateway: 'g:com', cupom_infl: 'cupom', cupom_int: 'cupom', cupom_camp: 'cupom', 'e:desc_campanha': 'cupom',
+    comissao: 'g:com', gateway: 'g:com', cupom_infl: 'cupom', cupom_int: 'cupom', cupom_camp: 'cupom', 'e:desc_campanha': 'cupom', 'e:desc_campanha_alcance': 'cupom',
     rec_lojas: 'rec_pdv', rec_redes: 'rec_pdv', rec_dist: 'rec_pdv', 'g:pdv_ind': 'rec_pdv',
     un_pdv: 'g:pdv_ind', 'e:caixas_m': 'g:pdv_ind', 'e:pdv_receita': 'g:pdv_ind', 'e:redes_pct': 'g:pdv_ind', 'e:dist_pct': 'g:pdv_ind', preco_medio_pdv: 'g:pdv_ind',
     caixas_m_calc: 'g:pdv_ind', 'e:rep_pct': 'g:pdv_ind', n_pdv: 'g:pdv_ind', 'e:pdv_30d_pct': 'g:pdv_ind', 'e:redes_60_pct': 'g:pdv_ind', 'e:redes_90_pct': 'g:pdv_ind', cresc_pdv: 'g:pdv_ind',
@@ -845,6 +849,7 @@
         { k: 'cupom_int', nome: 'Cupons internos', f: 'brl', info: 'Cupons da diretoria, fundadores e leve 2 ou 3 (premissa de valor por mês).' },
         { k: 'cupom_camp', nome: 'Campanhas de desconto', f: 'brl', info: 'Vendas do site × % de campanha digitado no mês (linha abaixo). Em aberto até as campanhas serem planejadas.' },
         { e: 'desc_campanha', tot: 'nenhum' },
+        { e: 'desc_campanha_alcance', tot: 'nenhum' },
       ],
     };
     // linhas de saída e grupo de cada uma
