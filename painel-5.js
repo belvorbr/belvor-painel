@@ -678,8 +678,9 @@
         D('gateway', m, rl('gateway') ? REALTXT + ' Taxas da Vindi no mês.' : '− (receita e-commerce + cupom) × taxa do gateway.', rl('gateway') ? [['Taxas realizadas', gateway, 'brl']] : [['Receita e-commerce + cupom', recEcom + cupom, 'brl'], ['× taxa do gateway', P.gateway || 0, 'pct']]);
         D('rec_pdv', m, rl('rec_pdv') ? REALTXT + ' Pedidos da loja PDV.' : porCanalPdv ? 'Meta de receita PDV do mês (premissa).' : 'Unidades PDV × preço.', porCanalPdv ? [['Lojas', recLojas, 'brl'], ['Grandes redes', recRedes, 'brl'], ['Distribuidor', recDist, 'brl']] : [['Receita PDV', recPdv, 'brl']]);
         D('fat', m, 'Receita e-commerce + receita PDV (pedidos do mês, antes de taxas).', [['E-commerce', recEcom, 'brl'], ['PDV', recPdv, 'brl']]);
+        D('rec_liq', m, 'Receita bruta total − cupons e descontos.', [['Receita bruta total', fat, 'brl'], ['(−) cupons e descontos', cupom, 'brl']]);
         D('fat_acum', m, 'Faturamento acumulado até o mês anterior + faturamento do mês.', [['Até o mês anterior', fatAcum, 'brl'], ['+ mês', fat, 'brl']]);
-        D('bruta', m, 'Faturamento − cupom − comissão − taxa do gateway.', [['E-commerce', recEcom, 'brl'], ['Cupom', cupom, 'brl'], ['Comissão', comissao, 'brl'], ['Gateway', gateway, 'brl'], ['PDV', recPdv, 'brl']]);
+        D('bruta', m, 'Receita líquida − comissão − taxa do gateway.', [['Receita líquida', fat + cupom, 'brl'], ['(−) comissão', comissao, 'brl'], ['(−) taxa do gateway', gateway, 'brl']]);
         D('saidas', m, 'Soma de todas as saídas do mês.', d.saidas.map((s) => [s.nome, (r['s:' + s.id] || {})[m] || 0, 'brl']).filter((x) => Math.abs(x[1]) > 0.004));
         D('resultado', m, usaPrazo ? 'Recebido no mês − cupom, comissão e gateway + aportes + saídas.' : 'Receita bruta + aportes + saídas.',
           usaPrazo ? [['Recebido no mês', recebido, 'brl'], ['Cupom, comissão e gateway', bruta - fat, 'brl'], ['Aportes', v(E.aportes, m), 'brl'], ['Total saídas', saidas, 'brl']]
@@ -697,7 +698,7 @@
         D('liquido', m, 'Resultado do mês + DAS.', [['Resultado do mês', resultado, 'brl'], ['DAS', das, 'brl']]);
         if (finM) D('res_comp', m, 'Mês realizado: resultado da DRE do Financeiro (competência), linha a linha. É o mesmo número do lucro líquido da DRE da projeção.', FIN_ORDEM.filter((c) => Math.abs(finM[c] || 0) > 0.004).map((c) => [FIN_NOME[c] || c, finM[c], 'brl']));
         else D('res_comp', m, 'Lucro sem efeito de caixa: receita bruta − CPV do que foi vendido e bonificado − demais saídas − DAS. Fora: compras de produção e embalagem (trocadas pelo CPV), devolução de empréstimo e aportes.', [
-          ['Receita bruta (após cupom, comissão e gateway)', bruta, 'brl'], ['CPV do mês (unidades vendidas e bonificadas × custo)', prodMes, 'brl'],
+          ['Receita líquida após comissão e taxas', bruta, 'brl'], ['CPV do mês (unidades vendidas e bonificadas × custo)', prodMes, 'brl'],
           ...(fatorPerda > 1 ? [[`Perda de produção (${nf0.format(perdaDe(P) * 100)}% sobre insumos e embalagens)`, cpvComp - prodMes, 'brl']] : []),
           ['Demais saídas (por competência: Meta Ads pelo investimento do mês)', saidasComp - prodCaixa, 'brl'], ['DAS', das, 'brl']]);
         D('res_comp_pct', m, 'Lucro por competência ÷ faturamento.', [['Lucro por competência', resComp, 'brl'], ['÷ faturamento', fat, 'brl']]);
@@ -710,7 +711,7 @@
       saldo = saldo + liquido + v(E.reserva, m);
       nPdvAnt = nPdv;
       Object.entries({ un_total: unEcom + unPdv, un_ecom: unEcom, un_pdv: unPdv, displays, n_pdv: nPdv, caixas_m_calc: cx, preco_medio_pdv: unPdv > 0 ? recPdv / unPdv : null,
-        rec_ecom: recEcom, rec_shop: E.org_receita ? recEcom - v(E.org_receita, m) : null, cupom, comissao, gateway, rec_pdv: recPdv, fat, fat_acum: fatAcum, bruta, saidas, resultado, das, liquido, saldo_fim: saldo })
+        rec_ecom: recEcom, rec_shop: E.org_receita ? recEcom - v(E.org_receita, m) : null, cupom, comissao, gateway, rec_pdv: recPdv, fat, fat_acum: fatAcum, rec_liq: fat + cupom, bruta, saidas, resultado, das, liquido, saldo_fim: saldo })
         .forEach(([k, x]) => put(k, m, x));
       unPdvAnt = unPdv;
     }
@@ -762,13 +763,10 @@
     { e: 'org_receita', sub: 1 },
     ...(d.entradas.org_receita ? [{ k: 'rec_shop', nome: 'Vendas Shopify (anúncios × ROAS)', f: 'brl', sub: 1, info: 'Anúncios no Meta × ROAS: tudo o que a loja Shopify vende, com cupom de influência dentro. Nos meses realizados, os pedidos da loja Shopify.' }] : []),
     { e: 'desconto_ecom', sub: 1, tot: 'nenhum' },
-    { k: 'rec_ecom', nome: 'Receita e-commerce (R$)', f: 'brl', nota: 'receita_ecom', info: 'Un e-commerce × preço e-commerce × (1 − desconto do mês).' },
-    { k: 'cupom', nome: 'Cupons e descontos', f: 'brl', nota: 'cupom', info: d.param.cupom_desc_infl !== undefined ? 'Todos os cupons do mês: influência (creators da Inbazz e cupons pessoais), internos e de campanha. A receita e-commerce acima é bruta, sem cupom; aqui os cupons são descontados. Realizado: desconto de cada pedido com cupom pelo % do cupom cadastrado. Futuro: meta de vendas com cupom × desconto médio, mais os internos por mês.' : '− receita e-commerce × vendas com cupom (%) × custo do cupom (%).' },
-    { k: 'comissao', nome: 'Comissão', f: 'brl', info: d.param.comissao_infl !== undefined ? 'Comissão dos creators na Inbazz. Futuro: meta de vendas com cupom × comissão. Meses realizados: comissões apuradas na Inbazz.' : '− (receita e-commerce + cupom) × comissão (%).' },
-    { k: 'gateway', nome: 'Taxa gateway', f: 'brl', info: '− (receita e-commerce + cupom) × taxa do gateway (%).' },
+    { k: 'rec_ecom', nome: 'Receita bruta e-commerce', f: 'brl', nota: 'receita_ecom', info: 'Un e-commerce × preço e-commerce × (1 − desconto do mês).' },
     d.param.pdv_30d ? { k: 'rec_pdv', nome: 'Receita PDV recebida no mês', f: 'brl', info: 'Un PDV do mês × preço PDV × % em 15 dias + un PDV do mês anterior × preço PDV × % em 30 dias.' }
-      : { k: 'rec_pdv', nome: 'Receita PDV (R$)', f: 'brl', info: 'Un PDV × preço PDV, no mês do pedido. Nos meses realizados, os pedidos da loja PDV do Bling.' },
-    { k: 'fat', nome: 'Faturamento (pedidos)', f: 'brl', forte: 1, info: 'Receita e-commerce + receita PDV, antes de comissão e gateway. É o número que conta para a meta de faturamento e para o Simples.' },
+      : { k: 'rec_pdv', nome: 'Receita bruta PDV', f: 'brl', info: 'Un PDV × preço PDV, no mês do pedido. Nos meses realizados, os pedidos da loja PDV do Bling.' },
+    { k: 'fat', nome: 'Receita bruta total (faturamento)', f: 'brl', forte: 1, info: 'Receita bruta e-commerce + receita bruta PDV, a preço cheio, antes dos cupons, da comissão e do gateway. É o número que conta para a meta de faturamento e para o Simples.' },
     { k: 'fat_acum', nome: 'Faturamento acumulado', f: 'brl', sub: 1, tot: 'fim', info: 'Soma do faturamento desde o primeiro mês da projeção.' },
     { k: 'cresc_ecom', nome: 'Crescimento e-commerce', f: 'pct', sub: 1, tot: 'nenhum', info: 'Receita e-commerce do mês ÷ receita e-commerce do mês anterior − 1.' },
     { k: 'cresc_pdv', nome: 'Crescimento PDV', f: 'pct', sub: 1, tot: 'nenhum', info: 'Receita PDV do mês ÷ receita PDV do mês anterior − 1.' },
@@ -776,7 +774,11 @@
     { e: 'pdv_30d_pct', sub: 1, tot: 'nenhum' },
     { e: 'redes_60_pct', sub: 1, tot: 'nenhum' },
     { e: 'redes_90_pct', sub: 1, tot: 'nenhum' },
-    { k: 'bruta', nome: 'Total receita bruta', f: 'brl', forte: 1, info: 'Receita e-commerce + receita PDV, já descontados cupom, comissão e gateway (como na planilha).' },
+    { k: 'cupom', nome: '(−) Cupons e descontos', f: 'brl', nota: 'cupom', info: d.param.cupom_desc_infl !== undefined ? 'Todos os cupons do mês: influência (creators da Inbazz e cupons pessoais), internos e de campanha. A receita e-commerce acima é bruta, sem cupom; aqui os cupons são descontados. Realizado: desconto de cada pedido com cupom pelo % do cupom cadastrado. Futuro: meta de vendas com cupom × desconto médio, mais os internos por mês.' : '− receita e-commerce × vendas com cupom (%) × custo do cupom (%).' },
+    { k: 'rec_liq', nome: 'Receita líquida', f: 'brl', forte: 1, info: 'Receita bruta total − cupons e descontos (descontos incondicionais dados no pedido). É a base do DAS no Simples.' },
+    { k: 'comissao', nome: 'Comissão', f: 'brl', info: d.param.comissao_infl !== undefined ? 'Comissão dos creators na Inbazz. Futuro: meta de vendas com cupom × comissão. Meses realizados: comissões apuradas na Inbazz.' : '− (receita e-commerce + cupom) × comissão (%).' },
+    { k: 'gateway', nome: 'Taxa gateway', f: 'brl', info: '− (receita e-commerce + cupom) × taxa do gateway (%).' },
+    { k: 'bruta', nome: 'Receita líquida após comissão e taxas', f: 'brl', forte: 1, info: 'Receita líquida − comissão dos influenciadores − taxa do gateway: o que sobra das vendas para pagar custos e despesas.' },
     { sec: '2. Aportes', cor: 'var(--bv-org)' },
     { e: 'aportes', nota: 'aportes' },
     { sec: '3. Saídas: fornecedores e custos fixos', saidas: 1, cor: 'var(--bv-proj-saida)' },
@@ -813,7 +815,7 @@
   const idDe = (L) => L.g || (L.e ? 'e:' + L.e : L.k);
   const PAI = {
     un_ecom: 'rec_ecom', 'e:roas': 'rec_ecom', 'e:caixas_org': 'rec_ecom', 'e:org_receita': 'rec_ecom', rec_shop: 'rec_ecom', 'e:desconto_ecom': 'rec_ecom', cresc_ecom: 'rec_ecom',
-    cupom: 'g:ded', comissao: 'g:ded', gateway: 'g:ded', cupom_infl: 'cupom', cupom_int: 'cupom', cupom_camp: 'cupom', 'e:desc_campanha': 'cupom',
+    comissao: 'g:com', gateway: 'g:com', cupom_infl: 'cupom', cupom_int: 'cupom', cupom_camp: 'cupom', 'e:desc_campanha': 'cupom',
     rec_lojas: 'rec_pdv', rec_redes: 'rec_pdv', rec_dist: 'rec_pdv', 'g:pdv_ind': 'rec_pdv',
     un_pdv: 'g:pdv_ind', 'e:caixas_m': 'g:pdv_ind', 'e:pdv_receita': 'g:pdv_ind', 'e:redes_pct': 'g:pdv_ind', 'e:dist_pct': 'g:pdv_ind', preco_medio_pdv: 'g:pdv_ind',
     caixas_m_calc: 'g:pdv_ind', 'e:rep_pct': 'g:pdv_ind', n_pdv: 'g:pdv_ind', 'e:pdv_30d_pct': 'g:pdv_ind', 'e:redes_60_pct': 'g:pdv_ind', 'e:redes_90_pct': 'g:pdv_ind', cresc_pdv: 'g:pdv_ind',
@@ -849,7 +851,7 @@
     const grupoDe = (s) => (s.grupo && GRUPOS_SAIDA.some((g) => g[0] === s.grupo) ? s.grupo : (GRUPOS_SAIDA.find((g) => g[2].includes(s.id)) || ['g:s_out'])[0]);
     const lin = [];
     for (const L of base) {
-      if (L.k === 'cupom') { lin.push({ g: 'g:ded', nome: '(−) Cupons, comissão e taxa do site', f: 'brl', info: 'Descontos de cupom e de campanha, comissão de influenciadores e taxa do gateway (Vindi) sobre as vendas do site.' }); }
+      if (L.k === 'comissao') { lin.push({ g: 'g:com', nome: '(−) Comissão e taxa do site', f: 'brl', info: 'Comissão dos influenciadores (Inbazz) e taxa do gateway (Vindi) sobre as vendas do site. São despesas de venda, não deduções da receita.' }); }
       lin.push(L);
       if (L.k === 'rec_dist') lin.push({ g: 'g:pdv_ind', nome: 'Indicadores e premissas do PDV', f: null, info: 'Unidades, caixas master, número de PDVs, preço médio e as premissas mês a mês do canal PDV.' });
       if (extras[L.k]) for (const x of extras[L.k]) if (!x.e || d.entradas[x.e]) lin.push(x);
@@ -1195,7 +1197,7 @@
       + kpi('Menor saldo', minSaldo.m ? BV.brl0(minSaldo.v) + ' <small>' + rotMes(minSaldo.m) + '</small>' : '—', 'O mês em que o caixa fica mais apertado.')
       + (d.param.meta_faturamento
         ? kpi('Faturamento até ' + rotMes(mesMeta()), BV.brl0(res.fat_acum[mesMeta()]) + ' <small>' + nf0.format((res.fat_acum[mesMeta()] / d.param.meta_faturamento) * 100) + '% da meta de ' + BV.curto(d.param.meta_faturamento) + '</small>', 'Soma do faturamento (pedidos de e-commerce e PDV) desde o primeiro mês da projeção até o mês da meta, realizados e projetados, contra a meta de faturamento acumulado das premissas.')
-        : kpi('Receita bruta total', BV.brl0(M.reduce((s, m) => s + res.bruta[m], 0)), 'Soma do total receita bruta de todos os meses da projeção.'))
+        : kpi('Receita bruta total', BV.brl0(M.reduce((s, m) => s + res.fat[m], 0)), 'Soma da receita bruta (faturamento) de todos os meses da projeção.'))
       + kpi('1º mês com lucro sem aporte', primeiroPositivo ? rotMes(primeiroPositivo) : '—', 'Primeiro mês com resultado líquido positivo e sem aporte de sócios.');
   }
 
